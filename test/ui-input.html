@@ -1,0 +1,33 @@
+<!DOCTYPE html><meta charset=utf-8><title>input-test</title><style>html,body{margin:0;height:100%;touch-action:none}button{position:fixed;right:0;bottom:0;width:80px;height:80px}#c{width:100%;height:100%;display:block}</style>
+<canvas id=c></canvas><button data-item=1>item</button><pre id=o style="position:fixed;top:0;pointer-events:none"></pre>
+<script type=module>
+import {createInput} from '../js/input.js';
+const inp=createInput(document.getElementById('c')),out=[];let clock=1000;
+performance.now=()=>clock;
+const ok=(n,c)=>out.push((c?'OK   ':'FEJL ')+n);
+const W=innerWidth,H=innerHeight;
+const pe=(t,id,x,y,el)=>(el||document.getElementById('c')).dispatchEvent(new PointerEvent(t,{pointerId:id,clientX:x,clientY:y,bubbles:true,cancelable:true,pointerType:'touch',button:0}));
+const k=(t,c)=>document.body.dispatchEvent(new KeyboardEvent(t,{code:c,bubbles:true,cancelable:true}));
+const R=i=>({...inp.read(i)});
+const q=[{x:0,y:0,w:.5,h:.5},{x:.5,y:0,w:.5,h:.5},{x:0,y:.5,w:.5,h:.5},{x:.5,y:.5,w:.5,h:.5}];
+inp.setViews(q.map((rect,index)=>({index,rect,rotated:index<2})));
+const at=[[.25,.25],[.75,.25],[.25,.75],[.75,.75]].map(([a,b])=>[a*W,b*H]);
+at.forEach((p,i)=>pe('pointerdown',i+1,...p));
+at.forEach((p,i)=>{clock+=5;pe('pointermove',i+1,p[0]+[30,-60,30,-60][i],p[1])});
+ok('4 fingre: roteret højre = venstre',Math.abs(R(0).steer+.5)<.01);ok('roteret venstre = højre',R(1).steer===1);
+ok('normal halv højre',Math.abs(R(2).steer-.5)<.01);ok('normal fuld venstre',R(3).steer===-1);
+clock+=200;pe('pointermove',1,at[0][0]+30,at[0][1]);clock+=40;pe('pointermove',1,at[0][0]+30,at[0][1]+45);
+let r=R(0);ok('roteret: svirp mod midten = hop',r.jump&&!r.duck);ok('hop kun én gang',!R(0).jump);
+ok('andre hopper ikke',!R(1).jump&&!R(2).jump&&!R(3).jump);
+clock+=200;pe('pointermove',3,at[2][0]+30,at[2][1]);clock+=40;pe('pointermove',3,at[2][0]+30,at[2][1]+45);
+r=R(2);ok('svirp ned = duk, styring bevaret',r.duck&&!r.jump&&Math.abs(r.steer-.5)<.05);
+clock+=1000;ok('duk holdes med finger',R(2).duck);pe('pointerup',3,at[2][0]+30,at[2][1]+45);ok('duk slut ved slip',!R(2).duck);ok('styring nul ved slip',R(2).steer===0);
+pe('pointermove',4,at[3][0]-160,at[3][1]);R(3);pe('pointermove',4,at[3][0]-100,at[3][1]);ok('anker følger finger',Math.abs(R(3).steer)<.01);
+let y=at[3][1];for(let i=0;i<20;i++){clock+=50;y-=5;pe('pointermove',4,at[3][0]-100,y)}ok('langsom lodret drift hopper ikke',!R(3).jump);
+pe('pointerdown',9,W-10,H-10,document.querySelector('button'));ok('genstand-knap spiller 2',R(1).item&&!R(3).item);
+pe('pointercancel',2,0,0);ok('cancel slipper',R(1).steer===0);inp.clear();
+k('keydown','KeyW');ok('WASD = spiller 2',R(1).jump&&!R(0).jump);k('keydown','Numpad5');ok('numpad = spiller 4 duk',R(3).duck);k('keyup','Numpad5');
+inp.setViews([{index:0,rect:{x:0,y:0,w:1,h:1}}]);k('keydown','KeyA');for(let i=0;i<20;i++){clock+=16;r=R(0)}ok('solo WASD styrer',r.steer===-1);k('keydown','Space');ok('solo mellemrum = genstand',R(0).item);
+pe('pointerdown',5,100,300);clock+=20;pe('pointerup',5,100,250);ok('lynhurtigt svirp uden move',R(0).jump);
+inp.dispose();document.getElementById('o').textContent=out.join('\n');window.RESULT=out;
+</script>

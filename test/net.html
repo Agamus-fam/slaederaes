@@ -1,0 +1,20 @@
+<!DOCTYPE html><meta charset="utf-8"><title>net</title><script type="module">
+import { createNet, bcRoom } from '../js/net.js';
+const q = new URLSearchParams(location.search), fake = q.get('fake');
+if (fake) { const sim = {}; window.sim = sim; // efterligner artefaktens window.claude
+  const room = fake === 'null' ? null : bcRoom(sim); window.fakeRoom = room;
+  const ns = new Promise((r) => setTimeout(() => r(room), +q.get('delay') || 300)); if (fake !== 'none') window.claude = Object.freeze({ use: (n) => (n === 'room' ? ns : Promise.resolve(null)) }); }
+const net = window.net = createNet(); window.rooms = []; window.statuses = []; window.evs = []; window.starts = []; window.hosts = [];
+net.onRooms((r) => { window.rooms = r; }); net.onStatus((s) => { statuses.push([s, Math.round(performance.now())]); }); window.initP = net.init();
+window.hook = (room) => { window.room = room; room.onEvent((e, f) => evs.push([e, f])); room.onStart((i) => { starts.push(i); }); room.onHost((h) => hosts.push(h)); };
+window.mk = async (p) => { hook(await net.create({ player: p })); return room.id; };
+window.jn = async (id, p) => { try { hook(await net.join(id, p)); return 'ok'; } catch (e) { return e.code; } };
+// mini-simulation: s = 22 t, x = 4 sin t
+window.trueS = (t, k = 0) => 22 * Math.max(0, t) - k * 3; window.trueX = (t) => 4 * Math.sin(t);
+window.samples = []; window.running = true;
+(function loop() { requestAnimationFrame(loop); if (!window.running || !window.room || !room.racing) return;
+  const t = room.raceTime(), info = starts.at(-1); if (!info) return;
+  const st = (k) => ({ s: trueS(t, k), x: trueX(t), y: 0, vy: 0, speed: t > 0 ? 22 : 0, steer: 0.5, grounded: true, boost: true, item: 'kakao', cookies: 7 });
+  room.sendState(st(0), room.isHost ? info.bots.map((_, i) => st(i + 1)) : undefined);
+  if (t > 1) for (const p of [...info.players, ...info.bots]) { const r = room.remote(p.id, t); if (r) samples.push([p.id, t, r.s, r.x, r.item, r.away]); } })();
+</script>

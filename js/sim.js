@@ -1,0 +1,264 @@
+// Spillets regler: fart, hop, dukke, sammenstød, genstande, computermodstandere. Ingen grafik her.
+import { OB, ITEMS, entityX, clamp, lerp, rng } from './defs.js';
+
+export const DT = 1 / 60;
+const G = 24, JUMP = 8.9, BASE = 22;
+const TRICK = 0.62, STUN = 1.05, FROZEN = 1.4;
+
+export function makeRacer(o) {
+  return { id: '', name: '', char: 'nisse', sled: 'klassisk', color: '#fff', kind: 'bot', helper: false, skill: 0.5,
+    s: 5, x: 0, y: 0, speed: 0, vx: 0, vy: 0, steer: 0, grounded: true, duck: false, duckT: 0, jumpBuf: 0, coyote: 0, air: 0,
+    stunT: 0, frozenT: 0, boostT: 0, shieldT: 0, starT: 0, gooseT: 0, slipT: 0, invulnT: 0, trickT: 0, tricks: 0, flying: false,
+    item: null, rollT: 0, cookies: 0, finished: false, time: 0, place: 1, ptr: 0, done: new Map(), hintKind: null,
+    ai: { x: 0, next: 0, jump: false, duck: 0, itemAt: 0 }, ...o };
+}
+
+export class Sim {
+  /** emit(kind, racer, data): hændelser til lyd, effekter og netværk */
+  constructor(track, entities, seed, emit) {
+    this.track = track; this.ents = entities.slice().sort((a, b) => a.s - b.s); this.emit = emit || (() => {});
+    this.t = 0; this.racers = []; this.items = []; this.nextItem = 1; this.rand = rng(seed ^ 0x51ed); this.order = [];
+    this.leadS = 0; this.humanS = 0; this.idTag = Math.floor(Math.random() * 1e6);
+  }
+  add(o) { const r = makeRacer(o); this.racers.push(r); this.order.push(r); return r; }
+
+  /** inputs: Map(racer.id -> {steer,jump,duck,item}) for dem vi selv styrer */
+  step(inputs, own) {
+    const dt = DT; this.t += dt; const t = this.t;
+    let lead = 0, human = 0;
+    for (const r of this.racers) { if (r.s > lead) lead = r.s; if (r.kind !== 'bot' && r.s > human) human = r.s; }
+    this.leadS = lead; this.humanS = human;
+    for (const r of this.racers) if (own(r)) this.stepRacer(r, inputs.get(r.id), dt, t);
+    this.bump(own); this.stepItems(own, dt, t); this.rank();
+  }
+
+  stepRacer(r, inp, dt, t) {
+    const tr = this.track;
+    for (const k of ['stunT', 'frozenT', 'boostT', 'shieldT', 'starT', 'gooseT', 'slipT', 'invulnT', 'jumpBuf', 'coyote', 'duckT']) if (r[k] > 0) r[k] = Math.max(0, r[k] - dt);
+    if (r.rollT > 0) { r.rollT -= dt; if (r.rollT <= 0) { r.rollT = 0; r.item = this.pickItem(r); } }
+    const ctl = this.control(r, inp, t);
+    const out = r.stunT > 0 || r.frozenT > 0;
+    let steer = out ? 0 : ctl.steer;
+    if (r.finished) steer = clamp(-r.x * 0.2 + (r.place - 4) * 0.25, -1, 1);
+    r.steer += (steer - r.steer) * Math.min(1, dt * 14);
+    const star = r.starT > 0;
+
+    // fart
+    let target = BASE + clamp((tr.slopeAt(r.s) - 0.12) * 22, -2, 3.2) + Math.min(r.cookies, 10) * 0.13;
+    if (r.duck && r.grounded) target += 1.1;
+    const behind = clamp((this.leadS - r.s - 12) / 150, 0, 1);
+    if (r.kind === 'bot') {
+      const d = r.s - this.humanS;
+      target *= 0.925 + r.skill * 0.06; target *= d > 0 ? 1 - clamp(d / 60, 0, 1) * 0.13 : 1 + clamp(-d / 90, 0, 1) * 0.09;
+    } else target *= 1 + behind * (r.helper ? 0.12 : 0.07);
+    if (this.slip(r)) target += 1.8;
+    if (r.gooseT > 0) target *= 0.88;
+    let k = 1.1;
+    if (r.boostT > 0) { target += 10; k = 4.5; }
+    if (star) { target = 37; k = 5; }
+    if (r.stunT > 0) { target = 7; k = 3; }
+    if (r.frozenT > 0) { target = 6; k = 4; }
+    if (r.finished) { target = Math.max(0, (tr.length - 22 - r.place * 2.2 - r.s) * 0.9); k = 2.2; }
+    r.speed += (target - r.speed) * (1 - Math.exp(-k * dt));
+
+    // sidelæns
+    const grip = r.slipT > 0 && !star ? 1.3 : r.grounded ? 10 : 5.5;
+    const push = -tr.curvature(r.s) * r.speed * r.speed * (r.grounded ? 0.16 : 0.05);
+    r.vx += (r.steer * 11.5 + push - r.vx) * (1 - Math.exp(-grip * dt));
+    const ps = r.s; r.s += r.speed * dt; r.x += r.vx * dt;
+    const W = tr.halfWidth(r.s) - 0.95;
+    if (Math.abs(r.x) > W) { r.x = clamp(r.x, -W, W); if (r.vx * r.x > 0) { r.vx *= -0.15; } if (r.grounded && !r.finished) r.speed -= r.speed * 0.18 * dt; }
+
+    // faste platforme må man ikke køre igennem
+    for (const p of tr.platforms) {
+      if (r.s < p.s0 - (p.rampIn || 0) || r.s > p.s1) continue;
+      if (p.solid === false) continue;
+      const h = tr.platformY(p, r.s, clamp(r.x, p.x0, p.x1));
+      if (h === null || r.y > h - 0.7 || r.x < p.x0 - 0.7 || r.x > p.x1 + 0.7) continue;
+      const left = p.x0 - 0.75, right = p.x1 + 0.75, canL = left > -W, canR = right < W;
+      const goL = canL && (!canR || r.x < (p.x0 + p.x1) / 2);
+      if (ps < p.s0 && !p.rampIn && r.x > p.x0 && r.x < p.x1) this.crash(r, 'crash');
+      r.x = goL ? left : canR ? right : r.x; r.vx = goL ? -2 : 2;
+    }
+
+    // op og ned
+    if (ctl.jump && !out && !r.finished) r.jumpBuf = 0.16;
+    const g = tr.groundY(r.s, r.x, r.y);
+    if (r.grounded) { if (g >= r.y - 0.4) { r.y = g; r.coyote = 0.1; } else { r.grounded = false; r.vy = 0; } }
+    if (r.jumpBuf > 0 && (r.grounded || r.coyote > 0) && r.vy <= 0.01) {
+      r.vy = JUMP; r.grounded = false; r.jumpBuf = 0; r.coyote = 0; r.duckT = 0; this.emit('hop', r);
+    } else if (r.jumpBuf > 0 && !r.grounded && r.flying && r.trickT <= 0 && r.vy > -9) {
+      r.trickT = TRICK; r.tricks++; r.jumpBuf = 0; this.emit('trick', r);
+    }
+    if (!r.grounded) {
+      r.vy -= G * dt; r.y += r.vy * dt;
+      const g2 = tr.groundY(r.s, r.x, r.y - r.vy * dt);
+      if (r.y <= g2 && r.vy <= 0) {
+        r.y = g2; r.grounded = true; const hard = r.vy < -9; r.vy = 0; this.emit('land', r, { hard });
+        if (r.tricks > 0) { r.boostT = Math.max(r.boostT, 0.55 + 0.35 * r.tricks); this.emit('boost', r); }
+        r.tricks = 0; r.flying = false; r.trickT = 0;
+      }
+    }
+    if (r.trickT > 0) r.trickT = Math.max(0, r.trickT - dt);
+    r.air = Math.max(0, r.y - tr.groundY(r.s, r.x, r.y));
+    const wasDuck = r.duck; if (ctl.duck && !out) { if (!r.grounded && !r.flying) r.vy = Math.min(r.vy, -7); r.duckT = 0.18; }
+    r.duck = r.duckT > 0; if (r.duck && !wasDuck) this.emit('duk', r);
+
+    this.collide(r, t);
+    if (ctl.item && r.item && !out && !r.finished) this.useItem(r);
+    if (!r.finished && r.s >= tr.finish) { r.finished = true; r.time = t - (r.s - tr.finish) / Math.max(5, r.speed); r.starT = r.boostT = 0; this.emit('maal', r); }
+  }
+
+  slip(r) { for (const o of this.racers) if (o !== r) { const d = o.s - r.s; if (d > 2.5 && d < 9 && Math.abs(o.x - r.x) < 1.2) return true; } return false; }
+
+  first(s) { let a = 0, b = this.ents.length; while (a < b) { const m = (a + b) >> 1; if (this.ents[m].s < s) a = m + 1; else b = m; } return a; }
+
+  collide(r, t) {
+    if (r.finished) return; const E = this.ents;
+    for (let i = this.first(r.s - 7); i < E.length && E[i].s < r.s + 7; i++) {
+      const e = E[i], o = OB[e.type]; const hard = o.effect === 'crash' || o.effect === 'smash';
+      if (Math.abs(e.s - r.s) > o.d / 2 + (hard ? 0.65 : 0.9)) continue;
+      if (Math.abs(entityX(e, t) - r.x) > o.w / 2 + (hard ? 0.35 : 0.75)) continue;
+      const ey = e.y || 0, top = r.y + (r.duck ? 0.8 : 1.6); if (top < ey + o.y0 || r.y > ey + o.y1 - (hard ? 0.15 : 0)) continue;
+      const last = r.done.get(e.id); if (last !== undefined && t - last < 6) continue;
+      if (hard && r.invulnT > 0 && r.starT <= 0) continue;
+      const need = o.effect === 'boost' || o.effect === 'ramp' || o.effect === 'bounce' || o.effect === 'slip';
+      if (need && !r.grounded && !(o.effect === 'bounce' && r.vy < 0)) continue;
+      r.done.set(e.id, t);
+      switch (o.effect) {
+        case 'cookie': r.cookies++; this.emit('kage', r, { e }); break;
+        case 'gift': if (!r.item && r.rollT <= 0) r.rollT = 0.9; this.emit('gave', r, { e }); break;
+        case 'boost': r.boostT = Math.max(r.boostT, 1.15); this.emit('fart', r); break;
+        case 'ramp': this.launch(r, 13.2, 'rampe'); r.boostT = Math.max(r.boostT, 0.35); break;
+        case 'bounce': this.launch(r, 17.5, 'trampolin'); break;
+        case 'slip': if (r.starT <= 0) { r.slipT = 1; this.emit('glid', r); } break;
+        case 'smash': this.emit('smash', r, { e }); if (r.starT <= 0 && r.shieldT <= 0) { r.speed *= 0.62; r.invulnT = 0.5; } break;
+        case 'crash':
+          if (r.starT > 0) { this.emit('smash', r, { e }); break; }
+          r.vx = (r.x >= entityX(e, t) ? 1 : -1) * 5; this.crash(r, 'crash', e); break;
+      }
+    }
+  }
+  launch(r, v, kind) { r.vy = v; r.grounded = false; r.flying = true; r.tricks = 0; r.duckT = 0; this.emit(kind, r); }
+  crash(r, kind, e) {
+    if (r.invulnT > 0 || r.starT > 0) return;
+    if (r.shieldT > 0) { r.shieldT = 0; r.invulnT = 1; this.emit('skjoldvaek', r, { e }); return; }
+    const f = r.helper ? 0.6 : 1;
+    r.stunT = STUN * f; r.invulnT = 2.4; r.speed *= r.helper ? 0.55 : 0.35; r.boostT = 0; r.trickT = 0; r.tricks = 0; this.emit(kind, r, { e });
+  }
+  freeze(r) {
+    if (r.starT > 0 || r.invulnT > 0 || r.finished) return; if (r.shieldT > 0) { r.shieldT = 0; r.invulnT = 1; this.emit('skjoldvaek', r); return; }
+    r.frozenT = r.helper ? FROZEN * 0.6 : FROZEN; r.invulnT = 3; r.boostT = 0; this.emit('fryse', r);
+  }
+
+  // ---- genstande
+  pickItem(r) {
+    const n = Math.max(2, this.racers.length), p = (r.place - 1) / (n - 1), q = Math.random();
+    if (p < 0.15) return q < 0.4 ? 'is' : q < 0.75 ? 'troje' : 'kakao';
+    if (p < 0.6) return q < 0.34 ? 'snebold' : q < 0.62 ? 'kakao' : q < 0.78 ? 'troje' : q < 0.92 ? 'is' : 'gaas';
+    return q < 0.3 ? 'nordlys' : q < 0.55 ? 'kakao' : q < 0.8 ? 'snebold' : 'gaas';
+  }
+  useItem(r) {
+    let k = r.item; r.item = null; let ev = null; const id = `${this.idTag}-${this.nextItem++}`;
+    if (k === 'gaas') { const l = this.order.find((o) => !o.finished && o !== r && o.s > r.s); if (!l) k = 'troje'; else ev = { k, id, by: r.id, to: l.id, s: r.s, x: r.x, y: r.y }; }
+    if (k === 'kakao') { r.boostT = 2.1; this.emit('kakao', r); }
+    else if (k === 'troje') { r.shieldT = 8; this.emit('skjold', r); }
+    else if (k === 'nordlys') { r.starT = 3.6; r.frozenT = r.stunT = 0; this.emit('nordlys', r); }
+    else if (k === 'is') ev = { k, id, by: r.id, s: r.s - 3, x: r.x, y: this.track.groundY(r.s - 3, r.x, r.y) };
+    else if (k === 'snebold') ev = { k, id, by: r.id, s: r.s + 1.5, x: r.x, y: r.y + 0.8, v: Math.max(r.speed + 17, 40) };
+    if (ev) { this.spawn(ev); this.emit('brug', r, ev); }
+  }
+  /** Kaldes også når en anden telefon fortæller at nogen har brugt noget */
+  spawn(ev) {
+    if (this.items.length > 40) this.items.shift();
+    this.items.push({ id: ev.id, kind: ev.k, by: ev.by, to: ev.to, s: ev.s, x: ev.x, y: ev.y, v: ev.v || 0, t0: this.t, life: ev.k === 'is' ? 22 : ev.k === 'gaas' ? 12 : 3.2 });
+  }
+  stepItems(own, dt, t) {
+    const L = this.items;
+    for (let i = L.length - 1; i >= 0; i--) {
+      const it = L[i]; let dead = t - it.t0 > it.life;
+      if (it.kind === 'snebold') {
+        let best = null, bd = 60;
+        for (const r of this.racers) { const d = r.s - it.s; if (r.id !== it.by && d > -1 && d < bd && !r.finished) { bd = d; best = r; } }
+        it.s += it.v * dt;
+        if (best) { it.x += clamp(best.x - it.x, -9 * dt, 9 * dt); it.y += clamp(best.y + 0.8 - it.y, -9 * dt, 9 * dt); } else it.y += (this.track.groundY(it.s, it.x, it.y) + 0.6 - it.y) * dt * 4;
+        for (const r of this.racers) if (r.id !== it.by && Math.abs(r.s - it.s) < 1.5 && Math.abs(r.x - it.x) < 1.35 && Math.abs(r.y + 0.8 - it.y) < 1.7) { dead = true; if (own(r)) this.freeze(r); }
+        if (it.s > this.track.length) dead = true;
+      } else if (it.kind === 'is') {
+        for (const r of this.racers) if (!r.finished && (r.id !== it.by || t - it.t0 > 1.5) && r.grounded && Math.abs(r.s - it.s) < 1.7 && Math.abs(r.x - it.x) < 1.9 && Math.abs(r.y - it.y) < 0.8) {
+          dead = true; if (own(r) && r.starT <= 0) { if (r.shieldT > 0) { r.shieldT = 0; this.emit('skjoldvaek', r); } else if (r.invulnT <= 0) { r.stunT = 0.75; r.slipT = 1.3; r.invulnT = 2; r.speed *= 0.6; this.emit('glid', r); } } }
+      } else if (it.kind === 'gaas') {
+        const r = this.racers.find((q) => q.id === it.to); if (!r || r.finished) dead = true; else {
+          const k = Math.min(1, dt * 3), d = r.s - it.s; it.s += Math.max(d * k, Math.min(d, 55 * dt)); it.x += (r.x - it.x) * k; it.y += (r.y + 2.3 - it.y) * k;
+          if (Math.abs(d) < 1.2) { dead = true; if (own(r) && r.starT <= 0) { if (r.shieldT > 0) { r.shieldT = 0; this.emit('skjoldvaek', r); } else { r.gooseT = 4.5; this.emit('gaasland', r); } } }
+        }
+      }
+      if (dead) L.splice(i, 1);
+    }
+  }
+
+  bump(own) {
+    const R = this.racers;
+    for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) {
+      const a = R[i], b = R[j]; if (Math.abs(a.s - b.s) > 1.9 || Math.abs(a.y - b.y) > 1.1) continue;
+      const dx = b.x - a.x, ov = 1.45 - Math.abs(dx); if (ov <= 0) continue; const d = dx >= 0 ? 1 : -1;
+      if (own(a)) { a.x -= d * ov * 0.5; a.vx -= d * 2.2; } if (own(b)) { b.x += d * ov * 0.5; b.vx += d * 2.2; }
+      if (a.starT > 0 && own(b)) this.crash(b, 'crash'); if (b.starT > 0 && own(a)) this.crash(a, 'crash');
+    }
+  }
+  rank() {
+    this.order.sort((a, b) => (a.finished && b.finished ? a.time - b.time : a.finished ? -1 : b.finished ? 1 : b.s - a.s));
+    for (let i = 0; i < this.order.length; i++) { const r = this.order[i], p = i + 1; if (p < r.place && !r.finished && this.t > 4) this.emit('overhal', r); r.place = p; }
+  }
+
+  // ---- styring: spiller, hjælper eller computer
+  control(r, inp, t) {
+    const o = this._c || (this._c = { steer: 0, jump: false, duck: false, item: false });
+    o.steer = inp ? inp.steer : 0; o.jump = inp ? inp.jump : false; o.duck = inp ? inp.duck : false; o.item = inp ? inp.item : false;
+    const auto = r.kind === 'bot' || r.auto || r.starT > 0;
+    if (!auto && !r.helper) { if (r.hints) this.plan(r, t); return o; }
+    this.plan(r, t); const a = r.ai, as = clamp((a.x - r.x) * 0.55 - r.vx * 0.045, -1, 1);
+    if (auto) {
+      if (r.kind === 'bot' || r.auto || Math.abs(o.steer) < 0.2) o.steer = as;
+      o.jump = o.jump || a.jump; o.duck = o.duck || a.duck > t;
+      if ((r.kind === 'bot' || r.auto) && r.item) { if (!a.itemAt) a.itemAt = t + 1 + this.rand() * 4; if (t > a.itemAt) { o.item = true; a.itemAt = 0; } }
+      if ((r.kind === 'bot' || r.auto) && r.flying && r.trickT <= 0 && r.tricks < 1 && r.vy > 0 && r.vy < 5 && r.skill > 0.45) o.jump = true;
+    } else {
+      if (Math.abs(o.steer) < 0.25 && a.hot) o.steer = as * 0.9; else if (a.hot) o.steer = clamp(o.steer * 0.7 + as * 0.5, -1, 1);
+      o.jump = o.jump || a.jump; o.duck = o.duck || a.duck > t;
+    }
+    a.jump = false; return o;
+  }
+  /** Kig frem og find den bedste linje. Sætter også hintKind (pil til nye spillere). */
+  plan(r, t) {
+    const a = r.ai, E = this.ents, sp = Math.max(10, r.speed);
+    // hop eller duk lige foran?
+    r.hintKind = null;
+    for (let i = this.first(r.s + 1); i < E.length && E[i].s < r.s + sp * 1.0; i++) {
+      const e = E[i], o = OB[e.type]; if (o.effect !== 'crash' && o.effect !== 'smash') continue;
+      const d = e.s - r.s - o.d / 2, eta = d / sp, ex = entityX(e, t + Math.max(0, eta)); const ey = e.y || 0;
+      if (Math.abs(ey - r.y) > 2.2 && r.grounded) continue;
+      if (Math.abs(ex - (r.x + r.vx * eta * 0.3)) > o.w / 2 + 0.6) continue;
+      if (o.avoid === 'jump') { if (!r.hintKind) r.hintKind = 'jump'; if (eta < 0.2 + (e.id % 5) * 0.012 && eta > 0 && r.grounded && !(r.kind === 'bot' && this.miss(r, e))) a.jump = true; }
+      else if (o.avoid === 'duck') { if (!r.hintKind) r.hintKind = 'duck'; if (eta < 0.28 && !(r.kind === 'bot' && this.miss(r, e))) a.duck = t + 0.3 + (o.d + 1.5) / sp; }
+      else if (!r.hintKind && eta < 0.9) r.hintKind = a.x > r.x ? 'right' : 'left';
+    }
+    if (t < a.next) return; a.next = t + 0.16;
+    const W = this.track.halfWidth(r.s + 12) - 1.2; let best = 1e9, bx = r.x, here = 0;
+    const N = 13; for (let k = 0; k <= N; k++) {
+      const x = k === N ? clamp(r.x, -W, W) : lerp(-W, W, k / (N - 1)); let c = Math.abs(x - r.x) * 0.35 + Math.abs(x) * 0.05;
+      for (let i = this.first(r.s + 1); i < E.length && E[i].s < r.s + 40; i++) {
+        const e = E[i], o = OB[e.type], d = e.s - r.s, eta = d / sp, ey = e.y || 0; if (Math.abs(ey - r.y) > 1.5) continue;
+        const gap = Math.abs(entityX(e, t + eta) - x) - o.w / 2, near = 1.4 - d / 45;
+        if (o.effect === 'crash' || o.effect === 'smash') { if (o.w >= 12) continue; const w = o.avoid === 'side' ? 60 : 7; if (gap < 1.1) c += w * near * (gap < 0.6 ? 1 : 0.35); }
+        else if (o.effect === 'slip') { if (gap < 0.4) c += 4 * near; }
+        else if (gap < 0.5) { if (r.done.has(e.id)) continue; c -= (o.effect === 'cookie' ? 1.2 : o.effect === 'gift' ? (r.item ? 0 : 5) : o.effect === 'boost' ? 5 : 3) * near * (r.kind === 'bot' ? 0.5 + r.skill * 0.6 : 0.4); }
+      }
+      for (const p of this.track.platforms) if (p.solid !== false && r.y < p.y - 0.7 && p.s1 > r.s && p.s0 - (p.rampIn || 0) < r.s + 38 && x > p.x0 - 1.2 && x < p.x1 + 1.2) { const inR = x > p.x0 + 0.5 && x < p.x1 - 0.5; if (!p.rampIn || !inR || r.s > p.s0 - p.rampIn) c += 45; }
+      if (r.starT > 0) c = Math.abs(x) * 0.2 + Math.abs(x - r.x) * 0.1;
+      if (k === N) here = c; if (c < best) { best = c; bx = x; }
+    }
+    a.x = bx; a.hot = here - best > 6;
+  }
+  miss(r, e) { const h = ((e.id * 2654435761) ^ (r.seed || 1) * 40503) >>> 0; return (h % 1000) / 1000 < 0.13 - r.skill * 0.1; }
+}

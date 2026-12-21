@@ -1,0 +1,2 @@
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:390,height:844}});p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('http://localhost:'+(process.argv[2]||8123)+'/test/ui-input.html');await p.waitForTimeout(500);const r=await p.evaluate(()=>window.RESULT);console.log(r?r.join('\n'):'intet resultat');await b.close();process.exit(r&&!r.some(x=>x.startsWith('FEJL'))?0:1)})()

@@ -15,6 +15,7 @@ export class Track {
       return a.map((_, i) => { const b = Math.max(0, i - r), e = Math.min(n, i + r + 1); return (p[e] - p[b]) / (e - b); }); };
     const c = blur(blur(curv, 9), 9), sl = blur(blur(slope, 10), 10); this.width = blur(blur(width, 6), 6);
     this.curv = c; this.slope = sl;
+    this.start = 12; this.finish = this.length - 60; // startlinje og mållinje
     this.px = new Float32Array(n); this.py = new Float32Array(n); this.pz = new Float32Array(n); this.th = new Float32Array(n);
     let x = 0, y = 0, z = 0, th = 0;
     for (let i = 0; i < n; i++) {

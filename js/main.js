@@ -1,0 +1,323 @@
+// Slæderæs: samler alle dele. Tilstande: menu -> løb -> resultater.
+import * as THREE from 'three';
+import { Track } from './track.js';
+import { Sim, DT } from './sim.js';
+import { CHARACTERS, SLEDS, PLAYER_COLORS, ITEMS, clamp, damp, rng } from './defs.js';
+import { COURSES } from './courses.js';
+import { createEntities, createItemViews } from './entities.js';
+import { createWorld, createMenuStage } from './world.js';
+import { createRacerView } from './racers.js';
+import { createFx } from './fx.js';
+import { audio } from './audio.js';
+import { createUI } from './ui.js';
+import { createInput } from './input.js';
+import { createNet } from './net.js';
+
+const Q = new URLSearchParams(location.search);
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+let pr = Math.min(window.devicePixelRatio || 1, 2);
+const quality = Q.get('q') || ((navigator.deviceMemory || 8) < 4 ? 'low' : 'high');
+const isMulti = () => G.views.length > 2;
+const BOTNAMES = ['Tante Vante', 'Onkel Uld', 'Fru Frost', 'Lille Lakrids', 'Kaptajn Kagle', 'Bedste Boost', 'Snusfornuft'];
+const POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
+
+const G = { mode: 'menu', kind: 'solo', players: [], setupN: 1, face: false, course: null, cup: null, race: null, stage: null, views: [], paused: false,
+  net: null, rooms: [], screen: '', lobbySet: null, room: null, tutorial: true };
+try { G.tutorial = !(+localStorage.getItem('slaederaes.runs') >= 2); } catch {}
+
+const input = createInput(document.getElementById('ui'));
+const ui = createUI(document.getElementById('ui'), {
+  onTitle: toTitle, onMenu: toTitle,
+  onQuick() { G.kind = 'solo'; setup(1); },
+  onLocal(n, face) { G.kind = 'local'; G.face = !!face && n === 2; setup(n); },
+  onOnline() { G.kind = 'online'; setup(1); },
+  onSound(n) { audio.sfx(n); },
+  onSetupDone(ps) {
+    G.players = ps.map((p, i) => ({ ...p, color: p.color || PLAYER_COLORS[i] }));
+    if (G.room) { G.room.setPlayer(netPlayer()); lobbyScreen(); } else if (G.kind === 'online') online(); else ui.show('course', { courses: COURSES, canCup: true });
+  },
+  onCourse(id) {
+    if (G.room) { G.lobbySet = { ...G.lobbySet, course: id === 'cup' ? COURSES[0].id : id, cup: id === 'cup' }; G.room.setLobby(G.lobbySet); return lobbyScreen(); }
+    G.cup = id === 'cup' ? { i: 0, pts: new Map() } : null; startLocal(id === 'cup' ? COURSES[0].id : id);
+  },
+  async onCreateRoom() { try { joined(await G.net.create({ name: G.players[0].name, player: netPlayer() })); } catch (e) { console.warn('net', e); online(); } },
+  async onJoinRoom(id) { try { joined(await G.net.join(id, netPlayer())); } catch (e) { console.warn('net', e); online(); } },
+  onLobbyStart() { startOnline(G.lobbySet.cup ? 0 : -1); },
+  onLobbyCourse(id) { G.lobbySet = { ...G.lobbySet, course: id === 'cup' ? COURSES[0].id : id, cup: id === 'cup' }; G.room?.setLobby(G.lobbySet); lobbyScreen(); },
+  onLobbyBots(b) { G.lobbySet = { ...G.lobbySet, bots: b }; G.room?.setLobby(G.lobbySet); lobbyScreen(); },
+  onLobbyEdit() { G.screen = 'setup'; setup(1); },
+  onLeave() { leaveRoom(); if (G.kind === 'online' && G.players.length && G.mode === 'menu') online(); else toTitle(); },
+  onNext: next, onAgain: again,
+  onPause(b) { if (G.kind === 'online') return; G.paused = b; if (G.race && !b) G.race.startAt = performance.now() - G.race.t * 1000; audio.slide(0, 0, false); },
+  onMute(b) { audio.unlock(); audio.setMuted(b); },
+  onPreview(p) { if (p) preview(p); },
+});
+addEventListener('pointerdown', () => { audio.unlock(); if (G.mode === 'menu') audio.music('menu'); }, { capture: true });
+addEventListener('keydown', () => audio.unlock(), { capture: true });
+
+// ---------------------------------------------------------------- menu
+const menuCam = new THREE.PerspectiveCamera(45, 1, 0.1, 900);
+function ensureStage() {
+  if (G.stage) return; const scene = new THREE.Scene(); const st = createMenuStage(scene, renderer);
+  const fx = createFx(scene, quality); fx.setTheme?.('by');
+  G.stage = { scene, st, fx, views: [], look: new THREE.Vector3() };
+  CHARACTERS.slice(0, Math.min(5, st.slots.length)).forEach((c, i) => stageRacer(i, { char: c.id, sled: SLEDS[i % SLEDS.length].id, color: PLAYER_COLORS[i] }));
+}
+function stageRacer(i, p) {
+  const S = G.stage, old = S.views[i]; if (old) { S.st.slots[i].remove(old.v.group); old.v.dispose(); }
+  const v = createRacerView({ char: p.char, sled: p.sled, color: p.color || PLAYER_COLORS[i], name: '', quality, label: false });
+  S.st.slots[i].add(v.group); S.views[i] = { v, key: p.char + p.sled, hop: 0.5, r: idleState() };
+}
+const idleState = () => ({ speed: 0, steer: 0, y: 0, vy: 0, air: 0, grounded: true, duck: false, trick: 0, stun: 0, frozen: false, boost: false, shield: false, star: false, goose: false, happy: 0, idle: true });
+let pvT = 0;
+function preview(p) { if (!G.stage) return; clearTimeout(pvT); pvT = setTimeout(() => { const o = G.stage?.views[0]; if (o && o.key === p.char + p.sled && o.color === p.color) return; if (!G.stage) return; stageRacer(0, p); G.stage.views[0].color = p.color; }, 40); }
+function killStage() {
+  const S = G.stage; if (!S) return; for (const o of S.views) if (o) o.v.dispose(); S.fx.dispose(); S.st.dispose(); G.stage = null;
+}
+function toTitle() { leaveRoom(); endRace(); G.cup = null; G.paused = false; G.mode = 'menu'; ensureStage(); input.setViews([]); audio.music('menu'); audio.slide(0, 0, false); ui.show('title', { muted: audio.muted }); }
+function setup(n) { G.setupN = n; const old = G.players;
+  const ps = []; for (let i = 0; i < n; i++) ps.push(old[i] || { name: '', char: CHARACTERS[i].id, sled: SLEDS[i].id, helper: false, color: PLAYER_COLORS[i] });
+  ui.show('setup', { players: ps, index: 0, max: n }); }
+
+// ---------------------------------------------------------------- løb
+const loading = document.createElement('div'); loading.id = 'load'; loading.setAttribute('role', 'status');
+loading.innerHTML = '<div>Sneen bliver gjort klar</div>'; loading.style.cssText = 'position:fixed;inset:0;display:none;place-items:center;background:#16305c;color:#fff;font:700 26px/1.2 ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;z-index:50;text-align:center';
+document.body.append(loading);
+
+function startLocal(courseId) {
+  G.course = COURSES.find((c) => c.id === courseId) || COURSES[0];
+  const seed = (Math.random() * 1e9) | 0, R = rng(seed);
+  const list = G.players.map((p, i) => ({ id: 'p' + i, kind: 'local', ...p, view: i }));
+  const free = CHARACTERS.filter((c) => !list.some((p) => p.char === c.id)), cols = PLAYER_COLORS.filter((c) => !list.some((p) => p.color === c));
+  for (let i = 0; list.length < (list.length && G.players.length > 2 ? 7 : 8) && i < 7; i++)
+    list.push({ id: 'b' + i, kind: 'bot', name: BOTNAMES[i], char: (free[i % free.length] || CHARACTERS[i]).id, sled: SLEDS[(R() * SLEDS.length) | 0].id, color: cols[i % cols.length], skill: 0.1 + (i / 6) * 0.9, seed: i * 77 + seed % 9999 });
+  beginRace(list, seed, null);
+}
+function beginRace(list, seed, startAt) {
+  loading.style.display = 'grid'; ui.show('none');
+  setTimeout(() => {
+    try { buildRace(list, seed, startAt); } catch (e) { console.error(e); loading.style.display = 'none'; toTitle(); return; }
+    requestAnimationFrame(() => requestAnimationFrame(() => { loading.style.display = 'none'; }));
+  }, 40);
+}
+function buildRace(list, seed, startAt) {
+  killStage(); endRace();
+  const course = G.course, track = new Track(course), ents = course.entities(seed), scene = new THREE.Scene();
+  const q = list.filter((p) => p.kind === 'local').length > 2 ? 'low' : quality;
+  const world = createWorld(scene, renderer, track, course, q), ev = createEntities(scene, track, ents, course.theme, q), iv = createItemViews(scene, track), fx = createFx(scene, q);
+  fx.setTheme?.(course.theme);
+  const R = { track, scene, world, ev, iv, fx, sim: null, t: -4.2, startAt: startAt ?? performance.now() + 4700, cams: [], focus: [], cd: 9, over: 0, results: false, seed, views: new Map(), sent: 0, intense: false };
+  const sim = R.sim = new Sim(track, ents, seed, onSim); G.race = R;
+  // startopstilling: menneskerne spredt midt i to rækker
+  const n = list.length, order = list.slice().sort((a, b) => (a.kind === 'bot') - (b.kind === 'bot') || (a.id < b.id ? -1 : 1));
+  const lanes = [0, 1, -1, 2, -2, 3, -3, 4].slice(0, n);
+  order.forEach((p, i) => {
+    const w = track.halfWidth(8) - 1.4, x = n > 1 ? clamp(lanes[i] * 1.75 - (n % 2 ? 0 : 0.85), -w, w) : 0;
+    const r = sim.add({ ...p, x, s: 7 - (Math.abs(lanes[i]) % 2) * 1.6 }); if (Q.has('auto')) r.auto = true;
+    r.hints = r.kind === 'local' && (r.helper || G.tutorial);
+    const v = createRacerView({ char: p.char, sled: p.sled, color: p.color, name: p.name || '', quality: q, label: p.kind !== 'local' || G.players.length > 1 });
+    scene.add(v.group); R.views.set(r.id, { v, st: idleState(), pos: new THREE.Vector3(), dir: new THREE.Vector3(), rs: 0, rx: 0 });
+  });
+  R.locals = sim.racers.filter((r) => r.kind === 'local').sort((a, b) => a.view - b.view);
+  layout();
+  for (const r of R.locals) { const c = new THREE.PerspectiveCamera(74, 1, 0.3, 900); c.userData = { s: r.s, x: r.x, y: r.y, sh: 0, fov: 74, orbit: 0 }; R.cams.push(c); R.focus.push(new THREE.Vector3()); }
+  R.focusS = R.locals.map(() => 0); R.inputs = new Map(R.locals.map((r) => [r.id, { steer: 0, jump: false, duck: false, item: false }]));
+  R.hud = R.locals.map(() => ({ others: sim.racers.map((r) => ({ p: 0, color: r.color })) }));
+  R.own = (r) => r.kind === 'local' || (r.kind === 'bot' && (!G.room || G.room.isHost));
+  resize(); G.mode = 'race'; ui.show('race'); ui.hudInit(G.views.map((v, i) => ({ ...v, index: i, color: R.locals[i].color, name: R.locals[i].name })), G.kind);
+  input.setViews(G.views); input.clear(); audio.music(null);
+  for (let i = 0; i < R.cams.length; i++) camera(R, i, 1);
+  renderer.compile(scene, R.cams[0]); if (startAt == null) R.startAt = performance.now() + 4200;
+}
+function endRace() {
+  const R = G.race; if (!R) return; G.race = null; for (const o of R.views.values()) o.v.dispose();
+  R.iv.dispose(); R.ev.dispose(); R.fx.dispose(); R.world.dispose(); audio.intensity(0);
+}
+function layout() {
+  const n = G.race ? G.race.locals.length : 1, port = innerHeight > innerWidth; G.views = [];
+  const v = (x, y, w, h, rotated = false) => G.views.push({ index: G.views.length, rect: { x, y, w, h }, rotated });
+  if (n === 1) v(0, 0, 1, 1); else if (n === 2) { if (G.face) { v(0, .5, 1, .5); v(0, 0, 1, .5, true); } else if (port) { v(0, 0, 1, .5); v(0, .5, 1, .5); } else { v(0, 0, .5, 1); v(.5, 0, .5, 1); } }
+  else if (n === 3) for (let i = 0; i < 3; i++) port ? v(0, i / 3, 1, 1 / 3) : v(i / 3, 0, 1 / 3, 1);
+  else for (let i = 0; i < 4; i++) v((i % 2) * .5, (i >> 1) * .5, .5, .5);
+}
+
+// lyde og effekter ud fra spillets hændelser
+const tmp = new THREE.Vector3();
+function onSim(kind, r, d) {
+  const R = G.race; if (!R) return; const loc = r.kind === 'local', v = R.views.get(r.id); if (!v) return;
+  const near = loc || R.locals.some((l) => Math.abs(l.s - r.s) < 28), vol = loc ? 1 : 0.35, p = R.track.toWorld(r.s, r.x, r.y + 0.6, tmp);
+  const S = (n) => near && audio.sfx(n, { vol, pan: 0 }), B = (k, c) => near && R.fx.burst(k, p, c);
+  switch (kind) {
+    case 'hop': S('hop'); B('sne'); break;
+    case 'land': S('land'); if (d.hard) B('land'); break;
+    case 'duk': if (loc) S('duk'); break;
+    case 'trick': S('trick'); B('stjerner'); if (loc) ui.message(r.view, 'Trick!', 'godt'); break;
+    case 'boost': S('boost'); B('boost'); break;
+    case 'fart': S('boost'); B('boost'); break;
+    case 'rampe': S('rampe'); B('sne'); break;
+    case 'trampolin': S('trampolin'); B('stjerner'); break;
+    case 'kage': if (loc) { S('kage'); B('kage'); R.ev.hit(d.e.id, 'kage'); } break;
+    case 'gave': if (loc) { S('gave'); B('gave'); R.ev.hit(d.e.id, 'gave'); } break;
+    case 'smash': S('smash'); B('sne'); R.ev.hit(d.e.id, 'smash'); break;
+    case 'crash': S('crash'); B('crash'); if (loc) shake(r, 0.5); break;
+    case 'fryse': S('fryse'); B('fryse'); if (loc) ui.message(r.view, 'Du er en snemand!', 'av'); break;
+    case 'glid': S('is'); break;
+    case 'skjold': S('skjold'); B('stjerner'); break;
+    case 'skjoldvaek': S('skjold'); B('fryse'); break;
+    case 'kakao': S('kakao'); B('boost'); break;
+    case 'nordlys': S('nordlys'); B('stjerner'); if (loc) ui.message(r.view, 'Nordlys!', 'godt'); break;
+    case 'gaasland': S('gaas'); if (loc) ui.message(r.view, 'Gås på hovedet!', 'av'); break;
+    case 'brug': S(d.k); break;
+    case 'overhal': if (loc && r.s < R.track.finish) S('overhal'); break;
+    case 'maal':
+      B('konfetti'); if (loc) { audio.sfx('maal'); ui.message(r.view, r.place + '. plads!', 'maal'); if (G.room) G.room.finish(r.time); } break;
+  }
+  if (G.room && R.own(r) && kind === 'brug') G.room.event(d);
+}
+const shake = (r, a) => { const c = G.race.cams[r.view]; if (c) c.userData.sh = a; };
+
+// ---------------------------------------------------------------- hver frame
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function camera(R, i, dt) {
+  const r = R.locals[i], c = R.cams[i], u = c.userData, v = G.views[i].rect, asp = (innerWidth * v.w) / (innerHeight * v.h), tall = clamp((1.1 - asp) / 0.65, 0, 1), wide = clamp((asp - 1.6) / 2, 0, 1);
+  const T = R.track; u.x = damp(u.x, r.x * 0.86, 9, dt); u.y = damp(u.y, r.y, r.y < u.y ? 7 : 5, dt); u.boost = damp(u.boost || 0, r.boostT > 0 || r.starT > 0 ? 1 : 0, 4, dt);
+  const intro = R.t < 0 ? clamp(-R.t / 3.6, 0, 1) : 0, back = 6.4 + tall * 2.3 - wide + u.boost * 0.9 + intro * 5, up = 3.3 + tall * 1.5 - wide * 0.5 + intro * 3;
+  if (r.finished) { u.orbit = Math.min(u.orbit + dt * 0.55, 2.5); const a = u.orbit, h = T.heading(r.s); T.toWorld(r.s, r.x, r.y, tmp); c.position.set(tmp.x - Math.sin(h - a) * 8, tmp.y + 3.2, tmp.z + Math.cos(h - a) * 8); tmp.y += 1.4; }
+  else { T.toWorld(r.s - back, u.x, u.y + up, c.position); T.toWorld(r.s + 9, u.x * 0.8 + r.x * 0.15, u.y * 0.8 + 0.7, tmp); }
+  if (u.sh > 0 && !reduced) { u.sh = Math.max(0, u.sh - dt); c.position.x += Math.sin(R.t * 71) * u.sh * 0.5; c.position.y += Math.sin(R.t * 93) * u.sh * 0.4; }
+  c.up.set(0, 1, 0); c.lookAt(tmp); if (!reduced) c.rotateZ(-r.steer * 0.035); if (G.views[i].rotated) c.rotateZ(Math.PI);
+  const f = 66 + tall * 12 - wide * 8 + (reduced ? 0 : u.boost * 11); if (Math.abs(f - c.fov) > 0.05 || c.aspect !== asp) { c.fov = f; c.aspect = asp; c.updateProjectionMatrix(); }
+  T.toWorld(r.s + 6, r.x, r.y, R.focus[i]); R.focusS[i] = r.s;
+}
+function raceFrame(dt, now) {
+  const R = G.race, sim = R.sim, prev = R.t; if (!G.paused) R.t = (now - R.startAt) / 1000; const t = R.t;
+  if (t < 0) { const n = Math.ceil(-t); if (n <= 3 && n < R.cd) { R.cd = n; ui.countdown(n); audio.sfx('taelle'); } }
+  else if (R.cd > 0) { R.cd = 0; ui.countdown(0); audio.sfx('start'); audio.music(G.course.theme); for (const r of sim.racers) r.speed = 9; }
+  for (let i = 0; i < R.locals.length; i++) { const a = input.read(i), q = R.inputs.get(R.locals[i].id); q.steer = a.steer; q.duck = a.duck; q.jump = q.jump || a.jump; q.item = q.item || a.item; }
+  if (!G.paused && t > 0) {
+    if (t - sim.t > 0.35) { if (!G.room) { R.startAt += (t - sim.t - DT) * 1000; R.t = sim.t + DT; } else sim.t = t - DT * 4; }
+    let n = 0; while (sim.t + DT <= R.t && n++ < 24) { sim.step(R.inputs, R.own); for (const q of R.inputs.values()) q.jump = q.item = false; }
+    if (G.room) netFrame(R, now);
+  }
+  // tegn racere
+  const sd = G.paused ? 0 : dt;
+  for (const r of sim.racers) {
+    const o = R.views.get(r.id), s = o.st, own = R.own(r), lag = own && t > 0 ? clamp(R.t - sim.t, 0, DT) : 0;
+    const rs = r.s + r.speed * lag * (t > 0 ? 1 : 0), rx = r.x + r.vx * lag; R.track.place(o.v.group, rs, rx, r.y);
+    if (r.air > 0.3) o.v.group.rotation.x *= 0.5; o.v.group.rotation.y -= r.steer * 0.16;
+    s.speed = r.speed; s.steer = r.steer; s.y = r.y; s.air = r.air; s.vy = r.vy; s.grounded = r.grounded; s.duck = r.duck; s.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; s.stun = clamp(r.stunT / 1.05, 0, 1);
+    s.frozen = r.frozenT > 0; s.boost = r.boostT > 0; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished ? (r.place <= 3 ? 1 : 0) : 0; o.v.update(sd, s);
+    o.pos.copy(o.v.group.position); const h = R.track.heading(rs); o.dir.set(Math.sin(h), 0, -Math.cos(h)); s.grounded = r.grounded; R.fx.trail(r.id, o.pos, o.dir, s);
+  }
+  for (let i = 0; i < R.cams.length; i++) camera(R, i, Math.max(sd, 0.0001));
+  R.world.update(sd, Math.max(0, t), R.cams); R.ev.update(Math.max(0, sim.t), sd, R.focusS); R.iv.sync(sim.items, sim.t, sd); R.fx.update(sd, R.focus);
+  // HUD
+  const L = R.track.finish; let last = false;
+  for (let i = 0; i < R.locals.length; i++) {
+    const r = R.locals[i], h = R.hud[i]; for (let k = 0; k < sim.racers.length; k++) h.others[k].p = clamp(sim.racers[k].s / L, 0, 1);
+    h.place = r.place; h.total = sim.racers.length; h.progress = clamp(r.s / L, 0, 1); h.cookies = r.cookies; h.item = r.item; h.itemRolling = r.rollT > 0; h.speed = r.speed; h.boost = r.boostT > 0; h.wrongWay = false; h.time = r.finished ? r.time : Math.max(0, t); h.finished = r.finished; h.helper = r.helper;
+    ui.hud(i, h); ui.hint(i, r.hints && !r.finished && t > 0 && (r.helper || r.s < 650) ? r.hintKind : null); if (r.s > L * 0.8 && !r.finished) last = true;
+  }
+  if (last !== R.intense) { R.intense = last; audio.intensity(last ? 1 : 0); }
+  const m = R.locals[0]; audio.slide(m.grounded && !G.paused && t > 0 ? 0.35 + Math.abs(m.steer) * 0.5 : 0, clamp(m.speed / 34, 0, 1), m.slipT > 0);
+  if (!R.results && R.locals.every((r) => r.finished)) { R.over += dt; if (R.over > 3.2) showResults(R); } else if (R.results && G.room && !R.final && now - R.lastRes > 900) showResults(R);
+  render(R.scene, R.cams, G.views);
+}
+function render(scene, cams, views) {
+  const W = innerWidth, H = innerHeight; renderer.setScissorTest(views.length > 1);
+  for (let i = 0; i < cams.length; i++) { const r = views[i].rect, y = 1 - r.y - r.h; renderer.setViewport(r.x * W, y * H, r.w * W, r.h * H); renderer.setScissor(r.x * W, y * H, r.w * W, r.h * H); renderer.render(scene, cams[i]); }
+}
+function menuFrame(dt, now) {
+  ensureStage(); const S = G.stage; S.st.update(dt, now / 1000); const cs = S.st, a = innerWidth / innerHeight;
+  menuCam.position.copy(cs.camPos); menuCam.position.x += Math.sin(now / 5200) * 0.35; menuCam.fov = cs.camFov || (a < 1 ? 52 : 40); menuCam.aspect = a; menuCam.updateProjectionMatrix(); menuCam.lookAt(cs.camLook);
+  S.views.forEach((o, i) => { if (!o) return; const q = now / 1000 + i * 1.7; o.r.steer = Math.sin(q * 0.7) * 0.25; o.r.happy = Math.sin(q * 0.45) > 0.55 ? 1 : 0; o.v.update(dt, o.r); });
+  S.look.copy(cs.camLook); S.f = S.f || [S.look]; S.fx.update(dt, S.f); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.render(S.scene, menuCam);
+}
+
+// ---------------------------------------------------------------- resultater
+function showResults(R) {
+  const sim = R.sim, now = performance.now(); if (!R.results) { ui.hint(0, null); audio.music('sejr'); }
+  R.results = true; R.lastRes = now;
+  const wait = G.room ? sim.racers.some((r) => r.kind === 'remote' && !r.finished && !r.away) && now - R.startAt < 240000 : false; R.final = !wait;
+  const rows = sim.racers.map((r) => ({ r, id: r.id, name: r.name || 'Spiller', char: r.char, color: r.color, me: r.kind === 'local', time: r.finished ? r.time : sim.t + (R.track.finish - r.s) / 22, live: r.finished })).sort((a, b) => a.time - b.time);
+  rows.forEach((w, i) => { w.place = i + 1; w.points = G.cup ? POINTS[i] || 1 : 0; });
+  if (G.cup && R.final && !R.scored) { R.scored = true; for (const w of rows) G.cup.pts.set(w.id, (G.cup.pts.get(w.id) || 0) + w.points); }
+  if (G.cup) for (const w of rows) w.total = G.cup.pts.get(w.id) || 0;
+  if (!R.counted) { R.counted = true; try { localStorage.setItem('slaederaes.runs', String((+localStorage.getItem('slaederaes.runs') || 0) + 1)); } catch {} G.tutorial = false; }
+  const final = !G.cup || G.cup.i >= COURSES.length - 1; if (G.cup && final && R.final) rows.sort((a, b) => b.total - a.total || a.time - b.time).forEach((w, i) => { w.place = i + 1; });
+  ui.show('results', { rows: rows.map(({ r, ...w }) => w), cup: G.cup ? { race: G.cup.i + 1, of: COURSES.length } : null, final, canContinue: !G.room || G.room.isHost, waiting: wait });
+}
+function next() {
+  if (G.cup && G.cup.i < COURSES.length - 1) { if (G.room) return startOnline(G.cup.i + 1); G.cup.i++; return startLocal(COURSES[G.cup.i].id); }
+  if (G.room) { endRace(); if (G.room.isHost) G.room.endRace(); audio.music('menu'); return lobbyScreen(); }
+  G.cup = null; endRace(); G.mode = 'menu'; audio.music('menu'); ui.show('course', { courses: COURSES, canCup: true });
+}
+function again() { if (G.room) return next(); if (G.cup) { G.cup = { i: 0, pts: new Map() }; return startLocal(COURSES[0].id); } startLocal(G.course.id); }
+
+// ---------------------------------------------------------------- online (udfyldes af net-delen)
+//NET-START
+function ensureNet() {
+  if (G.net) return; G.net = createNet(); G.rooms = [];
+  G.net.onRooms((r) => { G.rooms = r; if (G.screen === 'online') online(); }); G.net.onStatus(() => { if (G.screen === 'online') online(); }); G.net.init();
+}
+ensureNet();
+const netPlayer = () => { const p = G.players[0]; return { name: p.name, char: p.char, sled: p.sled, color: p.color, helper: !!p.helper, ready: true }; };
+function online() { G.screen = 'online'; ui.show('online', { rooms: G.rooms, status: G.net.status }); }
+function joined(room) {
+  G.room = room; G.lobbySet = { course: room.lobby?.course || COURSES[0].id, cup: !!room.lobby?.cup, bots: room.lobby?.bots !== false };
+  if (room.isHost) room.setLobby(G.lobbySet);
+  room.onChange(() => { if (G.room !== room) return; if (G.screen === 'lobby') lobbyScreen(); }); room.onHost(() => { if (G.room === room) { if (G.screen === 'lobby') lobbyScreen(); takeBots(); if (G.race?.results) showResults(G.race); } });
+  room.onStart((i) => { if (G.room === room) netStart(i); });
+  room.onEvent((e) => { const R = G.race; if (R && ITEMS[e.k] && typeof e.id === 'string' && ['s', 'x', 'y'].every((k) => Number.isFinite(e[k])) && R.sim.racers.some((r) => r.id === e.by)) R.sim.spawn({ ...e, v: clamp(+e.v || 0, 0, 60), s: clamp(e.s, 0, R.track.length) }); });
+  lobbyScreen();
+}
+const lobbyData = () => { const r = G.room, l = r.isHost ? G.lobbySet : { ...G.lobbySet, ...r.lobby }; return { players: r.players(), isHost: r.isHost, course: l.course, cup: l.cup, bots: l.bots, courses: COURSES, waiting: r.waiting, name: r.name }; };
+function lobbyScreen() { if (G.race) return; G.screen = 'lobby'; G.mode = 'menu'; ui.show('lobby', lobbyData()); }
+function startOnline(i) {
+  const room = G.room; if (!room?.isHost) return; const idx = Math.max(0, i), cup = G.lobbySet.cup, ps = room.players(), seed = (Math.random() * 1e9) | 0, R = rng(seed);
+  const free = CHARACTERS.filter((c) => !ps.some((p) => p.char === c.id)), cols = PLAYER_COLORS.filter((c) => !ps.some((p) => p.color === c)), bots = [];
+  if (G.lobbySet.bots) for (let k = 0; k < Math.min(7, 8 - ps.length); k++) bots.push({ name: BOTNAMES[k], char: (free[k % free.length] || CHARACTERS[k]).id, sled: SLEDS[(R() * SLEDS.length) | 0].id, color: cols[k % cols.length] || '#ffffff' });
+  room.start({ seed, course: cup ? COURSES[idx].id : G.lobbySet.course, raceIndex: cup ? idx : -1, bots });
+}
+function netStart(info) {
+  G.screen = 'race'; G.course = COURSES.find((c) => c.id === info.course) || COURSES[0]; G.kind = 'online'; G.info = info;
+  if (info.raceIndex >= 0) { if (info.raceIndex === 0 || !G.cup) G.cup = { i: 0, pts: new Map() }; G.cup.i = info.raceIndex; } else G.cup = null;
+  const list = info.players.map((p) => ({ id: p.id, name: p.name, char: p.char, sled: p.sled, color: p.color, kind: p.me ? 'local' : 'remote', helper: p.me && !!G.players[0].helper, view: 0 }));
+  info.bots.forEach((b, i) => list.push({ ...b, kind: 'bot', skill: 0.1 + (i / 6) * 0.9, seed: i * 77 + (info.seed % 9999) }));
+  beginRace(list, info.seed, info.startAt);
+}
+function takeBots() { const R = G.race; if (R && G.room?.isHost) for (const r of R.sim.racers) if (r.kind === 'bot') { r.ai.next = 0; r.vx = 0; r.done.clear(); } }
+const pack = (r, o = {}) => { o.t = G.race.sim.t; o.s = r.s; o.x = r.x; o.y = r.y; o.vy = r.vy; o.speed = r.speed; o.steer = r.steer; o.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; o.stun = clamp(r.stunT / 1.05, 0, 1); o.grounded = r.grounded; o.duck = r.duck; o.frozen = r.frozenT > 0; o.boost = r.boostT > 0; o.shield = r.shieldT > 0; o.star = r.starT > 0; o.goose = r.gooseT > 0; o.finished = r.finished; o.cookies = r.cookies; o.item = r.item; return o; };
+function netFrame(R, now) {
+  const room = G.room, sim = R.sim; R.startAt = room.startAt || R.startAt; R.pk = R.pk || {}; R.pb = R.pb || []; let k = 0; const res = room.results();
+  for (const r of sim.racers) {
+    if (R.own(r)) { if (r.kind === 'bot') { R.pb[+r.id.slice(3)] = pack(r, R.pb[+r.id.slice(3)]); if (r.finished && !r.sentFin) { r.sentFin = true; room.finish(r.time, r.id); } } else pack(r, R.pk); continue; }
+    const q = room.remote(r.id, R.t); const f = res.finished.find((e) => e.id === r.id); r.away = !res.waitingFor.includes(r.id);
+    if (q) { r.s = q.s; r.x = q.x; r.y = q.y; r.vy = q.vy; r.vx = 0; r.speed = q.speed; r.steer = q.steer; r.grounded = q.grounded; r.duck = q.duck; r.trickT = q.trick > 0 ? (1 - q.trick) * 0.62 : 0; r.stunT = q.stun * 1.05; r.frozenT = q.frozen ? 0.3 : 0; r.boostT = q.boost ? 0.3 : 0; r.shieldT = q.shield ? 0.3 : 0; r.starT = q.star ? 0.3 : 0; r.gooseT = q.goose ? 0.3 : 0; r.cookies = q.cookies; r.air = Math.max(0, r.y - R.track.groundY(r.s, r.x, r.y)); }
+    if (f && !r.finished) { r.finished = true; r.time = f.time; }
+  }
+  room.sendState(R.pk, room.isHost ? R.pb : undefined);
+}
+function leaveRoom() { const r = G.room; if (r) { G.room = null; r.leave(); G.cup = null; } G.screen = ''; }
+//NET-END
+
+// ---------------------------------------------------------------- løkke
+function resize() {
+  renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block';
+  if (G.race) { layout(); if (G.mode === 'race' && ui.hudLayout) ui.hudLayout(G.views); input.setViews(G.views); }
+}
+addEventListener('resize', resize); resize();
+let lastT = performance.now(), slow = 0, fast = 0;
+function frame(now) {
+  requestAnimationFrame(frame); now = performance.now(); const raw = (now - lastT) / 1000, dt = Math.min(raw, 0.05); lastT = now;
+  if (G.mode === 'race' && raw < 0.2 && !Q.has('fixed')) { slow = raw > 0.022 ? slow + raw : Math.max(0, slow - raw * 1.5); if (slow > 1.6 && pr > 0.9) { pr = Math.max(0.9, pr * 0.82); slow = 0; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); } }
+  if (G.mode === 'race' && G.race) raceFrame(dt, now); else if (G.mode === 'menu') menuFrame(dt, now);
+}
+window.__G = G; window.__R = renderer;
+if (Q.has('auto')) { // kun til afprøvning
+  window.__start = (c, n = 1) => { G.players = Array.from({ length: n }, (_, i) => ({ name: 'Test ' + (i + 1), char: CHARACTERS[i].id, sled: SLEDS[i].id, helper: false, color: PLAYER_COLORS[i] })); G.kind = n > 1 ? 'local' : 'solo'; startLocal(c); };
+  window.__skip = (sec) => { const R = G.race; if (!R || R.t < 0) return; for (let i = 0; i < sec * 60; i++) R.sim.step(R.inputs, R.own); R.startAt = performance.now() - R.sim.t * 1000; };
+}
+ toTitle(); requestAnimationFrame(frame);

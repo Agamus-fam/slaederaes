@@ -1,0 +1,4 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Lydtest</title><body><script type="module">
+import {audio,Engine,SONGS,SFX,compile} from '../js/audio.js'; window.A={audio,Engine,SONGS,SFX,compile};
+for(const n of [...Object.keys(SONGS).map(x=>'♪ '+x),...Object.keys(SFX)]){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{audio.unlock();n[0]=='♪'?audio.music(n.slice(2)):audio.sfx(n)};document.body.append(b);}
+window.ready=1;</script>

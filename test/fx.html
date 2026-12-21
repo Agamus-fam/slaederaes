@@ -1,0 +1,22 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Partikeltest</title><style>body{margin:0;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script><canvas id="c"></canvas><script type="module">
+import * as THREE from 'three';import {createFx} from '../js/fx.js';
+const q=new URLSearchParams(location.search),mode=q.get('m')||'spray',views=+(q.get('v')||1);
+const r=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});r.setSize(innerWidth,innerHeight);r.autoClear=false;r.info.autoReset=false;
+const S=new THREE.Scene();S.background=new THREE.Color('#8fb9e8');S.fog=q.get('fog')=='exp'?new THREE.FogExp2('#a9c9ee',.012):new THREE.Fog('#a9c9ee',40,220);
+S.add(new THREE.HemisphereLight('#dcebff','#8fa8d8',2.2));const sun=new THREE.DirectionalLight('#fff0d0',1.8);sun.position.set(3,8,5);S.add(sun);
+const L=(c)=>new THREE.MeshLambertMaterial({color:c});const G=new THREE.Mesh(new THREE.PlaneGeometry(400,900),L('#e8f0fb'));G.rotation.x=-Math.PI/2;S.add(G);
+['#c8423a','#e0a030','#3a9a94','#e88aa8'].forEach((col,i)=>{for(let k=0;k<12;k++){const b=new THREE.Mesh(new THREE.BoxGeometry(6,9,8),L(col));b.position.set((i%2?1:-1)*12,4.5,-k*40-i*10);S.add(b)}});
+const fx=createFx(S,q.get('q')||'high');fx.setTheme(q.get('t')||'by');const kinds=['sne','crash','gave','kage','land','fryse','konfetti','boost','stjerner'];
+const sl=[];for(let i=0;i<4;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(1.1,1,1.9),L(['#ff4b3e','#2f8cff','#ffc21a','#2fbf5b'][i]));S.add(m);sl.push(m)}
+const cams=[0,1,2,3].map(()=>new THREE.PerspectiveCamera(70,1,.1,500)),foc=cams.map(x=>x.position),d=new THREE.Vector3(),P=new THREE.Vector3();
+let t=0;const st={speed:22,steer:0,grounded:true,boost:false,star:false};let calls=0;
+window.step=(n,dt=1/60)=>{for(let k=0;k<n;k++){t+=dt;for(let i=0;i<4;i++){const m=sl[i],w=mode=='spray'?Math.sin(t*1.8+i*1.6):0;st.steer=Math.cos(t*1.8+i*1.6)*(mode=='spray'?1:0);
+ if(mode=='bursts'){m.visible=false;continue}
+ m.position.set((i-1.5)*(views>1?1:3)+w*2,.5,-t*22-(i%2)*4);d.set(st.steer*.16,0,-1).normalize();m.rotation.y=-st.steer*.3;P.copy(m.position);P.y=0;st.boost=mode=='boost'&&i%2==0;st.star=mode=='boost'&&i%2==1;fx.trail(i,P,d,st)}
+ for(let i=0;i<4;i++){const m=sl[views>1?i:1];if(mode=='bursts')cams[i].position.set(0,5,9);else cams[i].position.set(views>1?m.position.x:0,3.4,-t*22+6.5);cams[i].lookAt(cams[i].position.x,1.2,cams[i].position.z-9)}
+ fx.update(dt,foc.slice(0,views))}};
+window.boom=()=>kinds.forEach((k,i)=>fx.burst(k,P.set((i%3-1)*5.2,0,1-(i/3|0)*7),undefined));
+window.draw=()=>{r.info.reset();r.setScissorTest(true);const W=innerWidth,H=innerHeight;for(let i=0;i<views;i++){const w=views>1?W/2:W,h=views>1?H/2:H,x=views>1?(i%2)*w:0,y=views>1?(i>>1)*h:0;r.setViewport(x,y,w,h);r.setScissor(x,y,w,h);cams[i].aspect=w/h;cams[i].updateProjectionMatrix();r.clear();r.render(S,cams[i])}return r.info.render.calls};
+if(q.get('play')){let l=0;r.setAnimationLoop(n=>{const dt=Math.min(.05,(n-l)/1e3);l=n;step(1,dt);if(mode=='bursts'&&Math.random()<.01)boom();draw()})}
+window.ready=1;</script>

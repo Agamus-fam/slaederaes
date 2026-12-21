@@ -26,7 +26,7 @@ const ic = (s, cls = '') => el('i' + (cls ? '.' + cls : ''), { svg: s });
 
 export function createUI(root, handlers = {}) {
   let cur = 'none', data = {}, layer = null, iconFn = null, muted = !!load().muted, disposed = false;
-  let huds = [], mode = '', paused = null, helpEl = null, pauseBtn = null;
+  let huds = [], mode = '', paused = null, helpEl = null, helpDone = null, pauseBtn = null;
   let lessons = [], skipBtn = null, itemTaught = 0;
   const TOUCH = navigator.maxTouchPoints > 0 || !(window.matchMedia && matchMedia('(pointer:fine)').matches), PHONE = TOUCH && Math.min(screen.width, screen.height) < 600;
   const SAME = PHONE ? 'Samme telefon' : 'Samme skærm', OWN = PHONE ? 'Hver sin telefon' : 'Hver sin skærm';
@@ -237,9 +237,10 @@ export function createUI(root, handlers = {}) {
     lobby() {
       const ps = data.players || [], h = !!data.isHost, cs = data.courses || lastCourses, c = data.cup ? 'cup' : data.course;
       const choose = (id) => { if (h) { snd('vaelg'); call('onLobbyCourse', id); } };
-      mount('lobby', el('div.top', null, round(icon('tilbage'), 'Forlad holdet', () => leave('onLeave')), sign('Holdet'), data.invite && btn('gul.inviter', icon('hversin'), 'Send link til en ven', () => invite(data.invite))),
+      mount('lobby', el('div.top', null, round(icon('tilbage'), 'Forlad holdet', () => leave('onLeave')), sign('Holdet'), data.invite && ps.length > 1 && btn('gul.inviter', icon('plus'), 'Få flere med', () => kommed(data.invite))),
         el('div.hold.scroll', null, ps.map((p, i) => el('div.medl' + (p.me ? '.mig' : '') + (p.ready === false ? '.ikke' : ''), { css: { '--pc': okColor(p.color, i) } }, face(p.char), p.host && ic(icon('krone'), 'kr'), el('span', null, cleanName(p.name) || 'Ukendt'),
             p.me && el('button.ret', { type: 'button', 'aria-label': 'Skift figur', on: () => { snd('klik'); call('onLobbyEdit'); } }, ic(icon('blyant')))))),
+        data.invite && ps.length === 1 && el('div.alene', null, btn('gul.stor', icon('hversin'), 'Få en med', () => kommed(data.invite)), btn('blaa', icon('blyant'), 'Jeg har en kode', tastKode)),
         el('div.bakke', null,
           fliser({ course: c, opts: data.opts, locked: !h, ekstra: true, onCourse: choose }),
           h ? el('div.raekke', null, btn('groen.stor', icon('start'), 'Kør!', () => call('onLobbyStart'))) :
@@ -274,11 +275,27 @@ export function createUI(root, handlers = {}) {
     return el('div.sne' + (nyt ? '.nyt' : ''), null, ic(charIcon('snemand')), el('div.snt', null, el('span', null, text), el('div.snb', null, el('div', { css: { '--fra': nyt ? '0%' : pct(n(o.before)), '--til': nyt ? '100%' : pct(a) } }))));
   }
   let lastCourses = [];
+  /** Få flere med: scan, tast fem tal, eller send linket (telefonens delemenu har også AirDrop) */
+  async function kommed(url) {
+    closeHelp(); const qr = el('div.qr', { role: 'img', 'aria-label': 'Kode til at scanne' }), tal = el('div.tal', { 'aria-live': 'polite' }, '· · · · ·'), send = btn('groen.stor.del', icon('frem'), 'Send link', () => invite(url));
+    const me = helpEl = el('div.ov.kommed', { role: 'dialog', 'aria-label': 'Få flere med', on: (e) => { if (e.target === e.currentTarget) closeHelp(); } }, el('div.ovi', null, sign('Få flere med'),
+      el('div.kmk', null, qr, el('div.kmt', null, el('p', null, 'Scan med kameraet på den anden telefon')), el('div.kmt', null, el('p', null, 'Eller tast koden på den anden telefon'), tal)),
+      el('div.raekke', null, round(icon('tilbage'), 'Tilbage', closeHelp), send)));
+    root.append(me); let s = null, gone = false; helpDone = () => { gone = true; s?.close(); };
+    import('../vendor/qrcode.mjs').then(({ default: Q }) => { const q = Q(0, 'M'); q.addData(url); q.make(); const n = q.getModuleCount(); let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + 3} ${y + 3}h1v1h-1z`; qr.innerHTML = `<svg viewBox="0 0 ${n + 6} ${n + 6}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`; }).catch(() => qr.remove());
+    try { s = await call('onShort'); if (gone) s.close(); else tal.textContent = s.code.slice(0, 2) + ' ' + s.code.slice(2); } catch { tal.textContent = ''; }
+  }
+  function tastKode() {
+    closeHelp(); const inp = el('input.talfelt', { type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: 6, 'aria-label': 'Koden', placeholder: '12 345' }), info = el('p.kinfo', { 'aria-live': 'polite' }, 'Koden står på den anden telefon under Få flere med'); let busy = false;
+    const go = async () => { const d = inp.value.replace(/\D/g, ''); if (busy || d.length !== 5) { if (!busy) info.textContent = 'Koden har fem tal'; return; } busy = true; inp.blur(); info.textContent = 'Finder holdet…'; let ok = false; try { ok = await call('onCode', d); } catch {} busy = false; if (!helpEl || !helpEl.contains(inp)) return; if (ok) info.textContent = 'Fundet!'; else { info.textContent = 'Ingen svarer. Er koden stadig fremme på den anden telefon?'; inp.value = ''; } };
+    inp.addEventListener('input', () => { const d = inp.value.replace(/\D/g, '').slice(0, 5); inp.value = d.length > 2 ? d.slice(0, 2) + ' ' + d.slice(2) : d; if (d.length === 5) go(); });
+    helpEl = el('div.ov.kommed', { role: 'dialog', 'aria-label': 'Tast koden' }, el('div.ovi', null, sign('Tast koden'), inp, info, el('div.raekke', null, round(icon('tilbage'), 'Tilbage', closeHelp), btn('groen.stor', icon('ok'), 'Kom med', go)))); root.append(helpEl); inp.focus();
+  }
   /** Telefonens egen delemenu, ellers kopieres linket */
   async function invite(url) {
-    const say = (m) => { const n = root.querySelector('.inviter'); if (!n) return; const q = [...n.querySelectorAll('span')].at(-1) || n, old = 'Send link til en ven'; q.textContent = m; setTimeout(() => { if (q.isConnected) q.textContent = old; }, 2600); };
+    const say = (m) => { const q = root.querySelector('.del .bt'); if (!q) return; q.textContent = m; setTimeout(() => { if (q.isConnected) q.textContent = 'Send link'; }, 2600); };
     if (navigator.share) { try { await navigator.share({ title: 'Slæderæs', text: 'Kom og kør slæderæs med mig!', url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-    try { await navigator.clipboard.writeText(url); say('Linket er kopieret'); } catch { say('Kopiér adressen øverst'); try { history.replaceState(null, '', url); } catch {} }
+    try { await navigator.clipboard.writeText(url); say('Kopieret!'); } catch { say('Kopiér adressen øverst'); try { history.replaceState(null, '', url); } catch {} }
   }
 
   // Lister fra nettet kan komme mens et barn trykker: vent til fingeren er løftet, og spring ens data over
@@ -317,7 +334,7 @@ export function createUI(root, handlers = {}) {
       el('div.raekke.hk', null, cur === 'title' && btn('blaa', icon('kor'), 'Prøv øvebakken', () => { closeHelp(); call('onPractice'); }), btn('groen.stor', icon('ok'), 'Forstået', closeHelp))));
     root.append(helpEl);
   }
-  function closeHelp() { if (helpEl) { helpEl.remove(); helpEl = null; } }
+  function closeHelp() { if (helpEl) { helpEl.remove(); helpEl = null; } if (helpDone) { const f = helpDone; helpDone = null; f(); } }
   function setPaused(v, silent) {
     if (!!v === !!paused) return;
     if (v) {

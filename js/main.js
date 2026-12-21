@@ -16,6 +16,7 @@ import { createUI } from './ui.js';
 import { createInput } from './input.js';
 import { createNet } from './net.js';
 import { newCode, okCode } from './relay.js';
+import { showShort, findShort } from './kode.js';
 
 const Q = new URLSearchParams(location.search);
 const canvas = document.getElementById('c');
@@ -54,6 +55,8 @@ const ui = createUI(document.getElementById('ui'), {
   onLeave() { leaveRoom(); if (!WEB && G.kind === 'online' && G.players.length && G.mode === 'menu') online(); else toTitle(); },
   onOpts(o) { G.opts = { bots: clamp(o.bots | 0, 0, 7), level: clamp(o.level | 0, 0, 2) }; if (G.room?.isHost) { G.lobbySet = { ...G.lobbySet, ...G.opts }; G.room.setLobby(G.lobbySet); lobbyScreen(); } },
   onNext: next, onAgain: again,
+  onShort: () => showShort(G.code, brokers()), // kort kode til den der sidder ved siden af
+  async onCode(c) { const f = await findShort(c, brokers()); if (!f) return false; if (f === G.code) return true; try { sessionStorage.setItem('slaederaes.direkte', '1'); } catch {} leaveRoom(); location.hash = f; return true; }, // siden henter selv det nye hold
   onPause(b) { if (G.kind === 'online') return; G.paused = b; if (G.race && !b) G.race.startAt = performance.now() - G.race.t * 1000; audio.slide(0, 0, false); },
   onMute(b) { audio.unlock(); audio.setMuted(b); },
   onPreview(p) { if (p) preview(p); },
@@ -330,8 +333,9 @@ function again() { if (G.race?.lesson) return practiceDone(); if (G.room) return
 
 // ---------------------------------------------------------------- online (udfyldes af net-delen)
 //NET-START
+const brokers = () => Q.get('relay')?.split(',');
 function ensureNet() {
-  if (G.net) return; G.net = createNet(WEB ? { code: G.code, brokers: Q.get('relay')?.split(',') } : {}); G.rooms = [];
+  if (G.net) return; G.net = createNet(WEB ? { code: G.code, brokers: brokers() } : {}); G.rooms = [];
   G.net.onRooms((r) => { G.rooms = r; if (G.screen === 'online') online(); else if (WEB && G.room && !G.race) mergeRooms(); }); G.net.onStatus(() => { if (G.screen === 'online') online(); }); G.net.init();
 }
 // Netversionen: linket er holdet. Koden står efter # og huskes, så familien altid har det samme link.
@@ -399,7 +403,7 @@ function frame(now) {
   if (G.mode === 'race' && raw < 0.2 && !Q.has('fixed')) { slow = raw > 0.022 ? slow + raw : Math.max(0, slow - raw * 1.5); if (slow > 1.6 && pr > 0.9) { pr = Math.max(0.9, pr * 0.82); slow = 0; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); } }
   if (G.mode === 'race' && G.race) raceFrame(dt, now); else if (G.mode === 'menu') menuFrame(dt, now);
 }
-if (GUEST) setTimeout(() => { if (G.mode === 'menu' && !G.players.length) { G.kind = 'online'; setup(1); } }, 0); // kom via et link: vælg figur og kør med
+if (GUEST) setTimeout(() => { if (G.mode === 'menu' && !G.players.length) { G.kind = 'online'; let d = false; try { d = sessionStorage.getItem('slaederaes.direkte'); sessionStorage.removeItem('slaederaes.direkte'); } catch {} if (d) { G.players = ui.savedPlayers(1); online(); } else setup(1); } }, 0); // kom via et link: vælg figur og kør med
 try { Object.assign(G.opts, ui.savedOpts?.()); } catch {}
 window.__G = G; window.__R = renderer;
 if (Q.has('auto')) { // kun til afprøvning

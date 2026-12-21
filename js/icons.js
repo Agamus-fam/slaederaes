@@ -117,6 +117,6 @@ export function seatPic(n, face) {
   let pos = []; if (n === 2) pos = face ? [[50, 90, 0], [50, 14, 180]] : [[30, 90, 0], [70, 90, 0]];
   else if (n === 3) pos = face ? [[27, 90, 0], [73, 90, 0], [50, 14, 180]] : [[18, 90, 0], [50, 90, 0], [82, 90, 0]];
   else pos = face ? [[27, 90, 0], [73, 90, 0], [27, 14, 180], [73, 14, 180]] : [[12, 90, 0], [37, 90, 0], [63, 90, 0], [88, 90, 0]];
-  const y0 = face ? 28 : 16, h = face ? 48 : 58, ln = n === 2 ? (face ? `M20 52H80` : `M50 ${y0}V${y0 + h}`) : n === 3 && face ? `M20 52H80M50 52V${y0 + h}` : `M20 ${y0 + h / 2}H80M50 ${y0}V${y0 + h}`;
+  const y0 = face ? 28 : 16, h = face ? 48 : 58, ln = n === 2 ? (face ? `M20 52H80` : `M50 ${y0}V${y0 + h}`) : n === 3 && face ? `M20 52H80M50 52V${y0 + h}` : n === 3 ? `M40 ${y0}V${y0 + h}M60 ${y0}V${y0 + h}` : `M20 ${y0 + h / 2}H80M50 ${y0}V${y0 + h}`;
   return svg(`<rect x="16" y="${y0 - 4}" width="68" height="${h + 8}" rx="8" fill="${N}"/><rect x="20" y="${y0}" width="60" height="${h}" rx="4" fill="#a5dbf8"/><path d="${ln}" stroke="${N}" stroke-width="3"/>${pos.map(([x, y, r], i) => `<g transform="translate(${x} ${y}) rotate(${r})">${head(0, 2, 8.5, cs[i])}</g>`).join('')}`, '0 0 100 104', 'seat');
 }

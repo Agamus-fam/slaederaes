@@ -254,8 +254,13 @@ export function createUI(root, handlers = {}) {
     h.root.className = 'hud' + (many ? ' delt' : '') + (v.rotated ? ' rot' : '') + (corner ? ' c-' + corner : '');
     h.last.place = -1; h.last.fin = h.last.boost = null;
   }
+  // Pauseknappen må aldrig ligge oven på en racer: midt på skærmen, eller på grænsen ved tre striber
+  function placePause(views) {
+    if (!pauseBtn || views.length < 2) return; const a = views[0].rect, mid = views.some(({ rect: q }) => q.x < 0.49 && q.x + q.w > 0.51 && q.y < 0.49 && q.y + q.h > 0.51);
+    pauseBtn.style.left = (mid && a.h > 0.9 ? (a.x + a.w) * 100 : 50) + '%'; pauseBtn.style.top = (mid && a.w > 0.9 ? (a.y + a.h) * 100 : 50) + '%';
+  }
   // Skærmen er drejet: samme spillere, nye udsnit
-  function hudLayout(views) { if (views.length !== huds.length) return; huds.forEach((h, i) => placeHud(h, views[i], i, views.length > 1)); sizeHud(); }
+  function hudLayout(views) { if (views.length !== huds.length) return; huds.forEach((h, i) => placeHud(h, views[i], i, views.length > 1)); placePause(views); sizeHud(); }
   function hudInit(views, m) {
     clearHud(); closeHelp(); mode = m || ''; if (layer) { layer.remove(); layer = null; } cur = 'none';
     const many = views.length > 1;
@@ -268,7 +273,7 @@ export function createUI(root, handlers = {}) {
       h.root = el('div.hud', null, el('div.plads-nr', null, h.num, h.of), h.time, el('div.kager', null, ic(icon('kage')), h.cookie), h.track, h.hint, h.msg, h.cd, h.item);
       placeHud(h, v, i, many); root.append(h.root); return h;
     });
-    pauseBtn = round(icon('pause'), 'Pause', () => setPaused(true)); pauseBtn.classList.add('pk', many ? 'midt' : 'hj'); pauseBtn.tabIndex = -1; root.append(pauseBtn);
+    pauseBtn = round(icon('pause'), 'Pause', () => setPaused(true)); pauseBtn.classList.add('pk', many ? 'midt' : 'hj'); pauseBtn.tabIndex = -1; root.append(pauseBtn); placePause(views);
     sizeHud();
   }
   const trackY = (h, p) => Math.round(clamp(p, 0, 1) * h.trackH * 2) / 2;

@@ -139,9 +139,9 @@ export class Kit {
   soft(x, y, z, w, h, d, c, o) { this.add(SOFT(), x, y + h / 2, z, w, h, d, c, o); return this; }
   cyl(x, y, z, rt, rb, h, c, seg = 8, o) { const k = Math.round(rt / rb * 50) / 50; this.add(geo('c' + k + '_' + seg, () => new THREE.CylinderGeometry(k, 1, 1, seg)), x, y + h / 2, z, rb, h, rb, c, o); return this; }
   cone(x, y, z, r, h, c, seg = 8, o) { this.add(geo('k' + seg, () => new THREE.ConeGeometry(1, 1, seg, 1, true)), x, y + h / 2, z, r, h, r, c, o); return this; }
-  sph(x, y, z, r, c, o = {}, seg = 8) { this.add(geo('s' + seg, () => new THREE.SphereGeometry(1, seg, Math.max(4, Math.round(seg * .65)))), x, y, z, r * (o.sx || 1), r * (o.sy || 1), r * (o.sz || 1), c, o); return this; }
+  sph(x, y, z, r, c, o = {}, seg = 8) { this.add(seg < 6 ? geo('oct', () => new THREE.OctahedronGeometry(1.12)) : geo('s' + seg, () => new THREE.SphereGeometry(1, seg, Math.max(4, Math.round(seg * .65)))), x, y, z, r * (o.sx || 1), r * (o.sy || 1), r * (o.sz || 1), c, o); return this; }
   torus(x, y, z, r, t, c, o = {}, seg = 20) { const k = Math.round(t / r * 100) / 100; this.add(geo('t' + k + '_' + seg, () => new THREE.TorusGeometry(1, k, 6, seg)), x, y, z, r, r, r, c, o); return this; }
-  beam(a, b, r, c, o) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B), m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromUnitVectors(UP, B.clone().sub(A).divideScalar(L || 1)); m.compose(A.add(B).multiplyScalar(.5), q, new THREE.Vector3(r, L, r)); m.premultiply(this.top); this.raw(geo('b', () => new THREE.CylinderGeometry(1, 1, 1, 5, 1, true)), m, c, o); return this; }
+  beam(a, b, r, c, o) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B), m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromUnitVectors(UP, B.clone().sub(A).divideScalar(L || 1)); m.compose(A.add(B).multiplyScalar(.5), q, new THREE.Vector3(r, L, r)); m.premultiply(this.top); this.raw(r < .06 ? geo('b3', () => new THREE.CylinderGeometry(1, 1, 1, 3, 1, true)) : geo('b', () => new THREE.CylinderGeometry(1, 1, 1, 4, 1, true)), m, c, o); return this; }
   /** fri flade: 3-n punkter i lokale koordinater */
   poly(pts, c, o = {}) { const n = pts.length, p = pts.flat(), a = pts[0], b = pts[1], d = pts[2], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0]; const nn = []; let lo = 1e9, hi = -1e9; for (let i = 0; i < n; i++) { nn.push(nx, ny, nz); lo = Math.min(lo, pts[i][1]); hi = Math.max(hi, pts[i][1]); } const ix = []; for (let i = 2; i < n; i++) ix.push(0, i - 1, i); this.raw({ p, n: nn, i: ix, lo, hi }, this.top, c, o); return this; }
   prism(x, y, z, w, h, d, c, o) { const a = [x - w / 2, y, z - d / 2], b = [x + w / 2, y, z - d / 2], t = [x, y + h, z - d / 2], a2 = [a[0], y, z + d / 2], b2 = [b[0], y, z + d / 2], t2 = [x, y + h, z + d / 2]; this.poly([b, a, t], c, o).poly([a2, b2, t2], c, o).poly([a, a2, t2, t], c, o).poly([b2, b, t, t2], c, o); return this; }
@@ -154,7 +154,7 @@ export class Kit {
   _fx(x, y, z, offs, col, dat) { const b = this.c.fx, base = b.p.length / 3, e = this.top.elements, X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14]; const uv = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (let i = 0; i < 4; i++) { b.p.push(X, Y, Z); b.o.push(...offs[i]); b.u.push(...uv[i]); b.c.push(...col); b.d.push(...dat); } b.i.push(base, base + 1, base + 2, base, base + 2, base + 3); }
   halo(x, y, z, r, c, k = .6, tw = 0) { const q = srgb(c); this._fx(x, y, z, [[-r, -r, 0], [r, -r, 0], [r, r, 0], [-r, r, 0]], [q[0] * k, q[1] * k, q[2] * k, 0], [1, Math.random(), tw, 0]); return this; }
   /** lysplet/skygge på jorden; følger det lokale system */
-  flat(x, y, z, rx, rz, c, k, dark) { const e = this.top.elements, q = srgb(c), f = (i, j) => [e[0] * i * rx + e[8] * j * rz, e[1] * i * rx + e[9] * j * rz, e[2] * i * rx + e[10] * j * rz]; this._fx(x, y, z, [f(-1, -1), f(1, -1), f(1, 1), f(-1, 1)], [q[0] * k, q[1] * k, q[2] * k, dark ? k : 0], [0, 0, 0, 1]); return this; }
+  flat(x, y, z, rx, rz, c, k, dark) { const e = this.top.elements, q = srgb(c), G = this.grade, f = (i, j) => { const dx = e[0] * i * rx + e[8] * j * rz, dz = e[2] * i * rx + e[10] * j * rz; return [dx, G ? G[0] * dx + G[1] * dz : e[1] * i * rx + e[9] * j * rz, dz]; }; this._fx(x, y, z, [f(-1, -1), f(1, -1), f(1, 1), f(-1, 1)], [q[0] * k, q[1] * k, q[2] * k, dark ? k : 0], [0, 0, 0, 1]); return this; }
   smoke(x, y, z, c = '#ece6f5', h = 9) { const q = srgb(c); for (let i = 0; i < 5; i++) this._fx(x, y, z, [[-1.5, -1.5, 0], [1.5, -1.5, 0], [1.5, 1.5, 0], [-1.5, 1.5, 0]], [q[0] * .5, q[1] * .5, q[2] * .5, .5], [2, i / 5 + Math.random() * .1, h, 1]); return this; }
   /** lav meshes; returnerer [{group,id}] */
   build(parent) {
@@ -165,7 +165,7 @@ export class Kit {
         if (k === 'fx') { G.setAttribute('off', A(b.o, 3)); G.setAttribute('col', A(b.c, 4)); G.setAttribute('dat', A(b.d, 4)); } else G.setAttribute('color', A(b.c, 3));
         if (b.b) G.setAttribute('bob', A(b.b, 2));
         G.setIndex(new THREE.BufferAttribute(b.p.length / 3 > 65535 ? new Uint32Array(b.i) : new Uint16Array(b.i), 1)); G.computeBoundingSphere(); if (k === 'fx') G.boundingSphere.radius += 12;
-        const m = new THREE.Mesh(G, this.m[k]); if (k === 'fx') m.renderOrder = 2; g.add(m); }
+        const m = new THREE.Mesh(G, this.m[k]); if (k === 'fx') m.renderOrder = 2; if (k === 'crowd') g.userData.crowd = m; g.add(m); }
       parent.add(g); out.push({ group: g, id: c.id });
     }
     this.chunks.clear(); return out;

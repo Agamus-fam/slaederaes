@@ -1,0 +1,11 @@
+// Klikker hele vejen gennem menuerne og tjekker at HUD ikke rører DOM uden ændringer
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');(async()=>{const b=await chromium.launch();const c=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});const p=await c.newPage();let bad=0;const ok=(n,v)=>{if(!v)bad++;console.log(v?'OK  ':'FEJL',n)};p.on('pageerror',e=>ok(e.message,false));
+await p.goto(`http://localhost:${process.argv[2]||8147}/test/ui.html`);await p.waitForFunction(()=>window.SCREENS);const tap=t=>p.locator('#ui button',{hasText:t}).first().tap();
+await tap('Sammen her');await p.locator('[aria-label="2 spillere"]').tap();await p.locator('[aria-label="Rikke Ræv"]').tap();await tap('Slæde');await p.locator('[aria-label="Badekarret"]').tap();await tap('Hjælp mig');await p.fill('input','Ærø');await tap('Næste spiller');await tap('Klar!');
+const l=await p.evaluate(()=>LOG);const d=l.find(x=>x[0]==='onSetupDone')[1];ok('opsætning',d.length===2&&d[0].name==='Ærø'&&d[0].char==='raev'&&d[0].sled==='badekar'&&d[0].helper===true&&d[1].name.length>2&&d[1].char!==d[0].char);
+ok('gemt',await p.evaluate(()=>UI.savedPlayers(1)[0].name==='Ærø'));
+await p.waitForTimeout(400);await tap('Havnen');ok('banevalg',await p.evaluate(()=>LOG.some(x=>x[0]==='onCourse'&&x[1]==='havn')));
+const m=await p.evaluate(async()=>{let n=0;const o={place:1,total:8,progress:.4,others:[{p:.2,color:'#ff0000'}],cookies:3,item:'is',itemRolling:false,time:10.1,boost:false,finished:false};UI.hud(0,o);const mo=new MutationObserver(r=>n+=r.length);mo.observe(document.getElementById('ui'),{subtree:true,childList:true,attributes:true,characterData:true});for(let i=0;i<100;i++)UI.hud(0,o);await new Promise(r=>setTimeout(r,50));return n});ok('HUD uden ændring = 0 DOM-ændringer ('+m+')',m===0);
+await p.locator('[data-item]').tap();ok('genstand via tryk',await p.evaluate(()=>INP.read(0).item));
+await p.locator('.b.pk').tap();ok('pause',await p.evaluate(()=>UI.paused));await tap('Kør videre');ok('videre',await p.evaluate(()=>!UI.paused&&LOG.filter(x=>x[0]==='onPause').length===2));ok('ingen XSS',!(await p.evaluate(()=>window.XSS)));
+await b.close();process.exit(bad?1:0)})()

@@ -45,7 +45,7 @@ export function house(k, r, o) {
     for (const s of [-1, 1]) if (w > 5.5) k.tex('win' + lit(), s * w * .33, 2, z + .09, 1.3, 1.8, 0, T);
   }
   const cols = w > 7.5 ? 4 : w > 5.2 ? 3 : 2, ww = Math.min(1.35, w / cols * .62);
-  for (let y = F + 2.5; y + 1 < h; y += 2.7) for (let i = 0; i < cols; i++) { const x = (i - (cols - 1) / 2) * w / cols; k.tex('win' + lit(), x, y, z + .13, ww, 1.75, 0, T); k.soft(x, y - 1.08, z + .2, ww + .3, .3, .45, SNOW); }
+  for (let y = F + 2.5; y + 1 < h; y += 2.7) for (let i = 0; i < cols; i++) { const x = (i - (cols - 1) / 2) * w / cols; k.tex('win' + lit(), x, y, z + .13, ww, 1.75, 0, T); k.poly([[x - ww / 2 - .15, y - 1.02, z + .5], [x + ww / 2 + .15, y - 1.02, z + .5], [x + ww / 2 + .1, y - .8, z + .1], [x - ww / 2 - .1, y - .8, z + .1]], '#ffffff').poly([[x - ww / 2 - .15, y - 1.2, z + .4], [x + ww / 2 + .15, y - 1.2, z + .4], [x + ww / 2 + .15, y - 1.02, z + .5], [x - ww / 2 - .15, y - 1.02, z + .5]], '#c9d9f6'); }
   if (axis === 'z' && rh > 3) k.tex('win' + lit(), 0, h + rh * .3, z + (st === 'trin' ? .34 : .13), 1.1, 1.4, 0, T);
   if (axis === 'x') for (const x of w > 7 ? [-w / 4, w / 4] : [0]) k.at(x, h + .1, z - d * .2, 0, () => { k.box(0, 0, 0, 1.7, 1.9, 1.8, wall); k.tex('win' + lit(), 0, .95, .93, 1.1, 1.4, 0, T); roof(k, 1.7, 1.8, 1.9, .9, rc, 'z'); });
   for (let y = F + 2.5; y + 1 < h; y += 2.7) k.tex('win' + lit(), up * (w / 2 + .06), y, z - 1.8, 1.2, 1.7, up * Math.PI / 2, T);
@@ -63,7 +63,7 @@ export function farHouse(k, r, pal, T = 1) {
   if (r() < .25) k.smoke(w * .2, h + rh, 0);
 }
 export function spruce(k, x, y, z, s, r, lights, seg = 7) {
-  const g = mix('#1f6a52', '#2f8a5a', r()), a = r() * 6; k.cyl(x, y - .5, z, .16 * s, .22 * s, 1.1 * s, '#5b3a2c', 5);
+  const g = mix('#1f6a52', '#2f8a5a', r()), a = r() * 6; if (seg > 5) k.beam([x, y - .5, z], [x, y + .7 * s, z], .2 * s, '#5b3a2c');
   for (let i = 0; i < 3; i++) { const R = (1.55 - i * .42) * s, H = (1.75 - i * .15) * s, Y = y + (.55 + i * 1.05) * s; k.cone(x, Y, z, R, H, mul(g, .55), seg, { ry: a + i, top: g }); k.cone(x, Y + H * .36, z, R * .74, H * .68, '#cfe0fa', seg, { ry: a + i + .3, top: '#ffffff' }); }
   if (lights) for (let i = 0; i < 9; i++) { const f = i / 9, b = i * 2.4, R = (1.45 - f * 1.2) * s, Y = y + (.8 + f * 2.9) * s, c = BULBS[i % 5]; k.sph(x + Math.cos(b) * R, Y, z + Math.sin(b) * R, .1, c, { lit: 1 }, 4); k.halo(x + Math.cos(b) * R, Y, z + Math.sin(b) * R, .55, c, .55, .6); }
 }
@@ -83,7 +83,7 @@ const COATS = ['#e8483f', '#2f8cff', '#ffc21a', '#2fbf7b', '#b45cff', '#ff7ac0',
 export function person(k, r, x, y, z, ry, sc = 1, flag = false) {
   const c = pick(r, COATS), h = pick(r, COATS), sk = pick(r, ['#ffd9b8', '#f0bd92', '#b97c50', '#7d5036']), ph = r() * 6.28;
   k.at(x, y, z, ry, () => { k.bobv = [ph, 1]; k.cyl(0, 0, 0, .2, .42, 1.0, mul(c, .75), 6, { top: c }); k.sph(0, 1.2, 0, .34, sk, {}, 6); k.cone(0, 1.34, 0, .35, .55, h, 6); k.sph(0, 1.9, 0, .13, '#fff', {}, 4); k.cyl(0, .86, 0, .27, .33, .2, h, 6);
-    for (const s of [-1, 1]) k.box(s * .12, 1.2, .31, .07, .1, .06, '#2a2040');
+    for (const s of [-1, 1]) k.sph(s * .12, 1.25, .31, .055, '#2a2040', {}, 4);
     k.bobv = [ph, 1.6]; for (const s of [-1, 1]) k.beam([s * .25, .85, 0], [s * .6, 1.5, .1], .1, c);
     if (flag) { k.beam([.6, 1.4, .1], [.6, 2.5, .1], .035, '#fff'); k.box(.98, 2, .1, .74, .5, .03, '#d2202f'); k.box(.87, 2, .1, .11, .5, .06, '#fff'); k.box(.98, 2.2, .1, .74, .11, .06, '#fff'); }
     k.bobv = null; }, sc);
@@ -115,4 +115,4 @@ export function telt(k, r, R = 6, y = 0) { const c = pick(r, ['#d9352d', '#7a3fb
   k.beam([0, y + h + R * .8, 0], [0, y + h + R * .8 + 2, 0], .1, '#fff'); k.poly([[0, y + h + R * .8 + 2, 0], [0, y + h + R * .8 + 1.1, 0], [1.6, y + h + R * .8 + 1.5, 0]], GOLD); k.tex('dor3', 0, y + 1.6, R + .02, 2.6, 3); k.flat(0, y + .15, R + 2, 4, 3, '#ff9c3a', .5); }
 export function julTrae(k, r, H, y = 0) { const s = H / 10; k.cyl(0, y - 1, 0, .8 * s, 1 * s, 2.4 * s, WOOD, 9);
   for (let i = 0; i < 6; i++) { const R = (4 - i * .62) * s, h = 2.6 * s, Y = y + (1 + i * 1.36) * s; k.cone(0, Y, 0, R, h, '#0f4f3d', 14, { top: '#2f9a62', ry: i }); k.cone(0, Y + h * .45, 0, R * .6, h * .58, '#d5e6fb', 14, { top: '#fff', ry: i }); const n = 14 - i * 2; for (let j = 0; j < n; j++) { const a = j / n * 6.283 + i * .5, c = BULBS[(j + i) % 5], q = [Math.cos(a) * R * .98, Y + .1 * s, Math.sin(a) * R * .98]; k.sph(...q, .26 * s, c, { lit: 1 }, 6); k.halo(...q, 1.25 * s, c, .7, .6); } }
-  const Y = y + 10.2 * s; for (let i = 0; i < 5; i++) { const a = i * 1.2566 + 1.5708, p = (t, R, z) => [Math.cos(t) * R * s, Y + Math.sin(t) * R * s, z]; for (const z of [.35 * s, -.35 * s]) { k.poly([[0, Y, z], p(a, 1.35, 0), p(a + .628, .55, 0)], '#ffe27a', { lit: 1 }); k.poly([[0, Y, z], p(a, 1.35, 0), p(a - .628, .55, 0)], '#ffc23a', { lit: 1 }); } } k.halo(0, Y, 0, 6 * s, '#ffcf5a', .85, .2); k.halo(0, y + 5 * s, 0, 8.5 * s, '#ffa040', .3); k.flat(0, y + .15, 0, 10 * s, 10 * s, '#ffab4a', .6); }
+  const Y = y + 10.2 * s; for (let i = 0; i < 5; i++) { const a = i * 1.2566 + 1.5708, p = (t, R, z) => [Math.cos(t) * R * s, Y + Math.sin(t) * R * s, z]; for (const z of [.35 * s, -.35 * s]) { k.poly([[0, Y, z], p(a, 1.35, 0), p(a + .628, .55, 0)], '#ffe27a', { lit: 1 }); k.poly([[0, Y, z], p(a, 1.35, 0), p(a - .628, .55, 0)], '#ffc23a', { lit: 1 }); } } k.halo(0, Y, 0, 5 * s, '#ffcf5a', .55, .2); k.halo(0, y + 5 * s, 0, 8.5 * s, '#ffa040', .1); k.flat(0, y + .15, 0, 10 * s, 10 * s, '#ffab4a', .35); }

@@ -30,9 +30,9 @@ try { G.tutorial = !(+localStorage.getItem('slaederaes.runs') >= 2); } catch {}
 const input = createInput(document.getElementById('ui'));
 const ui = createUI(document.getElementById('ui'), {
   onTitle: toTitle, onMenu: toTitle,
-  onQuick() { G.kind = 'solo'; setup(1); },
-  onLocal(n, face) { G.kind = 'local'; G.face = !!face && n === 2; setup(n); },
-  onOnline() { G.kind = 'online'; setup(1); },
+  onQuick() { G.kind = 'solo'; G.face = false; setup(1); },
+  onLocal(n, face) { G.kind = 'local'; G.face = !!face; setup(n); },
+  onOnline() { G.kind = 'online'; G.face = false; setup(1); },
   onSound(n) { audio.sfx(n); },
   onSetupDone(ps) {
     G.players = ps.map((p, i) => ({ ...p, color: p.color || PLAYER_COLORS[i] }));
@@ -139,6 +139,8 @@ function layout() {
   const n = G.race ? G.race.locals.length : 1, port = innerHeight > innerWidth; G.views = [];
   const v = (x, y, w, h, rotated = false) => G.views.push({ index: G.views.length, rect: { x, y, w, h }, rotated });
   if (n === 1) v(0, 0, 1, 1); else if (n === 2) { if (G.face) { v(0, .5, 1, .5); v(0, 0, 1, .5, true); } else if (port) { v(0, 0, 1, .5); v(0, .5, 1, .5); } else { v(0, 0, .5, 1); v(.5, 0, .5, 1); } }
+  else if (n === 3 && G.face) { v(0, .5, .5, .5); v(.5, .5, .5, .5); v(0, 0, 1, .5, true); }
+  else if (n === 4 && G.face) { v(0, .5, .5, .5); v(.5, .5, .5, .5); v(0, 0, .5, .5, true); v(.5, 0, .5, .5, true); }
   else if (n === 3) for (let i = 0; i < 3; i++) port ? v(0, i / 3, 1, 1 / 3) : v(i / 3, 0, 1 / 3, 1);
   else for (let i = 0; i < 4; i++) v((i % 2) * .5, (i >> 1) * .5, .5, .5);
 }

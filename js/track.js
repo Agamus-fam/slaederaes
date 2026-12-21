@@ -1,0 +1,62 @@
+// Banen som en kurve. Alt i spillet bor i banekoordinater: s = meter fra start, x = til højre, y = over vejen.
+import * as THREE from 'three';
+import { clamp, smooth } from './defs.js';
+
+export class Track {
+  /** segments: [{len, turn (grader, + = højre), slope (fald pr. meter), width (halv vejbredde)}] */
+  constructor(course) {
+    this.course = course; this.platforms = course.platforms || [];
+    const curv = [], slope = [], width = [];
+    for (const g of course.segments) for (let i = 0; i < g.len; i++) {
+      curv.push(((g.turn || 0) * Math.PI / 180) / g.len); slope.push(g.slope ?? 0.12); width.push(g.width ?? 7);
+    }
+    const n = this.n = curv.length; this.length = n - 1;
+    const blur = (a, r) => { const p = [0]; for (const v of a) p.push(p[p.length - 1] + v);
+      return a.map((_, i) => { const b = Math.max(0, i - r), e = Math.min(n, i + r + 1); return (p[e] - p[b]) / (e - b); }); };
+    const c = blur(blur(curv, 9), 9), sl = blur(blur(slope, 10), 10); this.width = blur(blur(width, 6), 6);
+    this.curv = c; this.slope = sl;
+    this.px = new Float32Array(n); this.py = new Float32Array(n); this.pz = new Float32Array(n); this.th = new Float32Array(n);
+    let x = 0, y = 0, z = 0, th = 0;
+    for (let i = 0; i < n; i++) {
+      this.px[i] = x; this.py[i] = y; this.pz[i] = z; this.th[i] = th;
+      th += c[i]; x += Math.sin(th); z -= Math.cos(th); y -= sl[i];
+    }
+  }
+  _i(s) { const v = clamp(s, 0, this.n - 1.001), i = Math.floor(v); return [i, v - i]; }
+  heading(s) { const [i, f] = this._i(s); return this.th[i] + (this.th[i + 1] - this.th[i]) * f; }
+  halfWidth(s) { const [i, f] = this._i(s); return this.width[i] + (this.width[i + 1] - this.width[i]) * f; }
+  slopeAt(s) { return this.slope[this._i(s)[0]]; }
+  curvature(s) { return this.curv[this._i(s)[0]]; }
+  baseY(s) { const [i, f] = this._i(s); return this.py[i] + (this.py[i + 1] - this.py[i]) * f; }
+  /** Banekoordinater til verden. Fortsætter lige ud før start og efter mål. */
+  toWorld(s, x = 0, y = 0, out = new THREE.Vector3()) {
+    const [i, f] = this._i(s), h = this.th[i] + (this.th[i + 1] - this.th[i]) * f;
+    out.set(this.px[i] + (this.px[i + 1] - this.px[i]) * f + Math.cos(h) * x,
+      this.py[i] + (this.py[i + 1] - this.py[i]) * f + y,
+      this.pz[i] + (this.pz[i + 1] - this.pz[i]) * f + Math.sin(h) * x);
+    const over = s < 0 ? s : s > this.length ? s - this.length : 0;
+    if (over) { out.x += Math.sin(h) * over; out.z -= Math.cos(h) * over; }
+    return out;
+  }
+  /** rotation.y så et objekts -Z peger ned ad banen */
+  yaw(s) { return -this.heading(s); }
+  /** rotation.x (orden 'YXZ') så objektet følger faldet */
+  pitch(s) { return -Math.atan(this.slopeAt(s)); }
+  /** Sæt et Object3D på banen: -Z fremad, +X højre */
+  place(obj, s, x = 0, y = 0, followSlope = true) {
+    this.toWorld(s, x, y, obj.position); obj.rotation.order = 'YXZ';
+    obj.rotation.set(followSlope ? this.pitch(s) : 0, this.yaw(s), 0); return obj;
+  }
+  /** Platformens overflade (over vejen) ved s, eller null. {s0,s1,x0,x1,y,rampIn,solid,kind} */
+  platformY(p, s, x) {
+    if (x < p.x0 || x > p.x1) return null;
+    if (s >= p.s0 && s <= p.s1) return p.y;
+    const r = p.rampIn || 0; if (r && s >= p.s0 - r && s < p.s0) return p.y * smooth((s - p.s0 + r) / r);
+    return null;
+  }
+  /** Højeste overflade man kan stå på når man er i højden y (0 = vejen) */
+  groundY(s, x, y) {
+    let g = 0; for (const p of this.platforms) { const h = this.platformY(p, s, x); if (h !== null && h <= y + 0.7 && h > g) g = h; }
+    return g;
+  }
+}

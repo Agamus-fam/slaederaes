@@ -8,7 +8,6 @@ import { createEntities, createItemViews } from './entities.js';
 import { createWorld, createMenuStage } from './world.js';
 import { createRacerView } from './racers.js';
 import { createFx } from './fx.js';
-import { createExtras } from './extras.js';
 import { audio } from './audio.js';
 import { createUI } from './ui.js';
 import { createInput } from './input.js';
@@ -112,7 +111,7 @@ function buildRace(list, seed, startAt, level = 0) {
   const world = createWorld(scene, renderer, track, course, q), ev = createEntities(scene, track, ents, course.theme, q), iv = createItemViews(scene, track), fx = createFx(scene, q);
   fx.setTheme?.(course.theme);
   const R = { track, scene, world, ev, iv, fx, sim: null, t: -4.2, startAt: startAt ?? performance.now() + 4700, cams: [], focus: [], cd: 9, over: 0, results: false, seed, views: new Map(), sent: 0, intense: false };
-  const sim = R.sim = new Sim(track, ents, seed, onSim, level); G.race = R; R.ex = createExtras(scene, track, sim);
+  const sim = R.sim = new Sim(track, ents, seed, onSim, level); G.race = R;
   // startopstilling: menneskerne spredt midt i to rækker
   const n = list.length, order = list.slice().sort((a, b) => (a.kind === 'bot') - (b.kind === 'bot') || (a.id < b.id ? -1 : 1));
   const lanes = [0, 1, -1, 2, -2, 3, -3, 4].slice(0, n);
@@ -136,7 +135,7 @@ function buildRace(list, seed, startAt, level = 0) {
 }
 function endRace() {
   const R = G.race; if (!R) return; G.race = null; for (const o of R.views.values()) o.v.dispose();
-  R.ex.dispose(); R.iv.dispose(); R.ev.dispose(); R.fx.dispose(); R.world.dispose(); audio.intensity(0);
+  R.iv.dispose(); R.ev.dispose(); R.fx.dispose(); R.world.dispose(); audio.intensity(0);
 }
 function layout() {
   const n = G.race ? G.race.locals.length : 1, port = innerHeight > innerWidth; G.views = [];
@@ -175,8 +174,6 @@ function onSim(kind, r, d) {
     case 'nordlys': S('nordlys'); B('stjerner'); if (loc) ui.message(r.view, 'Nordlys!', 'godt'); break;
     case 'gaasland': S('gaas'); if (loc) ui.message(r.view, 'Gås på hovedet!', 'av'); break;
     case 'brug': S(d.k); break;
-    case 'boldlift': S('smash'); B('sne'); if (loc) ui.message(r.view, 'Du fik et lift!', 'godt'); break;
-    case 'boldslut': S('trampolin'); B('konfetti'); B('crash'); break;
     case 'overhal': if (loc && r.s < R.track.finish) S('overhal'); break;
     case 'maal':
       B('konfetti'); if (loc) { audio.sfx('maal'); ui.message(r.view, r.place + '. plads!', 'maal'); if (G.room) G.room.finish(r.time); } break;
@@ -191,7 +188,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function camera(R, i, dt) {
   const r = R.locals[i], c = R.cams[i], u = c.userData, v = G.views[i].rect, asp = (innerWidth * v.w) / (innerHeight * v.h), tall = clamp((1.1 - asp) / 0.65, 0, 1), wide = clamp((asp - 1.6) / 2, 0, 1);
   const T = R.track; u.x = damp(u.x, r.x * 0.84, 6, dt); u.y = damp(u.y, r.y, r.y < u.y ? 7 : 5, dt); u.boost = damp(u.boost || 0, r.boostT > 0 || r.starT > 0 ? 1 : 0, 4, dt);
-  const intro = R.t < 0 ? clamp(-R.t / 3.6, 0, 1) : 0, back = 8.6 + tall * 3 - wide + u.boost * 0.9 + intro * 5 + (u.ball = damp(u.ball || 0, r.inBall ? 1 : 0, 3, dt)) * 7, up = 4.6 + tall * 1.7 - wide * 0.6 + intro * 3 + u.ball * 4;
+  const intro = R.t < 0 ? clamp(-R.t / 3.6, 0, 1) : 0, back = 8.6 + tall * 3 - wide + u.boost * 0.9 + intro * 5, up = 4.6 + tall * 1.7 - wide * 0.6 + intro * 3;
   if (r.finished) { u.orbit = Math.min(u.orbit + dt * 0.55, 2.5); const a = u.orbit, h = T.heading(r.s); T.toWorld(r.s, r.x, r.y, tmp); c.position.set(tmp.x - Math.sin(h - a) * 8, tmp.y + 4.6, tmp.z + Math.cos(h - a) * 8); tmp.y += 1.2; }
   else { T.toWorld(r.s - back, u.x, u.y + up, c.position); T.toWorld(r.s + 11, u.x * 0.8 + r.x * 0.12, u.y * 0.8 + 0.4, tmp); }
   if (u.sh > 0 && !reduced) { u.sh = Math.max(0, u.sh - dt); c.position.x += Math.sin(R.t * 71) * u.sh * 0.5; c.position.y += Math.sin(R.t * 93) * u.sh * 0.4; }
@@ -221,14 +218,12 @@ function raceFrame(dt, now) {
     const rs = r.s + r.speed * lag * (t > 0 ? 1 : 0), rx = r.x + r.vx * lag; R.track.place(o.v.group, rs, rx, r.y);
     if (r.air > 0.3) o.v.group.rotation.x *= 0.5; o.v.group.rotation.y -= r.steer * 0.16;
     s.speed = r.speed; s.steer = r.steer; s.y = r.y; s.air = r.air; s.vy = r.vy; s.grounded = r.grounded; s.duck = r.duck; s.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; s.stun = clamp(r.stunT / 1.05, 0, 1);
-    s.frozen = r.frozenT > 0; s.boost = r.boostT > 0; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished ? (r.place <= 3 ? 1 : 0) : 0; if (r.inBall || (r.kind === 'remote' && sim.ball && sim.ball.on && Math.abs(r.s - sim.ball.s) < 1 && r.s > 1)) { // sidder fast i kæmpesnebolden og ruller med rundt
-      const a = (sim.ball.s - sim.ball.s0) / R.ex.R + r.place * 0.8, g = o.v.group, h = R.track.heading(rs), e = R.ex.R; R.track.toWorld(rs, sim.ball.x + ((r.place % 3) - 1) * 2, e * 0.93, g.position); g.position.x += Math.sin(h) * Math.sin(a) * e * 0.9; g.position.z -= Math.cos(h) * Math.sin(a) * e * 0.9; g.position.y += Math.cos(a) * e * 0.9; g.rotation.x = -a; s.happy = 1; s.air = 0; }
+    s.frozen = r.frozenT > 0; s.boost = r.boostT > 0; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished ? (r.place <= 3 ? 1 : 0) : 0;
     o.v.update(sd, s);
     o.pos.copy(o.v.group.position); const h = R.track.heading(rs); o.dir.set(Math.sin(h), 0, -Math.cos(h)); s.grounded = r.grounded; R.fx.trail(r.id, o.pos, o.dir, s);
   }
   for (let i = 0; i < R.cams.length; i++) camera(R, i, Math.max(sd, 0.0001));
-  R.world.update(sd, Math.max(0, t), R.cams); R.ev.update(Math.max(0, sim.t), sd, R.focusS); R.iv.sync(sim.items, sim.t, sd); R.ex.update(sim.t, R.views);
-  if (sim.ball && sim.ball.on && !R.ballSeen) { R.ballSeen = true; audio.sfx('rampe'); for (const r of R.locals) if (r.s < sim.ball.s1) ui.message(r.view, 'Kæmpesnebolden kommer!', 'av'); } R.fx.update(sd, R.camPos);
+  R.world.update(sd, Math.max(0, t), R.cams); R.ev.update(Math.max(0, sim.t), sd, R.focusS); R.iv.sync(sim.items, sim.t, sd);
   // HUD
   const L = R.track.finish; let last = false;
   for (let i = 0; i < R.locals.length; i++) {

@@ -149,7 +149,7 @@ export function createUI(root, handlers = {}) {
     },
     online() {
       const st = data.status || 'connecting', rooms = data.rooms || [], ready = st === 'ready';
-      const msg = { connecting: 'Leder efter venner', unavailable: 'Det virker ikke her. Prøv “Sammen her”.', offline: 'Der er ingen forbindelse. Tjek nettet.' }[st];
+      const msg = { connecting: data.web ? 'Samler holdet' : 'Leder efter venner', unavailable: 'Det virker ikke her. Prøv “Sammen her”.', offline: 'Der er ingen forbindelse. Tjek nettet.' }[st];
       mount('online', el('div.top', null, round(icon('tilbage'), 'Tilbage', () => leave('onLeave')), sign('Hver sin skærm')),
         el('div.panel.scroll', null,
           msg ? el('div.besked' + (st === 'connecting' ? '.venter' : ''), null, ic(icon('hversin')), el('p', null, msg)) :
@@ -164,6 +164,7 @@ export function createUI(root, handlers = {}) {
         el('div.hold.scroll', null, ps.map((p, i) => el('div.medl' + (p.me ? '.mig' : '') + (p.ready === false ? '.ikke' : ''), { css: { '--pc': okColor(p.color, i) } }, face(p.char), p.host && ic(icon('krone'), 'kr'), el('span', null, cleanName(p.name) || 'Ukendt'),
             p.me && el('button.ret', { type: 'button', 'aria-label': 'Skift figur', on: () => { snd('klik'); call('onLobbyEdit'); } }, ic(icon('blyant')))))),
         el('div.bakke', null,
+          data.invite && btn('gul.stor.inviter', icon('hversin'), 'Send link til en ven', () => invite(data.invite)),
           cs.length > 0 && el('div.minib', null, cs.map((x) => el('button.mb', { type: 'button', disabled: !h, 'aria-pressed': String(c === x.id), on: () => choose(x.id) }, ic(coursePic(x.theme)), el('span', null, x.name))),
             el('button.mb.pk', { type: 'button', disabled: !h, 'aria-pressed': String(c === 'cup'), on: () => choose('cup') }, ic(icon('pokal')), el('span', null, 'Pokalen'))),
           h ? el('div.raekke', null, el('button.hjaelp.bots', { type: 'button', 'aria-pressed': String(!!data.bots), on: () => { snd('vaelg'); call('onLobbyBots', !data.bots); } }, ic(icon('robot')), el('span', null, 'Fyld op'), ic(icon('ok'), 'flue')), btn('groen.stor', icon('start'), 'Kør!', () => call('onLobbyStart'))) :
@@ -185,6 +186,12 @@ export function createUI(root, handlers = {}) {
     none() { if (layer) layer.remove(); layer = null; },
   };
   let lastCourses = [];
+  /** Telefonens egen delemenu, ellers kopieres linket */
+  async function invite(url) {
+    const say = (m) => { const n = root.querySelector('.inviter'); if (!n) return; const q = [...n.querySelectorAll('span')].at(-1) || n, old = 'Send link til en ven'; q.textContent = m; setTimeout(() => { if (q.isConnected) q.textContent = old; }, 2600); };
+    if (navigator.share) { try { await navigator.share({ title: 'Slæderæs', text: 'Kom og kør slæderæs med mig!', url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(url); say('Linket er kopieret'); } catch { say('Kopiér adressen øverst'); try { history.replaceState(null, '', url); } catch {} }
+  }
   const courseCard = (c, i, fn) => el('button.bane', { type: 'button', on: () => { snd('klik'); fn(); } }, el('span.bil', null, ic(coursePic(c.theme))), el('span.bn', null, c.name), c.tagline && el('span.bu', null, c.tagline));
 
   // Lister fra nettet kan komme mens et barn trykker: vent til fingeren er løftet, og spring ens data over

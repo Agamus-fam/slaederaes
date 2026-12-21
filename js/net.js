@@ -1,4 +1,5 @@
 // Netspil. Kører kun på "presence" (seneste tilstand); hændelser ligger i en rullende log med numre.
+import { relayChannel } from './relay.js';
 import { CHARACTERS, SLEDS, ITEMS, PLAYER_COLORS } from './defs.js';
 
 /**
@@ -450,6 +451,7 @@ export function createNet(opts = {}) {
   }
   async function find() {
     if (bc) return bcRoom(sim);
+    if (opts.code) return bcRoom(sim, await relayChannel(opts.code, opts.brokers), 60);
     for (let i = 0; i < 60 && !dead; i++) { const c = window.claude; if (c && typeof c.use === 'function') return c.use('room'); if (i === 3) set('unavailable'); await wait(500); }
     return null;
   }
@@ -482,8 +484,8 @@ export function createNet(opts = {}) {
 
 /* Testtransport over BroadcastChannel med samme regler som artefaktens `room`: frosne øjebliksbilleder,
    samling til ~30 Hz, 4 KiB, højst én besked pr. billede, seneste tilstand vinder. */
-export function bcRoom(sim = {}) {
-  const ch = new BroadcastChannel('slaederaes'), myId = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+export function bcRoom(sim = {}, ch = new BroadcastChannel('slaederaes'), gapMs = 33) {
+  const myId = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
   const deep = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(deep); Object.freeze(o); } return o; };
   const arms = new Map(), stats = { sent: 0, maxBytes: 0 }; let up = false;
   const post = (m) => { if (sim.mute || sim.down || Math.random() < (sim.loss || 0)) return; const s = JSON.stringify(m), d = (sim.lag || 0) + Math.random() * (sim.jit || 0); if (d) setTimeout(() => ch.postMessage(s), d); else ch.postMessage(s); };
@@ -496,7 +498,7 @@ export function bcRoom(sim = {}) {
       for (const [k, p] of now) { const o = s.had.get(k); if (!o) joined.push(p); else if (o !== p) updated.push(p); } for (const [k, p] of s.had) if (!now.has(k)) gone.push(p);
       s.had = now; if (joined.length || updated.length || gone.length) s.fn(Object.freeze({ peers: snap, joined, updated, left: gone })); };
     const out = () => { tm = 0; if (closed) return; last = perf(); stats.sent++; post({ r: name, k: 'p', from: myId, q: ++seq, d: mine }); };
-    const push = () => { if (!tm) tm = setTimeout(out, Math.max(0, 33 - (perf() - last))); };
+    const push = () => { if (!tm) tm = setTimeout(out, Math.max(0, gapMs - (perf() - last))); };
     const beat = setInterval(() => { if (perf() - last > 900) push(); for (const [k, o] of others) if (perf() - o.at > 45000) { others.delete(k); mark(); } }, 1000);
     const a = { name,
       hear(m) { if (closed) return; const o = others.get(m.from);
@@ -507,11 +509,12 @@ export function bcRoom(sim = {}) {
       async presence(patch) { if (closed) throw fail('invalid_argument'); const n = { ...mine }; for (const k in patch) if (patch[k] === null) delete n[k]; else n[k] = patch[k];
         const b = bytes(n); if (b > 4096) { console.error('presence for stor', b); throw fail('invalid_argument', 'over 4 KiB'); } stats.maxBytes = Math.max(stats.maxBytes, b); mine = JSON.parse(JSON.stringify(n)); meP = mk(myId, mine, true); mark(); push(); },
       peers: () => snap, onPeers(fn) { const s = { fn, had: new Map() }; subs.add(s); queueMicrotask(() => { if (subs.has(s)) deliver(s); }); return () => subs.delete(s); },
-      connected: () => up && !sim.down && !closed, onConnection(fn) { queueMicrotask(() => fn(up)); return () => {}; },
+      connected: () => (ch.up ? ch.up() : up) && !sim.down && !closed, onConnection(fn) { queueMicrotask(() => fn(up)); return () => {}; },
       async leave() { if (closed) return; closed = true; clearInterval(beat); clearTimeout(tm); arms.delete(name); post({ r: name, k: 'bye', from: myId }); } };
     arms.set(name, a); mark(); post({ r: name, k: 'hi', from: myId }); push(); return a;
   }
-  ch.onmessage = (e) => { if (sim.down) return; const m = JSON.parse(e.data), a = arms.get(m.r); if (a) a.hear(m); };
+  ch.onmessage = (e) => { if (sim.down) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (!isObj(m) || m.from === myId || typeof m.from !== 'string') return; const a = arms.get(m.r); if (a && (m.k === 'hi' || m.k === 'bye' || (isObj(m.d) && Number.isFinite(m.q)))) a.hear(m); };
+  ch.onup = () => { for (const [n, a] of arms) { post({ r: n, k: 'hi', from: myId }); a.presence({}); } };
   setTimeout(() => { up = true; }, 200);
   addEventListener('pagehide', () => { for (const n of arms.keys()) post({ r: n, k: 'bye', from: myId }); });
   const lobby = arm('');

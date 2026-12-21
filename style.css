@@ -149,3 +149,4 @@ html,body{position:fixed;inset:0;margin:0;overflow:hidden;overscroll-behavior:no
 @media (min-width:900px) and (min-height:600px){.bn{font-size:28px}.bu{font-size:18px}.gitter{grid-auto-rows:84px}.b .bt{font-size:27px}}
 @media (prefers-reduced-motion:reduce){.scr>*,.b .bi,.pod .face,.venter i,.hud .op,.gst.har .gi,.gst.har .gi>i,.pil.vis svg{animation:none!important}.taael.vis,.msg.vis{animation-name:blid}.rul>span{animation-duration:1.6s;animation-timing-function:steps(6)}.hp .hand,.hp .mini{animation-duration:4.4s}@keyframes blid{0%,100%{opacity:0}15%,85%{opacity:1}}}
 .inviter{align-self:center;width:100%;max-width:420px}
+.inviter .bi{font-size:clamp(17px,5.4vw,24px)}

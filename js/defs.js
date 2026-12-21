@@ -19,6 +19,24 @@ export const CHARACTERS = [
   { id: 'elg',     name: 'Elgar Elg',   color: '#6b4226' },
   { id: 'robot',   name: 'Bip-Bo',      color: '#2fb5a4' },
 ];
+// Familiens egne figurer er bare en kort kode: 'f' + ét tegn pr. valg i FAM. Den kan gemmes, sendes til medspillere og tegnes ens overalt.
+export const FAM = [
+  { id: 'alder', name: 'Hvem', n: 3 },     // 0 barn, 1 voksen, 2 bedsteforælder
+  { id: 'hud', name: 'Hud', n: 6 },
+  { id: 'haar', name: 'Hår', n: 8 },       // 0 kort, 1 langt, 2 krøller, 3 fletninger, 4 knold, 5 pjusket, 6 hestehale, 7 skaldet
+  { id: 'haarfarve', name: 'Hårfarve', n: 8 },
+  { id: 'ansigt', name: 'Ansigt', n: 6 },  // 0 ingenting, 1 briller, 2 skæg, 3 overskæg, 4 fregner, 5 briller og skæg
+  { id: 'hue', name: 'Hue', n: 6 },        // 0 ingen, 1 nissehue, 2 kvasthue, 3 høreværn, 4 pandebånd, 5 krone
+  { id: 'troje', name: 'Trøje', n: 8 },
+];
+export const HUD = ['#ffe0cc', '#f7c9a4', '#e3a878', '#c08457', '#8f5a39', '#5f3a26'];
+export const HAARFARVE = ['#2b2020', '#5b3820', '#9a6232', '#d9a441', '#f3dc92', '#d2622a', '#a9adb8', '#f4f4f2'];
+export const TROJE = ['#e5392f', '#2f8cff', '#ffc62b', '#2fae57', '#b45cff', '#ff7ac0', '#19b8b8', '#ff8a1f'];
+/** kode -> [alder, hud, ...] eller null */
+export function famParts(id) { if (typeof id !== 'string' || id.length !== 1 + FAM.length || id[0] !== 'f') return null; const v = [...id.slice(1)].map(Number); return v.every((x, i) => Number.isInteger(x) && x < FAM[i].n) ? v : null; }
+export const famId = (v) => 'f' + v.join('');
+export const okChar = (id) => CHARACTERS.some((c) => c.id === id) || !!famParts(id);
+
 export const SLEDS = [
   { id: 'klassisk', name: 'Træslæden' },
   { id: 'badekar',  name: 'Badekarret' },

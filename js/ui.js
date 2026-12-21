@@ -5,8 +5,9 @@ import { icon, charIcon, sledIcon, coursePic, logo, helpPic, hintPic, seatPic, c
 const NAMES = ['Kaptajn Kælk', 'Fru Fnug', 'Sne-Sofus', 'Mormor Turbo', 'Bobslæde-Bo', 'Pebernødde-Per', 'Hop-Hanne', 'Onkel Overhal', 'Tante Tø', 'Luffe-Lars', 'Isen Ib', 'Glide-Gerda', 'Vante-Viggo', 'Kælke-Karla', 'Rutsje-Rasmus', 'Søren Snefnug', 'Fru Fuld Fart', 'Hr. Hopla', 'Frosne Frode', 'Lyn-Lone'];
 const KEY = 'slaederaes.v1', NAME_MAX = 16;
 const CH = new Set(CHARACTERS.map((c) => c.id)), SL = new Set(SLEDS.map((s) => s.id));
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
-const store = (o) => { try { localStorage.setItem(KEY, JSON.stringify({ ...load(), ...o })); } catch (e) { /* privat tilstand */ } };
+let mem = null; // virker også når telefonen ikke vil gemme noget
+const load = () => { if (mem) return mem; try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+const store = (o) => { const v = { ...load(), ...o }; try { localStorage.setItem(KEY, JSON.stringify(v)); mem = null; } catch (e) { mem = v; } };
 const okColor = (c, i = 0) => (typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c) ? c : PLAYER_COLORS[i % 8]);
 const okChar = (c) => (CH.has(c) ? c : 'nisse');
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -80,18 +81,6 @@ export function createUI(root, handlers = {}) {
   const BOTS = [0, 1, 3, 5, 7], SPEED = [['snegl', 'Rolig'], ['kor', 'Frisk'], ['raket', 'Vild']];
   const fixOpts = (o) => { o = o || {}; const b = Number.isFinite(+o.bots) ? +o.bots : 3; return { bots: BOTS.reduce((a, n) => (Math.abs(n - b) < Math.abs(a - b) ? n : a), 0), level: [0, 1, 2].includes(o.level) ? o.level : 0 }; };
   const savedOpts = () => fixOpts(load().opts);
-  // Antal modstandere og fart som billeder. locked: kun til at se på
-  function optsRow(src, locked, title = 'Hvor mange kører med?') {
-    const o = fixOpts(src || savedOpts());
-    const group = (key, title, items) => {
-      const bs = items.map(([v, pic, text, label]) => el('button.op', { type: 'button', disabled: locked, 'aria-label': label || text, 'aria-pressed': String(o[key] === v), on: () => {
-        if (o[key] === v) return; o[key] = v; snd('vaelg'); bs.forEach((b, i) => b.setAttribute('aria-pressed', String(items[i][0] === v))); store({ opts: { ...o } }); call('onOpts', { ...o });
-      } }, ic(pic), el('span', null, text)));
-      return el('div.grp.g-' + key, { role: 'group', 'aria-label': title }, el('div.lbl', null, title), el('div.ops', null, bs));
-    };
-    return el('div.valgene' + (locked ? '.laast' : ''), null, group('bots', title, BOTS.map((n) => [n, crowdPic(n), String(n), n + (n === 1 ? ' modstander' : ' modstandere')])),
-      group('level', 'Fart', SPEED.map(([i, t], n) => [n, icon(i), t])));
-  }
   if (load().opts) later(() => call('onOpts', savedOpts()), 0);
 
   function savedPlayers(n = 1) {
@@ -106,14 +95,37 @@ export function createUI(root, handlers = {}) {
   }
   function savePlayers(list) { const old = load().players || []; list.forEach((p, i) => { old[i] = { name: p.name, char: p.char, sled: p.sled, helper: !!p.helper }; }); store({ players: old.slice(0, 4) }); }
 
+  // ---------- fliserne: ét stort billede pr. valg, tryk for at ændre ----------
+  const lbane = () => { const b = load().bane; return b === 'cup' || lastCourses.some((c) => c.id === b) ? b : 'by'; };
+  /** src: {course, opts, locked, me} (holdet) eller tomt (det man sidst valgte på denne telefon) */
+  function fliser({ figur, course, opts, locked, onCourse, ekstra } = {}) {
+    const o = fixOpts(opts || savedOpts()), c = course || lbane(), cs = lastCourses.length ? lastCourses : [], cc = cs.find((x) => x.id === c), p = figur && savedPlayers(1)[0];
+    const f = (cls, pic, label, value, fn) => el('button.fl.' + cls, { type: 'button', disabled: !!locked, 'aria-label': label + ': ' + value, on: () => { snd('klik'); fn(); } }, el('span.flp', null, pic), el('span.flt', null, value), !locked && ic(icon('blyant'), 'flb'));
+    const bots = (n) => (ekstra ? (n ? n + ' ekstra' : 'Kun os') : n ? n + ' mod dig' : 'Alene');
+    return el('div.fliser' + (figur ? '.fire' : ''), null,
+      figur && f('fl-fig', face(p.char), 'Figur', CHARACTERS.find((x) => x.id === p.char).name.split(' ')[0], () => call('onFigure')),
+      f('fl-bane', ic(c === 'cup' ? icon('pokal') : coursePic(cc ? cc.theme : 'by')), 'Bane', c === 'cup' ? 'Pokalen' : cc ? cc.name : 'Julebyen', () => ark('Hvilken bane?', 'baner2', cs.map((x) => [x.id, coursePic(x.theme), x.name, x.tagline]).concat([['cup', icon('pokal'), 'Pokalen', 'Alle tre baner']]), c, (v) => { store({ bane: v }); if (onCourse) onCourse(v); else show(cur, data); })),
+      f('fl-mod', ic(crowdPic(o.bots)), 'Modstandere', bots(o.bots), () => ark(ekstra ? 'Skal der flere med?' : 'Hvor mange vil du køre mod?', 'mod2', BOTS.map((n) => [n, crowdPic(n), n ? String(n) : ekstra ? 'Ingen' : 'Alene']), o.bots, (v) => setOpts({ ...o, bots: v }))),
+      f('fl-fart', ic(icon(SPEED[o.level][0])), 'Fart', SPEED[o.level][1], () => ark('Hvor hurtigt?', 'fart2', SPEED.map(([i, t], n) => [n, icon(i), t, ['God tid til alt', 'Lidt af hvert', 'For de øvede'][n]]), o.level, (v) => setOpts({ ...o, level: v }))));
+  }
+  function setOpts(o) { store({ opts: o }); const was = layer; call('onOpts', o); if (layer === was) show(cur, { ...data, opts: cur === 'lobby' ? o : undefined }); }
+  /** Et ark med store billeder. Et tryk vælger og lukker. */
+  function ark(title, cls, items, now, pickIt) {
+    closeHelp(); helpEl = el('div.ov.arket', { role: 'dialog', 'aria-label': title, on: (e) => { if (e.target === e.currentTarget) closeHelp(); } }, el('div.ovi', null, sign(title),
+      el('div.arkv.' + cls, null, items.map(([v, pic, t, sub]) => el('button.av', { type: 'button', 'aria-pressed': String(v === now), 'aria-label': t, on: () => { snd('vaelg'); closeHelp(); pickIt(v); } }, ic(pic, 'avp'), el('span.avt', null, t), sub && el('span.avs', null, sub), v === now && ic(icon('ok'), 'avo')))),
+      round(icon('tilbage'), 'Tilbage', closeHelp)));
+    root.append(helpEl);
+  }
+
   // ---------- skærme ----------
   const screens = {
     title() {
+      const me = savedPlayers(1); if (!(load().players || [])[0]) savePlayers(me); call('onPreview', { char: me[0].char, sled: me[0].sled, index: 0, color: me[0].color });
       mount('title',
         el('div.logo-w', null, ic(logo(true), 'lg-s'), ic(logo(false), 'lg-b')),
         el('div.hjoerne', null, muteBtn(), round(icon('hjaelp'), 'Sådan gør du', openHelp)),
-        el('div.knapper', null,
-          btn('stor.roed', icon('kor'), 'Kør nu', () => call('onQuick')),
+        el('div.knapper', null, fliser({ figur: true }),
+          btn('stor.roed.kornu', icon('kor'), 'Kør nu', () => call('onQuick')),
           el('div.flere', null, el('span', null, 'Kør sammen')),
           btn('gul', icon('sammen'), SAME, () => show('local')),
           btn('blaa', icon('hversin'), OWN, () => call('onOnline'))));
@@ -159,12 +171,9 @@ export function createUI(root, handlers = {}) {
       };
       step();
     },
-    course() {
-      const cs = data.courses || [];
-      mount('course', el('div.top', null, round(icon('tilbage'), 'Tilbage', () => (lastDone ? show('setup', { players: lastDone, index: lastDone.length - 1, max: lastDone.length }) : leave('onTitle'))), sign('Vælg en bane')),
-        el('div.baner.scroll', null, cs.map((c, i) => courseCard(c, i, () => call('onCourse', c.id))),
-          data.canCup !== false && el('button.bane.pok', { type: 'button', on: () => { snd('klik'); call('onCourse', 'cup'); } }, el('span.bil', null, ic(icon('pokal'))), el('span.bn', null, 'Pokalen'), el('span.bu', null, 'Kør alle tre baner'))),
-        el('div.bakke', null, optsRow(data.opts)));
+    start() { // flere på samme telefon: figurerne er valgt, nu er der ét tryk til løbet
+      mount('start', el('div.top', null, round(icon('tilbage'), 'Tilbage', () => (lastDone ? show('setup', { players: lastDone, index: lastDone.length - 1, max: lastDone.length }) : leave('onTitle'))), sign('Klar til start?')),
+        el('div.knapper', null, fliser({ ekstra: true }), btn('stor.groen.kornu', icon('start'), 'Kør!', () => call('onStart'))));
     },
     online() {
       const st = data.status || 'connecting', rooms = data.rooms || [], ready = st === 'ready';
@@ -183,9 +192,7 @@ export function createUI(root, handlers = {}) {
         el('div.hold.scroll', null, ps.map((p, i) => el('div.medl' + (p.me ? '.mig' : '') + (p.ready === false ? '.ikke' : ''), { css: { '--pc': okColor(p.color, i) } }, face(p.char), p.host && ic(icon('krone'), 'kr'), el('span', null, cleanName(p.name) || 'Ukendt'),
             p.me && el('button.ret', { type: 'button', 'aria-label': 'Skift figur', on: () => { snd('klik'); call('onLobbyEdit'); } }, ic(icon('blyant')))))),
         el('div.bakke', null,
-          cs.length > 0 && el('div.minib', null, cs.map((x) => el('button.mb', { type: 'button', disabled: !h, 'aria-pressed': String(c === x.id), on: () => choose(x.id) }, ic(coursePic(x.theme)), el('span', null, x.name))),
-            el('button.mb.pk', { type: 'button', disabled: !h, 'aria-pressed': String(c === 'cup'), on: () => choose('cup') }, ic(icon('pokal')), el('span', null, 'Pokalen'))),
-          optsRow(data.opts, !h, 'Hvor mange ekstra?'),
+          fliser({ course: c, opts: data.opts, locked: !h, ekstra: true, onCourse: choose }),
           h ? el('div.raekke', null, btn('groen.stor', icon('start'), 'Kør!', () => call('onLobbyStart'))) :
             el('div.vent', null, el('span', null, 'Vi venter på, at holdet kører'))));
     },
@@ -224,7 +231,6 @@ export function createUI(root, handlers = {}) {
     if (navigator.share) { try { await navigator.share({ title: 'Slæderæs', text: 'Kom og kør slæderæs med mig!', url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(url); say('Linket er kopieret'); } catch { say('Kopiér adressen øverst'); try { history.replaceState(null, '', url); } catch {} }
   }
-  const courseCard = (c, i, fn) => el('button.bane', { type: 'button', on: () => { snd('klik'); fn(); } }, el('span.bil', null, ic(coursePic(c.theme))), el('span.bn', null, c.name), c.tagline && el('span.bu', null, c.tagline));
 
   // Lister fra nettet kan komme mens et barn trykker: vent til fingeren er løftet, og spring ens data over
   let prev = 'none', pressing = false, queued = null, lastJson = '';
@@ -374,7 +380,7 @@ export function createUI(root, handlers = {}) {
   listen(window, 'resize', sizeHud); listen(window, 'orientationchange', () => later(sizeHud, 250));
 
   return {
-    show, hudInit, hudLayout, hud, countdown, message, hint, lesson, savedPlayers, savedOpts, setMuted: (b) => setMuted(b, true), get muted() { return muted; }, get screen() { return cur; }, get paused() { return !!paused; },
+    show, hudInit, hudLayout, hud, countdown, message, hint, lesson, savedPlayers, savedOpts, savedCourse: lbane, setMuted: (b) => setMuted(b, true), get muted() { return muted; }, get screen() { return cur; }, get paused() { return !!paused; },
     pause: (b) => setPaused(b, true), hudClear: clearHud, help: openHelp,
     dispose() { disposed = true; off.forEach((f) => f()); timers.forEach(clearTimeout); clearHud(); closeHelp(); if (layer) layer.remove(); },
   };

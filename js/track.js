@@ -15,7 +15,7 @@ export class Track {
       return a.map((_, i) => { const b = Math.max(0, i - r), e = Math.min(n, i + r + 1); return (p[e] - p[b]) / (e - b); }); };
     // vejgafler: vejen bliver bredere og får en ø i midten, så hver rute er lige så bred som den almindelige vej
     this.forks = (course.forks || []).map((f) => ({ taper: 34, ...f }));
-    for (const f of this.forks) for (let i = Math.max(0, f.s0 | 0); i < Math.min(n, f.s1); i++) width[i] += f.half * this.forkT(f, i) * 0.98;
+    for (const f of this.forks) for (let i = Math.max(0, f.s0 | 0); i < Math.min(n, f.s1); i++) width[i] += (f.half * 0.98 + (f.ekstra || 0)) * this.forkT(f, i);
     const c = blur(blur(curv, 9), 9), sl = blur(blur(slope, 10), 10); this.width = blur(blur(width, 6), 6);
     this.curv = c; this.slope = sl;
     this.start = 12; this.finish = this.length - 60; // startlinje og mållinje

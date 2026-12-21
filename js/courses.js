@@ -4,7 +4,8 @@ import { rng, smooth } from './defs.js';
 
 const seg = (rows) => rows.map(([len, turn, slope, width = 9.5]) => ({ len, turn, slope, width }));
 /** Halv vejbredde for et løb med n slæder i alt, som faktor af de 9,5 m banerne er tegnet med. Få slæder: smal og hyggelig. Mange: god plads. */
-export const bredde = (n) => (7.85 + 0.66 * Math.max(1, Math.min(8, n))) / 9.5;
+export const bredde = (n) => (6.5 + 0.485 * Math.max(1, Math.min(8, n))) / 9.5;
+const RUTE_MIN = 8.8; // en rute i en vejgaffel bliver aldrig smallere end det
 const KANT = new Set(['stamme', 'boder', 'plov', 'bold', 'gaes']); // scener der selv regner i vejbredder
 /** meter mellem forhindringerne: 0 rolig, 1 frisk, 2 vild */
 export const GAP = [78, 58, 38];
@@ -77,7 +78,7 @@ function builder(c, seed, level) {
   };
   function rows(f, from) { const a = []; for (let d = f.s0 + from, i = 0; d <= f.s1 - 36; d += G, i++) a.push([i, d]); return a; }
   function gaffel(f) {
-    const W = base((f.s0 + f.s1) / 2), C = f.half + W / 2, O = W + f.half * .98;
+    const W = Math.max(RUTE_MIN, base((f.s0 + f.s1) / 2)), C = f.half + W / 2, O = W + f.half * .98;
     for (const m of [-1, 1]) {
       const tp = (m < 0 ? f.left : f.right).stil === 'tag' && c.platforms.find((p) => p.s0 > f.s0 && p.s1 < f.s1 && Math.sign(p.x0) === m), tag = tp ? Math.abs(tp.x0 + tp.x1) / 2 - C : 0;
       for (let i = 0; i < 10; i++) { const s = f.s0 - 30 + i * 6.6, t = smooth(Math.min(1, i / 5)); add('kage', s, m * (1.6 + (W / 2 - 1.6) * t + isl(f, s) + tag * i / 9)); }
@@ -99,7 +100,8 @@ function builder(c, seed, level) {
 }
 /** Banen tilpasset n slæder: segmenter, platforme og ting følger samme bredde. Alle i et løb bruger samme n. */
 function tilpas(raw, n) {
-  const B = bredde(n), c = { ...raw, B, n, segments: raw.segments.map((g) => ({ ...g, width: g.width * B })) }, W = 9.5 * B;
+  const B = bredde(n), c = { ...raw, B, n, segments: raw.segments.map((g) => ({ ...g, width: g.width * B })) }, W = Math.max(RUTE_MIN, 9.5 * B);
+  c.forks = raw.forks.map((f) => ({ ...f, ekstra: W - 9.5 * B }));
   c.platforms = raw.platforms.map((p) => {
     const f = raw.forks.find((q) => p.s0 > q.s0 && p.s1 < q.s1), m = Math.sign(p.x0 + p.x1), w = Math.abs(p.x1 - p.x0) * Math.min(1.3, Math.max(.95, B));
     const ud = f ? W + f.half * .98 - .2 : Math.max(Math.abs(p.x0), Math.abs(p.x1)) * B, a = m * ud, b = m * (ud - w); return { ...p, x0: Math.min(a, b), x1: Math.max(a, b) };

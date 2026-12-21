@@ -107,9 +107,10 @@ export function materials() {
 const cache = new Map();
 const geo = (key, make) => { let g = cache.get(key); if (!g) { const b = make(); g = { p: b.attributes.position.array, n: b.attributes.normal.array, i: b.index ? b.index.array : Uint16Array.from({ length: b.attributes.position.count }, (_, i) => i) }; g.lo = Infinity; g.hi = -Infinity; for (let i = 1; i < g.p.length; i += 3) { g.lo = Math.min(g.lo, g.p[i]); g.hi = Math.max(g.hi, g.p[i]); } b.dispose(); cache.set(key, g); } return g; };
 const BOX = () => geo('box', () => new THREE.BoxGeometry(1, 1, 1));
-const SOFT = () => geo('soft', () => { // kasse med runde kanter
-  const b = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3), p = b.attributes.position, n = b.attributes.normal, v = new THREE.Vector3(), q = new THREE.Vector3(), k = .32;
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); for (const a of ['x', 'y', 'z']) if (Math.abs(v[a]) < .4) v[a] = Math.sign(v[a]) * k; q.copy(v).clampScalar(-k, k); v.sub(q); if (v.lengthSq() > 0) v.normalize(); n.setXYZ(i, v.x, v.y, v.z); v.multiplyScalar(.5 - k).add(q); p.setXYZ(i, v.x, v.y, v.z); } return b; });
+const SOFT = () => geo('soft', () => { // snepude: kasse med afrundet overkant, 18 trekanter
+  const ring = (w, y) => [[-w, y, w], [w, y, w], [w, y, -w], [-w, y, -w]], A = ring(.46, -.5), B = ring(.5, .02), D = ring(.4, .5), p = [], n = [], ix = [], q = (v, nn) => { const b = p.length / 3; v.forEach((x, i) => { p.push(...x); n.push(...nn[i]); }); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); };
+  const dirs = [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0]]; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, d = dirs[i], m = [d[0] * .8, .5, d[2] * .8], u = [d[0] * .35, .93, d[2] * .35]; q([A[i], A[j], B[j], B[i]], [d, d, m, m]); q([B[i], B[j], D[j], D[i]], [m, m, u, u]); } q(D, [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]]);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(ix); return g; });
 
 export class Kit {
   constructor(mats, chunkLen = 80) { this.m = mats; this.len = chunkLen; this.chunks = new Map(); this.st = [new THREE.Matrix4()]; this.bobv = null; this.chunk(0); }

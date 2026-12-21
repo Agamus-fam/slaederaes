@@ -1,0 +1,197 @@
+// Racerne: figur + slæde i ét skinnet mesh, plus skygge/ring, navneskilt og skjold.
+import * as THREE from 'three';
+import { clamp, damp, smooth, SLEDS } from './defs.js';
+import { Builder, racerMaterial, mix } from './racers-build.js';
+import { buildChar, buildExtras, HEAD_Y } from './racers-chars.js';
+import { buildSled, buildFlames, SEATS } from './racers-sleds.js';
+export { racerIcon } from './racers-icons.js';
+
+const TAU = Math.PI * 2;
+const texCache = new Map();
+function canvasTex(key, w, h, draw) {
+  let t = texCache.get(key); if (t) return t;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache.set(key, t); return t;
+}
+const ringTex = (color) => canvasTex('r' + color, 128, 128, (g) => {
+  const s = g.createRadialGradient(64, 64, 4, 64, 64, 47);
+  s.addColorStop(0, 'rgba(24,34,72,.62)'); s.addColorStop(.62, 'rgba(24,34,72,.42)'); s.addColorStop(1, 'rgba(24,34,72,0)');
+  g.fillStyle = s; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = color; g.globalAlpha = .22; g.lineWidth = 15; g.beginPath(); g.arc(64, 64, 52, 0, TAU); g.stroke();
+  g.globalAlpha = .95; g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 52, 0, TAU); g.stroke();
+  g.strokeStyle = '#fff'; g.globalAlpha = .55; g.lineWidth = 1.6; g.beginPath(); g.arc(64, 64, 52, 0, TAU); g.stroke();
+});
+const knitTex = () => canvasTex('knit', 128, 128, (g) => {
+  g.fillStyle = 'rgba(255,120,150,.30)'; g.fillRect(0, 0, 128, 128); g.lineCap = 'round';
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    g.strokeStyle = (y === 2 || y === 6) ? 'rgba(255,255,255,.95)' : (y === 4 && x % 2) ? 'rgba(255,214,90,.95)' : 'rgba(255,170,190,.6)'; g.lineWidth = 4.2;
+    const X = x * 16 + 8, Y = y * 16 + 13; g.beginPath(); g.moveTo(X - 5.5, Y - 9); g.lineTo(X, Y); g.lineTo(X + 5.5, Y - 9); g.stroke();
+  }
+});
+function makeLabel(name, color) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), font = '800 44px ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif';
+  g.font = font; const w = Math.min(420, Math.ceil(g.measureText(name).width) + 52); c.width = w; c.height = 72;
+  g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.roundRect(2, 4, w - 4, 62, 31); g.fill();
+  g.fillStyle = color; g.beginPath(); g.roundRect(7, 9, w - 14, 52, 26); g.fill();
+  g.lineWidth = 7; g.strokeStyle = 'rgba(30,24,60,.55)'; g.strokeText(name, w / 2, 37, w - 40); g.fillStyle = '#fff'; g.fillText(name, w / 2, 37, w - 40);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+  s.scale.set(.42 * w / 72, .42, 1); return s;
+}
+const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shieldGeo = new THREE.SphereGeometry(1, 20, 14);
+
+// Knogler: navn, forælder, omdrejningspunkt (hofte-relativt når r=1)
+function skeleton(info, S) {
+  const T = info.top, g = S.gad || [0, .4, 0], ey = info.eyeY, ez = info.eyeZ;
+  return [
+    ['root', null, 0, 0, 0, 0], ['sled', 'root', 0, 0, 0, 0], ['gadget', 'sled', ...g, 0], ['flame', 'sled', 0, S.flame[1], S.flame[2], 0],
+    ['rider', 'root', 0, .1, 0, 1], ['legs', 'rider', 0, .05, 0, 1], ['body', 'rider', 0, 0, .05, 1],
+    ['head', 'body', 0, .64, 0, 1], ['eyes', 'head', 0, ey, ez, 1], ['pupils', 'eyes', 0, ey, ez, 1], ['dizzy', 'head', 0, ey, ez, 1], ['brows', 'head', 0, ey + .16, ez, 1],
+    ['smile', 'head', 0, info.mouthY, info.mouthZ, 1], ['yell', 'head', 0, info.mouthY + .03, info.mouthZ, 1],
+    ['earL', 'head', -.34, HEAD_Y + .22, .02, 1], ['earR', 'head', .34, HEAD_Y + .22, .02, 1],
+    ['hat', 'head', 0, HEAD_Y + .28, .02, 1], ['hatTip', 'hat', .02, HEAD_Y + .62, .12, 1],
+    ['armL', 'body', -.33, .43, 0, 1], ['armR', 'body', .33, .43, 0, 1],
+    ['scarf1', 'body', .08, .6, .32, 1], ['scarf2', 'scarf1', .08, .58, .58, 1], ['scarf3', 'scarf2', .08, .57, .82, 1],
+    ['tail1', 'body', 0, .05, .3, 1], ['tail2', 'tail1', .02, .35, .76, 1], ['key', 'body', 0, .32, .4, 1],
+    ['snowHead', 'head', 0, .72, 0, 1], ['snowBody', 'rider', 0, 0, 0, 1], ['stars', 'body', 0, HEAD_Y + .38, 0, 1],
+    ['goose', 'head', 0, T, 0, 1], ['gneck', 'goose', 0, T + .22, -.12, 1], ['gwL', 'goose', -.15, T + .22, .08, 1], ['gwR', 'goose', .15, T + .22, .08, 1],
+  ];
+}
+
+export function createRacerView({ char = 'nisse', sled = 'klassisk', color = '#ff4b3e', name = '', quality = 'high', label = true } = {}) {
+  if (!SEATS[sled]) sled = SLEDS[0].id;
+  const S = SEATS[sled], B = new Builder(quality === 'low' ? .6 : .76), group = new THREE.Group();
+  // boneIdx skal kendes før geometrien; navnene er faste
+  B.info = { feet: S.feet, eyeY: HEAD_Y, eyeZ: -.4, mouthY: HEAD_Y - .2, mouthZ: -.4, top: HEAD_Y + .4, label: 2.3 };
+  skeleton(B.info, S).forEach((b, i) => { B.boneIdx[b[0]] = i; });
+  buildSled(B, sled, color);
+  B.oy = S.seat; B.oz = S.z; buildChar(B, char, color);
+  const nBase = B.idx.length; B.oy = B.oz = 0; buildFlames(B, S.flame); const nFlame = B.idx.length; B.oy = S.seat; B.oz = S.z; buildExtras(B, color);
+  const geo = B.build(), info = B.info, defs = skeleton(info, S), bones = [], b = {}, abs = [];
+  for (const [n, parent, x, y, z, rel] of defs) {
+    const bone = new THREE.Bone(), a = [x, y + (rel ? S.seat : 0), z + (rel ? S.z : 0)]; abs.push(a); b[n] = bone; bones.push(bone);
+    if (parent) { const p = abs[B.boneIdx[parent]]; b[parent].add(bone); bone.position.set(a[0] - p[0], a[1] - p[1], a[2] - p[2]); }
+  }
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 2.6);
+  const mat = racerMaterial(), mesh = new THREE.SkinnedMesh(geo, mat); mesh.add(b.root); mesh.updateMatrixWorld(true);
+  const skel = new THREE.Skeleton(bones); mesh.bind(skel); mesh.boundingSphere = geo.boundingSphere.clone(); group.add(mesh);
+
+  const shMat = new THREE.MeshBasicMaterial({ map: ringTex(color), transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const shadow = new THREE.Mesh(shadowGeo, shMat); shadow.scale.set(2.5, 1, 3.0); shadow.renderOrder = 2; group.add(shadow);
+  const knit = knitTex(); knit.wrapS = knit.wrapT = THREE.RepeatWrapping; knit.repeat.set(5, 3);
+  const siMat = new THREE.MeshBasicMaterial({ map: knit, transparent: true, depthWrite: false, opacity: .8 });
+  const shield = new THREE.Mesh(shieldGeo, siMat); shield.position.set(0, 1.0, 0); shield.visible = false; shield.renderOrder = 5; group.add(shield);
+  let tag = null; if (label && name) { tag = makeLabel(name, color); tag.position.y = info.label + S.seat - .38; tag.renderOrder = 6; group.add(tag); }
+
+  b.root.rotation.order = 'YXZ';
+  const base = {}; for (const n of ['root', 'rider', 'body', 'head', 'legs', 'sled', 'pupils']) base[n] = b[n].position.clone();
+  let t = Math.random() * 20, steer = 0, air = 0, duck = 0, boost = 0, star = 0, froz = 0, shd = 0, goose = 0, happy = 0, sad = 0, stunV = 0;
+  let sq = 0, sqv = 0, lag = 0, lagv = 0, lift = 0, liftv = 0, blink = 2, wasG = true, lastVy = 0, trickKind = 0, wasTrick = 0, look = 0, lookT = 0, nextLook = 1;
+  const S1 = (n, v) => { const q = b[n].scale; q.set(v, v, v); };
+  const stiff = info.stiffHat ? .25 : 1;
+
+  function update(dt, r = {}) {
+    dt = Math.min(dt || 0, .05); t += dt;
+    const sp = clamp((r.speed || 0) / 22, 0, 1.6), grounded = r.grounded !== false, stun = r.stun || 0, h = r.happy || 0;
+    steer = damp(steer, r.frozen || stun > .3 ? 0 : clamp(r.steer || 0, -1, 1), 11, dt);
+    air = damp(air, grounded ? 0 : 1, 10, dt); duck = damp(duck, r.duck && grounded ? 1 : 0, 16, dt);
+    boost = damp(boost, r.boost || r.star ? 1 : 0, 9, dt); star = damp(star, r.star ? 1 : 0, 7, dt);
+    froz = damp(froz, r.frozen ? 1 : 0, 14, dt); shd = damp(shd, r.shield ? 1 : 0, 9, dt); goose = damp(goose, r.goose ? 1 : 0, 10, dt);
+    happy = damp(happy, h > 0 ? 1 : 0, 6, dt); sad = damp(sad, h < 0 ? 1 : 0, 5, dt); stunV = damp(stunV, stun > 0 ? 1 : 0, 14, dt);
+    // landing og afsæt: klem og stræk
+    if (grounded && !wasG) sqv -= clamp(2.2 + Math.abs(lastVy) * .42, 2, 7);
+    if (!grounded && wasG) sqv += 3.4;
+    wasG = grounded; lastVy = r.vy || 0;
+    sqv += (-sq * 190 - sqv * 13) * dt; sq = clamp(sq + sqv * dt, -.38, .3);
+    lagv += ((-steer - lag) * 60 - lagv * 8) * dt; lag += lagv * dt;           // hale og halstørklæde følger efter
+    liftv += ((clamp(-(r.vy || 0) * .07, -.6, .9) - lift) * 70 - liftv * 9) * dt; lift += liftv * dt;
+
+    const boing = happy * Math.abs(Math.sin(t * 7)), br = Math.sin(t * 2.3), live = 1 - froz;
+    const root = b.root;
+    root.position.set(0, grounded ? Math.sin(t * 34) * .012 * Math.min(1, sp) : 0, 0);
+    root.rotation.set(boost * .07 + clamp((r.vy || 0) * .022, -.3, .28) * air, -steer * .24, -steer * .2);
+    root.scale.set(1 - sq * .45, 1 + sq, 1 - sq * .45);
+    // tricks: skiftevis pirouet, baglæns salto og skruetrick
+    const tr = r.trick || 0;
+    if (tr > 0 && !wasTrick) trickKind = (trickKind + 1) % 3;
+    wasTrick = tr > 0;
+    if (tr > 0) {
+      const a = smooth(tr) * TAU, P = .75; let y = root.position.y, x = 0, z = 0;
+      if (trickKind === 0) root.rotation.y += a;
+      else if (trickKind === 1) { root.rotation.x += a; y += P - Math.cos(a) * P; z = -Math.sin(a) * P; }
+      else { root.rotation.z -= a; y += P - Math.cos(a) * P; x = -Math.sin(a) * P; }
+      root.position.set(x, y, z);
+    }
+    // vælter: slæden snurrer, rytteren slår en kolbøtte
+    const sp1 = 1 - stun, tum = stun > 0 ? smooth(sp1 / .6) : 1, hop = stun > 0 ? Math.sin(Math.min(1, sp1 / .6) * Math.PI) : 0;
+    b.sled.rotation.set(0, stun > 0 ? tum * TAU : 0, hop * .3);
+    b.sled.position.y = hop * .12;
+    const rd = b.rider;
+    rd.position.set(base.rider.x, base.rider.y + hop * .95 - duck * S.duck + boing * .16, base.rider.z);
+    rd.rotation.set(stun > 0 ? -tum * TAU : 0, happy * Math.sin(t * 3.5) * .3, stun > 0 ? Math.sin(t * 9) * .16 * (1 - hop) : 0);
+    // krop
+    const by = b.body;
+    by.rotation.set(boost * .16 - duck * 1.08 - sp * .05 + air * .12 - sad * .3 + stunV * .1, -steer * .12, -steer * .26 + happy * Math.sin(t * 7) * .16);
+    by.scale.set(1 + br * .012 + duck * .05, 1 - br * .012 - duck * .12, 1 + br * .012);
+    b.legs.rotation.set(air * .35 + happy * Math.sin(t * 14) * .25 + boost * .12, 0, 0);
+    // hoved
+    if ((lookT += dt) > nextLook) { lookT = 0; nextLook = 1 + Math.random() * 2.6; look = r.idle || sp < .1 ? (Math.random() - .5) * 1.1 : 0; }
+    const hd = b.head; const ly = -steer * .32 + look * .6 * live;
+    hd.rotation.set(duck * 1.0 - boost * .08 - sad * .34 + Math.sin(t * 34) * .008 * sp, damp(hd.rotation.y, ly, 7, dt) + 0, steer * .12 + sad * Math.sin(t * 1.4) * .12 + happy * Math.sin(t * 7 + .6) * .2 + stunV * Math.sin(t * 7) * .22);
+    const hs = 1 + sq * .25; hd.scale.set(1, hs, 1);
+    // ansigt
+    blink -= dt; if (blink < -.13) blink = 1.6 + Math.random() * 3.2;
+    const eyeS = (blink < 0 ? .1 : 1) * (1 + air * .16 + boost * .1) * (1 - happy * .35 * (boing > .5 ? 1 : 0)) * (1 - sad * .25);
+    const dz = stun > .02 ? 1 : 0;
+    b.eyes.scale.set(1 - dz * .999, eyeS * (1 - dz * .999), 1); S1('dizzy', dz ? 1 + Math.sin(t * 12) * .1 : 1e-4);
+    b.pupils.position.set(base.pupils.x + clamp(steer * .035 + look * .03, -.035, .035), base.pupils.y - sad * .03 + air * .01, base.pupils.z);
+    b.brows.position.y = info.eyeY + .16 - .64 + air * .05 - duck * .02 + happy * .03; b.brows.rotation.z = 0;
+    const yell = clamp(Math.max(air, boost, happy, dz) - sad, 0, 1);
+    S1('yell', yell > .05 ? yell * (1 + Math.sin(t * 18) * .07) : 1e-4); S1('smile', yell > .5 ? 1e-4 : 1); b.smile.rotation.z = sad > .5 ? Math.PI : 0;
+    // ører, hue, antenne
+    const fl = Math.sin(t * 21) * .06 * sp, er = duck * .8 + sp * .22 + boost * .3 - air * lift * .3 + sad * .3;
+    b.earL.rotation.set(er, 0, lag * .16 + fl + sad * .55); b.earR.rotation.set(er, 0, lag * .16 - fl - sad * .55);
+    b.hat.rotation.set((duck * .95 + sp * .05 + lift * .15) * stiff, 0, lag * .1 * stiff); b.hat.scale.set(1, (1 - goose * .45) * (1 - duck * .22), 1);
+    b.hatTip.rotation.set(-lift * .7 + Math.sin(t * 13) * .07 * sp + sad * -.4, 0, lag * .7 + Math.sin(t * 9) * .05 * sp + happy * Math.sin(t * 7) * .35);
+    // arme
+    const wv = Math.sin(t * 16) * .22, up = clamp(air * (1 - duck) + happy, 0, 1), hold = 1.02 - sad * .75 + duck * .7;
+    const alt = happy * Math.sin(t * 7) * .4;
+    b.armL.rotation.set(hold + (2.75 - hold) * up + alt, 0, -.16 - up * (.55 + wv) - Math.max(0, -steer) * .8 * (1 - up));
+    b.armR.rotation.set(hold + (2.75 - hold) * up - alt, 0, .16 + up * (.55 + wv) + Math.max(0, steer) * .8 * (1 - up));
+    S1('armL', Math.max(1e-4, live)); S1('armR', Math.max(1e-4, live));
+    // halstørklæde: hænger når man står stille, flagrer i fart
+    const drop = .42 + .8 * (1 - Math.min(1, sp * 1.25)), fw = Math.min(1, sp) * .3 + .03;
+    b.scarf1.rotation.set(drop - lift * .5 + Math.sin(t * 13) * fw * .6 + duck * 1.0, lag * .55, 0);
+    b.scarf2.rotation.set(-drop * .28 - lift * .3 + Math.sin(t * 13 - 1.1) * fw, lag * .45 + Math.sin(t * 8) * fw * .4, 0);
+    b.scarf3.rotation.set(-lift * .3 + Math.sin(t * 13 - 2.2) * fw * 1.3, lag * .45 + Math.sin(t * 8 - 1) * fw * .5, 0);
+    // hale
+    const wag = Math.sin(t * (happy > .3 ? 13 : 3.2)) * (.12 + happy * .35);
+    b.tail1.rotation.set(sp * .22 - lift * .3 + duck * .9 + sad * .6, lag * .5 + wag, 0); b.tail2.rotation.set(sp * .16 - lift * .35 + sad * .5, lag * .3 + wag * .6, lag * .5 + wag * .5);
+    b.key.rotation.z = -t * (2 + sp * 7);
+    b.gadget.rotation.set(Math.sin(t * 5) * .04 + Math.sin(t * 23) * .02 * sp - lift * .15, lag * -.12, lag * .22 + Math.sin(t * 4) * .03);
+    // ekstra: kun tegnet når nogen af dem er fremme
+    const fz = froz > .02 ? froz * (1 + Math.max(0, Math.sin(t * 2)) * Math.sin(t * 45) * .018) : 1e-4;
+    S1('snowHead', fz); S1('snowBody', fz);
+    if (dz) { S1('stars', Math.min(1, stun * 5, .3 + sp1 * 4)); b.stars.rotation.y = t * 4.2; } else S1('stars', 1e-4);
+    if (goose > .02) {
+      S1('goose', goose * 1.12); b.goose.rotation.set(0, Math.sin(t * 1.7) * .3, -steer * .2); b.gneck.rotation.set(Math.sin(t * 6) * .16, Math.sin(t * 2.3) * .4, 0);
+      const f = Math.sin(t * 19) * .75; b.gwL.rotation.z = f; b.gwR.rotation.z = -f;
+    } else S1('goose', 1e-4);
+    if (boost > .03) b.flame.scale.set(boost, boost, boost * (.95 + Math.sin(t * 47) * .22 + Math.sin(t * 31) * .14)); else S1('flame', 1e-4);
+    geo.setDrawRange(0, froz > .02 || dz || goose > .02 ? Infinity : boost > .03 ? nFlame : nBase);
+    mat.userData.u.uStar.value = star; mat.userData.u.uTime.value = t;
+    // skygge og farvet ring bliver nede på sneen
+    const ay = Math.max(0, r.air ?? (grounded ? 0 : r.y || 0)), k = 1 / (1 + ay * .13);
+    shadow.position.y = .045 - ay; const pu = 1 + Math.sin(t * 3) * .015; shadow.scale.set(2.5 * k * pu, 1, 3 * k * pu); shMat.opacity = .45 + .55 * k;
+    shield.visible = shd > .02; if (shield.visible) { const w = shd * (1.32 + Math.sin(t * 4) * .03); shield.scale.set(w, w * .98, w * 1.06); shield.rotation.y = t * .6; siMat.opacity = .8 * shd; }
+  }
+  update(0, { idle: true });
+  return {
+    group, update, mesh, labelSprite: tag,
+    dispose() {
+      group.removeFromParent(); geo.dispose(); mat.dispose(); skel.dispose(); shMat.dispose(); siMat.dispose();
+      if (tag) { tag.material.map.dispose(); tag.material.dispose(); }
+    },
+  };
+}

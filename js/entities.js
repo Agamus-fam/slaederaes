@@ -4,7 +4,7 @@ import { OB, entityX, clamp } from './defs.js';
 import { C, box, rbox, ball, cyl, prism, merge, toyMaterial, uTime } from './entities-geo.js';
 import { MODELS, goose, wing, snowball } from './entities-models.js';
 
-const AHEAD = 165, BEHIND = 14, PI = Math.PI;
+const BEHIND = 14, PI = Math.PI;
 const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 const radial = () => canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.45, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
 const chevronTex = () => { const t = canvasTex(128, 128, (g) => { g.fillStyle = '#1398d8'; g.fillRect(0, 0, 128, 128); g.lineJoin = 'round';
@@ -50,7 +50,7 @@ function platformGeo(p, k, track) {
     for (let i = 0; i < n * 2; i++) { const z = -(i + .5) * dz / 2; g.push(box(W, .16, dz / 2 - .1, i % 2 ? C.wood : C.woodLight, { p: [cx, p.y - .08, z] })); }
     for (let i = 0; i < n; i++) { const z = mid(i); for (const x of [p.x0 + .05, p.x1 - .05]) { g.push(box(.2, .3, dz + .01, C.woodDark, { p: [x, p.y - .28, z] }), cyl(.055, .055, dz + .01, i % 2 ? C.white : C.red, { p: [x, p.y + .62, z], r: [PI / 2, 0, 0], seg: 6, glow: .2 }), rbox(.16, .8, .16, C.woodDark, { p: [x, p.y + .32, z], rad: .04 }));
       if (i % 3 === 1) g.push(ball(.15, C.yellow, { p: [x, p.y + .85, z], glow: 1, seg: 8, rows: 6 }), cyl(.12, .16, p.y, C.woodDark, { p: [x, p.y / 2 - .2, z], seg: 7 })); } }
-    if (rn) ramp((z, y, a, l, i) => { g.push(box(W, .18, l - .06, i % 2 ? C.wood : C.woodLight, { p: [cx, y - .09, z], r: [a, 0, 0] })); for (const x of [p.x0 + .1, p.x1 - .1]) g.push(rbox(.24, .28, l + .05, i % 2 ? C.white : C.blue, { p: [x, y + .1, z], r: [a, 0, 0], rad: .07, glow: .25 })); if (i > 2 && i % 3 === 0) for (const x of [p.x0 + .3, p.x1 - .3]) g.push(cyl(.12, .14, y, C.woodDark, { p: [x, y / 2, z], seg: 7 })); });
+    if (rn) ramp((z, y, a, l, i) => { g.push(box(W, .18, l - .06, i % 2 ? C.wood : C.woodLight, { p: [cx, y - .09, z], r: [a, 0, 0] })); for (const x of [p.x0 + .1, p.x1 - .1]) g.push(rbox(.24, .28, l + .05, i % 2 ? C.white : C.blue, { p: [x, y + .1, z], r: [a, 0, 0], rad: .07, glow: .25 })); if (i > 2 && i % 3 === 0) for (const x of [p.x0 + .3, p.x1 - .3]) g.push(cyl(.12, .14, y - .35, C.woodDark, { p: [x, y / 2 - .17, z], seg: 7 })); });
   } else { // disken i bageriet: glasmontre med kager
     for (let i = 0; i < n; i++) { const z = mid(i); g.push(box(W - .2, p.y - .12, dz + .01, i % 2 ? '#e7779a' : '#fff3dc', { p: [cx, (p.y - .12) / 2, z] }), rbox(W + .2, .16, dz + .04, C.woodLight, { p: [cx, p.y - .08, z], rad: .05 }));
       for (const x of [p.x0, p.x1]) g.push(rbox(.1, .5, dz * .8, C.glass, { p: [x, p.y * .55, z], rad: .04, glow: .8 }), ball(.2, i % 2 ? '#c9762f' : C.pink, { p: [x, p.y * .5, z], s: [.8, .7, 1.2], seg: 8, rows: 6, glow: .2 })); }
@@ -61,6 +61,7 @@ function platformGeo(p, k, track) {
 }
 
 export function createEntities(scene, track, entities, theme = 'by', quality = 'high') {
+  const AHEAD = quality === 'low' ? 125 : 165;
   const root = new THREE.Group(); scene.add(root); const dispose = [], keep = (o) => { dispose.push(o); return o; };
   const toy = keep(toyMaterial(theme === 'tivoli' ? 1 : 0)), list = entities.slice().sort((a, b) => a.s - b.s), N = list.length, byId = new Map();
   // --- platforme (bøjet, ét træk pr. stk.) ---

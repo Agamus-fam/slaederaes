@@ -22,12 +22,12 @@ const P = (name, char = 'kat') => ({ name, char, sled: 'sofa', color: '#ff4b3e' 
     const lists = await Promise.all(ps.map((p) => ev(p, () => JSON.stringify(room.players().map(({ me, ...r }) => r)))));
     ok(new Set(lists).size === 1, 'same player list everywhere', lists[0].slice(0, 160)); ok(new Set(JSON.parse(lists[0]).map((p) => p.color)).size === n, 'unique colours');
     await ev(ps[0], () => room.setLobby({ course: 'by', cup: true })); ok(await until(ps[1], () => room.lobby.course === 'by' && room.lobby.cup), 'lobby follows');
-    await sleep(1500); await ev(ps[0], () => room.start({ seed: 4000000000, course: 'by', raceIndex: 0, bots: Array.from({ length: 7 }, () => ({ name: 'Bot æøå', char: 'elg', sled: 'ring', color: '#2f8cff' })) }));
+    await sleep(1500); await ev(ps[0], () => room.start({ seed: 4000000000, course: 'by', raceIndex: -1, bots: Array.from({ length: 7 }, () => ({ name: 'Bot æøå', char: 'elg', sled: 'ring', color: '#2f8cff' })) }));
     for (const p of ps) ok(await until(p, () => starts.length === 1), 'start');
     await until(ps[0], () => room.raceTime() > 0, 9000);
     const at = await Promise.all(ps.map((p) => ev(p, () => performance.timeOrigin + room.startAt))); const spread = Math.max(...at) - Math.min(...at);
     ok(spread < 60, 'start agrees', spread.toFixed(1) + ' ms');
-    ok(new Set(await Promise.all(ps.map((p) => ev(p, () => JSON.stringify([starts[0].seed, starts[0].players.map((q) => [q.id, q.color]), starts[0].bots]))))).size === 1, 'same grid');
+    ok(new Set(await Promise.all(ps.map((p) => ev(p, () => JSON.stringify([starts[0].raceIndex === -1 && starts[0].seed, starts[0].players.map((q) => [q.id, q.color]), starts[0].bots]))))).size === 1 && await ev(ps[1], () => starts[0].raceIndex === -1 && starts[0].seed === 4000000000), 'same grid');
     for (let k = 0; k < 12; k++) { await ev(ps[k % n], (k) => room.event({ k, a: 'x' }), k); await sleep(180); } await sleep(1000);
     const got = await Promise.all(ps.map((p) => ev(p, () => evs.map((e) => e[0].k)))); ok(got.every((g, i) => g.length === 12 - Math.ceil((12 - i) / n) && new Set(g).size === g.length), 'events exactly once', JSON.stringify(got.map((g) => g.length)));
     const st = await ev(ps[1], () => { const e = { s: 0, x: 0, n: samples.length, step: 0, ids: new Set() }, last = {}, info = starts[0];

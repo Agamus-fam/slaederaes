@@ -280,7 +280,7 @@ function makeRoom(net, id, clock, onGone) {
     if (race && n < race.n) return;
     const players = (Array.isArray(g.P) ? g.P : []).slice(0, MAX).filter((a) => Array.isArray(a) && typeof a[0] === 'string')
       .map((a) => ({ ...unpackP(a.slice(1)), id: a[0] }));
-    beginRace({ n, seed: Math.floor(num(g.sd, 0, 4294967295)), course: slug(g.c), raceIndex: Math.floor(num(g.i, 0, 99)), players, bots: cleanBots((Array.isArray(g.B) ? g.B : []).map(unpackP)),
+    beginRace({ n, seed: Math.floor(num(g.sd, 0, 4294967295)), course: slug(g.c), raceIndex: Math.floor(num(g.i, -1, 99)), players, bots: cleanBots((Array.isArray(g.B) ? g.B : []).map(unpackP)),
       at: at + offset(q), done: !!g.d, from: q.id });
   }
   function beginRace(r) {
@@ -383,7 +383,7 @@ function makeRoom(net, id, clock, onGone) {
     start(o) {
       if (!isHost() || !slug(o && o.course)) return false;
       const ps = players().filter((p) => p.me || !p.away);
-      beginRace({ n: (race ? race.n : 0) + 1, seed: Math.floor(num(o.seed, 0, 4294967295)), course: o.course, raceIndex: Math.floor(num(o.raceIndex, 0, 99)),
+      beginRace({ n: (race ? race.n : 0) + 1, seed: Math.floor(num(o.seed, 0, 4294967295)), course: o.course, raceIndex: Math.floor(num(o.raceIndex, -1, 99, -1)),
         players: ps, bots: cleanBots(o.bots), at: clock.now() + LEAD_MS, done: false, from: me });
       if (left) return true;
       if (hostId === me) { send({ g: packRace() }); flush(); } return true;

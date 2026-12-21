@@ -34,8 +34,6 @@ export function createUI(root, handlers = {}) {
   const listen = (t, n, f, o) => { t.addEventListener(n, f, o); off.push(() => t.removeEventListener(n, f, o)); };
 
   root.classList.add('ui');
-  // Skrift hentes i baggrunden, så spillet aldrig venter på den
-  if (!document.getElementById('ui-font')) document.head.append(el('link', { id: 'ui-font', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Lilita+One&display=swap' }));
 
   // iOS: ingen zoom, markering, langt tryk eller gummi-rul
   for (const n of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu', 'selectstart', 'dragstart'])
@@ -189,8 +187,23 @@ export function createUI(root, handlers = {}) {
   let lastCourses = [];
   const courseCard = (c, i, fn) => el('button.bane', { type: 'button', on: () => { snd('klik'); fn(); } }, el('span.bil', null, ic(coursePic(c.theme))), el('span.bn', null, c.name), c.tagline && el('span.bu', null, c.tagline));
 
+  // Lister fra nettet kan komme mens et barn trykker: vent til fingeren er løftet, og spring ens data over
+  let pressing = false, queued = null, lastJson = '';
+  const LIVE = { online: 1, lobby: 1, results: 1 };
+  listen(window, 'pointerdown', () => { pressing = true; }, true);
+  for (const n of ['pointerup', 'pointercancel', 'blur']) listen(window, n, () => { pressing = false; later(() => { if (queued && !pressing) { const q = queued; queued = null; if (cur === q[0]) show(...q); } }, 60); }, true);
+  // Husket "lyd fra" sendes videre ved første tryk
+  const firstTap = () => { window.removeEventListener('pointerdown', firstTap, true); window.removeEventListener('keydown', firstTap, true); if (muted) call('onMute', true); };
+  listen(window, 'pointerdown', firstTap, true); listen(window, 'keydown', firstTap, true);
+
   function show(name, d) {
     if (disposed) return;
+    if (LIVE[name]) {
+      const j = JSON.stringify(d || {});
+      if (cur === name && layer) { if (j === lastJson) { queued = null; return; } if (pressing) { queued = [name, d]; return; } }
+      lastJson = j;
+    }
+    queued = null;
     if (name === 'race') { screens.none(); cur = 'none'; closeHelp(); return; }
     if (!screens[name]) return;
     // bevar rulning når en liste opdateres
@@ -206,7 +219,7 @@ export function createUI(root, handlers = {}) {
   function openHelp() {
     if (helpEl) return;
     helpEl = el('div.ov.hjaelpen', { role: 'dialog', 'aria-label': 'Sådan gør du' }, el('div.ovi', null, sign('Sådan gør du'),
-      el('div.trek', null, [['styr', 'Træk for at styre'], ['op', 'Svip op og hop'], ['ned', 'Svip ned og duk']].map(([k, t]) => el('figure', null, ic(helpPic(k)), el('figcaption', null, t)))),
+      el('div.trek', null, [['styr', 'Træk og styr'], ['op', 'Op og hop'], ['ned', 'Ned og duk']].map(([k, t]) => el('figure', null, ic(helpPic(k)), el('figcaption', null, t)))),
       btn('groen.stor', icon('ok'), 'Forstået', closeHelp)));
     root.append(helpEl);
   }
@@ -230,20 +243,30 @@ export function createUI(root, handlers = {}) {
       h.root.style.setProperty('--k', k.toFixed(3)); h.k = k; h.trackH = h.track.clientHeight || 1; h.last.pp = -1; h.dots.forEach((d) => { d.y = -1; });
     }
   }
+  function placeHud(h, v, i, many) {
+    const E = 0.001, r = v.rect, s = { t: r.y < E && 'top', r: r.x + r.w > 1 - E && 'right', b: r.y + r.h > 1 - E && 'bottom', l: r.x < E && 'left' };
+    const o = v.rotated ? { t: s.b, r: s.l, b: s.t, l: s.r } : s, css = { left: r.x * 100 + '%', top: r.y * 100 + '%', width: r.w * 100 + '%', height: r.h * 100 + '%', '--pc': okColor(v.color ?? h.v.color, i) };
+    for (const k of 'trbl') css['--p' + k] = o[k] ? `max(10px, env(safe-area-inset-${o[k]}, 0px))` : '8px';
+    // Pauseknappen ligger midt på skærmen; hold det hjørne af udsnittet frit
+    const near = (a) => Math.abs(a - 0.5) < 0.01, L = near(r.x), R = near(r.x + r.w), T = near(r.y), B = near(r.y + r.h);
+    const corner = many && (L || R) && (T || B) ? (v.rotated ? (T ? 'b' : 't') + (L ? 'r' : 'l') : (T ? 't' : 'b') + (L ? 'l' : 'r')) : '';
+    h.v = { ...h.v, ...v }; for (const k in css) h.root.style.setProperty(k, css[k]);
+    h.root.className = 'hud' + (many ? ' delt' : '') + (v.rotated ? ' rot' : '') + (corner ? ' c-' + corner : '');
+    h.last.place = -1; h.last.fin = h.last.boost = null;
+  }
+  // Skærmen er drejet: samme spillere, nye udsnit
+  function hudLayout(views) { if (views.length !== huds.length) return; huds.forEach((h, i) => placeHud(h, views[i], i, views.length > 1)); sizeHud(); }
   function hudInit(views, m) {
     clearHud(); closeHelp(); mode = m || ''; if (layer) { layer.remove(); layer = null; } cur = 'none';
-    const many = views.length > 1, E = 0.001;
+    const many = views.length > 1;
     huds = views.map((v, i) => {
-      const r = v.rect, s = { t: r.y < E && 'top', r: r.x + r.w > 1 - E && 'right', b: r.y + r.h > 1 - E && 'bottom', l: r.x < E && 'left' };
-      const o = v.rotated ? { t: s.b, r: s.l, b: s.t, l: s.r } : s, css = { left: r.x * 100 + '%', top: r.y * 100 + '%', width: r.w * 100 + '%', height: r.h * 100 + '%', '--pc': okColor(v.color, i) };
-      for (const k of 'trbl') css['--p' + k] = o[k] ? `max(10px, env(safe-area-inset-${o[k]}, 0px))` : '8px';
       const h = { v, last: { place: -1, total: -1, cookies: -1, item: undefined, roll: null, pp: -1, sec: -1, boost: null, fin: null }, dots: [], hintK: null, msgT: 0, cdT: 0 };
       h.num = el('b', null, ''); h.of = el('small', null, ''); h.cookie = el('b', null, '0'); h.time = el('div.tid', null, '0:00');
       h.itemI = ic(''); h.item = el('button.gst.tom', { type: 'button', 'data-item': String(v.index ?? i), 'aria-label': 'Brug genstand', tabindex: '-1' }, el('span.gi', null, h.itemI, el('span.rul', null, el('span', null, [...Object.keys(ITEMS), 'snebold'].map((k) => ic(icon(k)))))));
       h.me = el('div.prik.jeg'); h.track = el('div.spor', null, ic(icon('maal'), 'mf'), h.me);
       h.cd = el('div.taael'); h.msg = el('div.msg'); h.hint = el('div.pil');
-      h.root = el('div.hud' + (many ? '.delt' : '') + (v.rotated ? '.rot' : ''), { css }, el('div.plads-nr', null, h.num, h.of), h.time, el('div.kager', null, ic(icon('kage')), h.cookie), h.track, h.hint, h.msg, h.cd, h.item);
-      root.append(h.root); return h;
+      h.root = el('div.hud', null, el('div.plads-nr', null, h.num, h.of), h.time, el('div.kager', null, ic(icon('kage')), h.cookie), h.track, h.hint, h.msg, h.cd, h.item);
+      placeHud(h, v, i, many); root.append(h.root); return h;
     });
     pauseBtn = round(icon('pause'), 'Pause', () => setPaused(true)); pauseBtn.classList.add('pk', many ? 'midt' : 'hj'); pauseBtn.tabIndex = -1; root.append(pauseBtn);
     sizeHud();
@@ -287,7 +310,7 @@ export function createUI(root, handlers = {}) {
   listen(window, 'resize', sizeHud); listen(window, 'orientationchange', () => later(sizeHud, 250));
 
   return {
-    show, hudInit, hud, countdown, message, hint, savedPlayers, setMuted: (b) => setMuted(b, true), get muted() { return muted; }, get screen() { return cur; }, get paused() { return !!paused; },
+    show, hudInit, hudLayout, hud, countdown, message, hint, savedPlayers, setMuted: (b) => setMuted(b, true), get muted() { return muted; }, get screen() { return cur; }, get paused() { return !!paused; },
     pause: (b) => setPaused(b, true), hudClear: clearHud, help: openHelp,
     dispose() { disposed = true; off.forEach((f) => f()); timers.forEach(clearTimeout); clearHud(); closeHelp(); if (layer) layer.remove(); },
   };

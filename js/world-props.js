@@ -82,7 +82,7 @@ export function garland(k, a, b, sag, n, kind = 0) {
 const COATS = ['#e8483f', '#2f8cff', '#ffc21a', '#2fbf7b', '#b45cff', '#ff7ac0', '#19b8b8', '#ff8a1f'];
 export function person(k, r, x, y, z, ry, sc = 1, flag = false) {
   const c = pick(r, COATS), h = pick(r, COATS), sk = pick(r, ['#ffd9b8', '#f0bd92', '#b97c50', '#7d5036']), ph = r() * 6.28;
-  k.at(x, y, z, ry, () => { k.bobv = [ph, 1]; k.cyl(0, 0, 0, .2, .42, 1.0, mul(c, .75), 6, { top: c }); k.sph(0, 1.2, 0, .34, sk, {}, 7); k.cone(0, 1.34, 0, .35, .55, h, 6); k.sph(0, 1.9, 0, .13, '#fff', {}, 4); k.torus(0, .98, 0, .24, .1, h, { rx: 1.57 }, 6);
+  k.at(x, y, z, ry, () => { k.bobv = [ph, 1]; k.cyl(0, 0, 0, .2, .42, 1.0, mul(c, .75), 6, { top: c }); k.sph(0, 1.2, 0, .34, sk, {}, 6); k.cone(0, 1.34, 0, .35, .55, h, 6); k.sph(0, 1.9, 0, .13, '#fff', {}, 4); k.cyl(0, .86, 0, .27, .33, .2, h, 6);
     for (const s of [-1, 1]) k.box(s * .12, 1.2, .31, .07, .1, .06, '#2a2040');
     k.bobv = [ph, 1.6]; for (const s of [-1, 1]) k.beam([s * .25, .85, 0], [s * .6, 1.5, .1], .1, c);
     if (flag) { k.beam([.6, 1.4, .1], [.6, 2.5, .1], .035, '#fff'); k.box(.98, 2, .1, .74, .5, .03, '#d2202f'); k.box(.87, 2, .1, .11, .5, .06, '#fff'); k.box(.98, 2.2, .1, .74, .11, .06, '#fff'); }

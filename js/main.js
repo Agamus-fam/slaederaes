@@ -123,7 +123,7 @@ function buildRace(list, seed, startAt) {
   R.locals = sim.racers.filter((r) => r.kind === 'local').sort((a, b) => a.view - b.view);
   layout();
   for (const r of R.locals) { const c = new THREE.PerspectiveCamera(74, 1, 0.3, 900); c.userData = { s: r.s, x: r.x, y: r.y, sh: 0, fov: 74, orbit: 0 }; R.cams.push(c); R.focus.push(new THREE.Vector3()); }
-  R.focusS = R.locals.map(() => 0); R.inputs = new Map(R.locals.map((r) => [r.id, { steer: 0, jump: false, duck: false, item: false }]));
+  R.focusS = R.locals.map(() => 0); R.camPos = R.cams.map((c) => c.position); R.inputs = new Map(R.locals.map((r) => [r.id, { steer: 0, jump: false, duck: false, item: false }]));
   R.hud = R.locals.map(() => ({ others: sim.racers.map((r) => ({ p: 0, color: r.color })) }));
   R.own = (r) => r.kind === 'local' || (r.kind === 'bot' && (!G.room || G.room.isHost));
   resize(); G.mode = 'race'; ui.show('race'); ui.hudInit(G.views.map((v, i) => ({ ...v, index: i, color: R.locals[i].color, name: R.locals[i].name })), G.kind);
@@ -212,7 +212,7 @@ function raceFrame(dt, now) {
     o.pos.copy(o.v.group.position); const h = R.track.heading(rs); o.dir.set(Math.sin(h), 0, -Math.cos(h)); s.grounded = r.grounded; R.fx.trail(r.id, o.pos, o.dir, s);
   }
   for (let i = 0; i < R.cams.length; i++) camera(R, i, Math.max(sd, 0.0001));
-  R.world.update(sd, Math.max(0, t), R.cams); R.ev.update(Math.max(0, sim.t), sd, R.focusS); R.iv.sync(sim.items, sim.t, sd); R.fx.update(sd, R.focus);
+  R.world.update(sd, Math.max(0, t), R.cams); R.ev.update(Math.max(0, sim.t), sd, R.focusS); R.iv.sync(sim.items, sim.t, sd); R.fx.update(sd, R.camPos);
   // HUD
   const L = R.track.finish; let last = false;
   for (let i = 0; i < R.locals.length; i++) {
@@ -233,7 +233,7 @@ function menuFrame(dt, now) {
   ensureStage(); const S = G.stage; S.st.update(dt, now / 1000); const cs = S.st, a = innerWidth / innerHeight;
   menuCam.position.copy(cs.camPos); menuCam.position.x += Math.sin(now / 5200) * 0.35; menuCam.fov = cs.camFov || (a < 1 ? 52 : 40); menuCam.aspect = a; menuCam.updateProjectionMatrix(); menuCam.lookAt(cs.camLook);
   S.views.forEach((o, i) => { if (!o) return; const q = now / 1000 + i * 1.7; o.r.steer = Math.sin(q * 0.7) * 0.25; o.r.happy = Math.sin(q * 0.45) > 0.55 ? 1 : 0; o.v.update(dt, o.r); });
-  S.look.copy(cs.camLook); S.f = S.f || [S.look]; S.fx.update(dt, S.f); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.render(S.scene, menuCam);
+  S.look.copy(cs.camLook); S.f = S.f || [menuCam.position]; S.fx.update(dt, S.f); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.render(S.scene, menuCam);
 }
 
 // ---------------------------------------------------------------- resultater

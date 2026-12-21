@@ -186,7 +186,7 @@ function camera(R, i, dt) {
   const r = R.locals[i], c = R.cams[i], u = c.userData, v = G.views[i].rect, asp = (innerWidth * v.w) / (innerHeight * v.h), tall = clamp((1.1 - asp) / 0.65, 0, 1), wide = clamp((asp - 1.6) / 2, 0, 1);
   const T = R.track; u.x = damp(u.x, r.x * 0.86, 9, dt); u.y = damp(u.y, r.y, r.y < u.y ? 7 : 5, dt); u.boost = damp(u.boost || 0, r.boostT > 0 || r.starT > 0 ? 1 : 0, 4, dt);
   const intro = R.t < 0 ? clamp(-R.t / 3.6, 0, 1) : 0, back = 6.4 + tall * 2.3 - wide + u.boost * 0.9 + intro * 5, up = 3.3 + tall * 1.5 - wide * 0.5 + intro * 3;
-  if (r.finished) { u.orbit = Math.min(u.orbit + dt * 0.55, 2.5); const a = u.orbit, h = T.heading(r.s); T.toWorld(r.s, r.x, r.y, tmp); c.position.set(tmp.x - Math.sin(h - a) * 8, tmp.y + 3.2, tmp.z + Math.cos(h - a) * 8); tmp.y += 1.4; }
+  if (r.finished) { u.orbit = Math.min(u.orbit + dt * 0.55, 2.5); const a = u.orbit, h = T.heading(r.s); T.toWorld(r.s, r.x, r.y, tmp); c.position.set(tmp.x - Math.sin(h - a) * 8, tmp.y + 4.6, tmp.z + Math.cos(h - a) * 8); tmp.y += 1.2; }
   else { T.toWorld(r.s - back, u.x, u.y + up, c.position); T.toWorld(r.s + 9, u.x * 0.8 + r.x * 0.15, u.y * 0.8 + 0.7, tmp); }
   if (u.sh > 0 && !reduced) { u.sh = Math.max(0, u.sh - dt); c.position.x += Math.sin(R.t * 71) * u.sh * 0.5; c.position.y += Math.sin(R.t * 93) * u.sh * 0.4; }
   c.up.set(0, 1, 0); c.lookAt(tmp); if (!reduced) c.rotateZ(-r.steer * 0.035); if (G.views[i].rotated) c.rotateZ(Math.PI);
@@ -227,9 +227,14 @@ function raceFrame(dt, now) {
   if (!R.results && R.locals.every((r) => r.finished)) { R.over += dt; if (R.over > 3.2) showResults(R); } else if (R.results && G.room && !R.final && now - R.lastRes > 900) showResults(R);
   render(R.scene, R.cams, G.views);
 }
+// racere der kører lige mellem kameraet og spilleren skjules i den spillers billede
+function clearView(R, i) {
+  const me = R.locals[i], tall = innerHeight * G.views[i].rect.h > innerWidth * G.views[i].rect.w;
+  for (const r of R.sim.racers) { const d = me.s - r.s; R.views.get(r.id).v.group.visible = r === me || me.finished || !(d > 1.2 && d < (tall ? 10 : 7.5) && Math.abs(r.x - me.x) < 1 + d * 0.16); }
+}
 function render(scene, cams, views) {
   const W = innerWidth, H = innerHeight; renderer.setScissorTest(views.length > 1);
-  for (let i = 0; i < cams.length; i++) { const r = views[i].rect, y = 1 - r.y - r.h; renderer.setViewport(r.x * W, y * H, r.w * W, r.h * H); renderer.setScissor(r.x * W, y * H, r.w * W, r.h * H); renderer.render(scene, cams[i]); }
+  for (let i = 0; i < cams.length; i++) { if (G.race && scene === G.race.scene) clearView(G.race, i); const r = views[i].rect, y = 1 - r.y - r.h; renderer.setViewport(r.x * W, y * H, r.w * W, r.h * H); renderer.setScissor(r.x * W, y * H, r.w * W, r.h * H); renderer.render(scene, cams[i]); }
 }
 function menuFrame(dt, now) {
   ensureStage(); const S = G.stage; S.st.update(dt, now / 1000); const cs = S.st, a = innerWidth / innerHeight;

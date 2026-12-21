@@ -1,5 +1,6 @@
 // 2D-portrætter til menuer og HUD. Tegnes én gang i 256 px og skaleres.
-import { CHARACTERS } from './defs.js';
+import { okChar, famParts } from './defs.js';
+import { paintFamily, FAM_BG } from './racers-family-icon.js';
 const TAU = Math.PI * 2, cache = new Map();
 const BG = { nisse: ['#ffe9b8', '#ffb469'], bjorn: ['#d8f3c4', '#7fcf86'], pingvin: ['#d6f2ff', '#79c4f5'], raev: ['#d5f4f0', '#6fcabd'], snemand: ['#c9d8ff', '#7d97ee'], kat: ['#ffdcea', '#f58fb6'], elg: ['#ffe2c6', '#f4a27a'], robot: ['#e8dcff', '#a78bf0'] };
 
@@ -85,17 +86,20 @@ function paint(g, id) {
   (F[id] || F.nisse)();
 }
 function master(id) {
-  let c = cache.get(id); if (c) return c;
+  let c = cache.get(id); if (c) { cache.delete(id); cache.set(id, c); return c; }
+  const fam = famParts(id);
   c = document.createElement('canvas'); c.width = c.height = 320; const g = c.getContext('2d');
-  const [a, b] = BG[id] || BG.nisse, q = g.createRadialGradient(130, 110, 20, 160, 160, 160); q.addColorStop(0, a); q.addColorStop(1, b);
+  const [a, b] = fam ? FAM_BG[fam[6]] : BG[id] || BG.nisse, q = g.createRadialGradient(130, 110, 20, 160, 160, 160); q.addColorStop(0, a); q.addColorStop(1, b);
   g.fillStyle = q; g.beginPath(); g.arc(160, 160, 152, 0, TAU); g.fill();
-  g.save(); g.beginPath(); g.arc(160, 160, 152, 0, TAU); g.clip(); g.translate(28, 24); g.scale(1.04, 1.04); g.translate(-1, 6); paint(g, id); g.restore();
+  g.save(); g.beginPath(); g.arc(160, 160, 152, 0, TAU); g.clip(); g.translate(28, 24); g.scale(1.04, 1.04); g.translate(-1, 6); fam ? paintFamily(g, fam) : paint(g, id); g.restore();
   g.lineWidth = 10; g.strokeStyle = '#fff'; g.beginPath(); g.arc(160, 160, 152, 0, TAU); g.stroke();
-  cache.set(id, c); return c;
+  cache.set(id, c);
+  if (cache.size > 48) cache.delete(cache.keys().next().value); // i figurbyggeren prøver man mange
+  return c;
 }
 /** Nyt lærred hver gang (så det kan sættes ind flere steder). Kan også bruges som billed-URL: img.src = racerIcon(id, 64) */
 export function racerIcon(charId, size = 96) {
-  const id = CHARACTERS.some(c => c.id === charId) ? charId : 'nisse', px = Math.round(size * Math.min(3, globalThis.devicePixelRatio || 1));
+  const id = okChar(charId) ? charId : 'nisse', px = Math.round(size * Math.min(3, globalThis.devicePixelRatio || 1));
   const c = document.createElement('canvas'); c.width = c.height = px; c.style.width = c.style.height = size + 'px';
   const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(master(id), 0, 0, px, px);
   let url; c.toString = () => url || (url = c.toDataURL());

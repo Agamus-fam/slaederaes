@@ -50,6 +50,7 @@ export function house(k, r, o) {
   if (axis === 'x') for (const x of w > 7 ? [-w / 4, w / 4] : [0]) k.at(x, h + .1, z - d * .2, 0, () => { k.box(0, 0, 0, 1.7, 1.9, 1.8, wall); k.tex('win' + lit(), 0, .95, .93, 1.1, 1.4, 0, T); roof(k, 1.7, 1.8, 1.9, .9, rc, 'z'); });
   for (let y = F + 2.5; y + 1 < h; y += 2.7) k.tex('win' + lit(), up * (w / 2 + .06), y, z - 1.8, 1.2, 1.7, up * Math.PI / 2, T);
   k.tex('win' + lit(), up * (w / 2 + .06), 2, z - 1.8, 1.2, 1.7, up * Math.PI / 2, T);
+  if (o.nat) k.flat(0, .56, z + 2, w * .5, 2.4, '#ffa03c', .42);
   chimney(k, w * .22, h + rh * (axis === 'z' ? .45 : .75), -d * .18, r() < .4);
   if (o.lights) { const n = Math.round(w / .75); for (let i = 0; i <= n; i++) { const x = -w / 2 + i * w / n, y = axis === 'z' && st !== 'trin' ? h + rh * (1 - Math.abs(x) / (w / 2)) - .1 : h - .45; const c = BULBS[i % (o.multi ? 5 : 1)]; k.sph(x, y, z + .38, .13, c, { lit: 1 }, 4); if (i % 2 === 0) k.halo(x, y, z + .45, .75, c, .5, .5); } }
 }

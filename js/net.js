@@ -1,6 +1,6 @@
 // Netspil. Kører kun på "presence" (seneste tilstand); hændelser ligger i en rullende log med numre.
 import { relayChannel } from './relay.js';
-import { CHARACTERS, SLEDS, ITEMS, PLAYER_COLORS } from './defs.js';
+import { okChar, CHARACTERS, SLEDS, ITEMS, PLAYER_COLORS } from './defs.js';
 
 /**
  * UNITS: race time is SECONDS everywhere (sendState/remote/finish); startAt is performance.now() MILLISECONDS.
@@ -82,8 +82,8 @@ function hub() {
 
 function cleanPlayer(p) {
   p = isObj(p) ? p : {};
-  const c = CHARACTERS.find((q) => q.id === p.char) || CHARACTERS[0];
-  return { name: text(p.name, 14) || c.name, char: c.id, sled: pick(SLEDS, p.sled),
+  const c = CHARACTERS.find((q) => q.id === p.char) || CHARACTERS[0], char = okChar(p.char) ? p.char : c.id;
+  return { name: text(p.name, 14) || c.name, char, sled: pick(SLEDS, p.sled),
     color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color.toLowerCase() : PLAYER_COLORS[0], helper: !!p.helper, ready: !!p.ready };
 }
 const packP = (p) => [p.name, p.char, p.sled, p.color, p.helper ? 1 : 0, p.ready ? 1 : 0];

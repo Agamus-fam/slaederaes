@@ -1,18 +1,21 @@
 // De otte figurer. Koordinater: hofte = y 0, hoved omkring y 0.98, næsen peger mod -Z.
 import * as THREE from 'three';
 import { mix } from './racers-build.js';
+import { famParts } from './defs.js';
+import { buildFamily } from './racers-family.js';
 
 const HY = 0.98, TAU = Math.PI * 2;
 export const HEAD_Y = HY;
+const HANDS = ['handL', 'handR'];
 const N = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, -1);
 
 // Punkt på hoved-ellipsoiden. az: mod højre, el: op (radianer fra næsen)
-function onHead(h, az, el, k = 1) {
+export function onHead(h, az, el, k = 1) {
   const x = Math.sin(az) * Math.cos(el), y = Math.sin(el), z = -Math.cos(az) * Math.cos(el);
   N.set(x / h[0], y / h[1], z / h[2]).normalize();
   return { x: x * h[0] * k, y: HY + y * h[1] * k, z: z * h[2] * k - 0.02, q: new THREE.Quaternion().setFromUnitVectors(Z, N) };
 }
-function eyes(B, h, o = {}) {
+export function eyes(B, h, o = {}) {
   const az = o.az ?? 0.42, el = o.el ?? 0.1, s = o.s ?? 1, iris = o.iris;
   for (const d of [-1, 1]) {
     const p = onHead(h, az * d, el, 0.985);
@@ -21,9 +24,10 @@ function eyes(B, h, o = {}) {
       B.add(g, bone, c, p.x + v.x, p.y + v.y, p.z + v.z, { q: p.q, sx: sc[0] * s, sy: sc[1] * s, sz: sc[2] * s, ...ex });
     };
     if (!o.noWhite) put(B.ball(1, 12, 9), 'eyes', '#ffffff', 0, 0, 0, [0.112, 0.142, 0.055], { gloss: .3, glow: .25 });
-    if (iris) put(B.ball(1, 10, 8), 'pupils', iris, -0.012 * d, -0.005, 0.026 * s, [0.082, 0.108, 0.042], { gloss: .5 });
-    put(B.ball(1, 10, 8), 'pupils', '#1d1a26', -0.014 * d, -0.005, (iris ? 0.042 : 0.03) * s, iris ? [0.05, 0.082, 0.034] : [0.078, 0.104, 0.042], { gloss: .8 });
+    if (iris) put(B.ball(1, 10, 8), 'pupils', iris, -0.012 * d, -0.005, 0.026 * s, o.soft ? [0.093, 0.114, 0.044] : [0.082, 0.108, 0.042], { gloss: .5 });
+    put(B.ball(1, 10, 8), 'pupils', '#1d1a26', -0.014 * d, -0.005, (iris ? 0.042 : 0.03) * s, iris ? (o.soft ? [0.063, 0.08, 0.036] : [0.05, 0.082, 0.034]) : [0.078, 0.104, 0.042], { gloss: .8 });
     put(B.ball(1, 6, 5), 'pupils', '#ffffff', -0.034 * s, 0.045 * s, 0.068 * s, [0.026, 0.03, 0.014], { glow: 1 });
+    if (o.soft) put(B.ball(1, 5, 4), 'pupils', '#ffffff', 0.03 * s, -0.045 * s, 0.072 * s, [0.014, 0.016, 0.009], { glow: .8 });
     for (const r of [-1, 1]) { // svimle krydsøjne
       const v = new THREE.Vector3(0, 0, -0.03).applyQuaternion(p.q), qq = p.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Z, r * Math.PI / 4));
       B.add(B.box(0.05, 0.27 * s, 0.06, 0.02), 'dizzy', '#1d1a26', p.x + v.x, p.y + v.y, p.z + v.z, { q: qq });
@@ -36,8 +40,8 @@ function eyes(B, h, o = {}) {
   }
   B.info.eyeY = HY + Math.sin(el) * h[1]; B.info.eyeZ = -Math.cos(el) * Math.cos(az) * h[2];
 }
-function mouth(B, y, z, s = 1, c = '#5b2a26') {
-  B.add(B.torus(0.085 * s, 0.017 * s, 5, 10, Math.PI), 'smile', c, 0, y + 0.03, z, { rz: Math.PI });
+export function mouth(B, y, z, s = 1, c = '#5b2a26') {
+  if (c) B.add(B.torus(0.085 * s, 0.017 * s, 5, 10, Math.PI), 'smile', c, 0, y + 0.03, z, { rz: Math.PI });
   B.add(B.ball(1, 10, 8), 'yell', '#6d1f2b', 0, y - 0.02, z + 0.012, { sx: 0.085 * s, sy: 0.095 * s, sz: 0.035 });
   B.add(B.ball(1, 8, 5), 'yell', '#ff7d8a', 0, y - 0.062 * s, z - 0.006, { sx: 0.055 * s, sy: 0.04 * s, sz: 0.03 });
   B.info.mouthY = y; B.info.mouthZ = z;
@@ -54,11 +58,11 @@ function body(B, c, belly, o = {}) {
   B.add(B.ball(1, 16, 12), 'body', c, 0, 0.27, 0.02, { sx: w, sy: h, sz: d, ao: .25 });
   if (belly) B.add(B.ball(1, 18, 13), 'body', belly, 0, 0.26, -0.115, { sx: w * .72, sy: h * .8, sz: d * .8 });
 }
-function limbs(B, arm, hand, leg, boot, o = {}) {
+export function limbs(B, arm, hand, leg, boot, o = {}) {
   const w = o.w || 0.33, r = o.r || 0.088, f = B.info.feet, A = ['armL', 'armR'];
   B.both(B.cap(r, 0.2, 3, 9), A, arm, w, 0.31, 0);
-  B.both(B.ball(r * 1.28, 9, 7), A, hand, w, 0.135, 0);
-  if (o.cuff) B.both(B.torus(r * 1.02, 0.035, 5, 10), A, o.cuff, w, 0.21, 0, { rx: Math.PI / 2 });
+  B.both(B.ball(r * 1.28, 9, 7), HANDS, hand, w, 0.135, 0);
+  if (o.cuff) B.both(B.torus(r * 1.02, 0.035, 5, 10), HANDS, o.cuff, w, 0.21, 0, { rx: Math.PI / 2 });
   B.both(B.cap(0.105, 0.26, 3, 9), 'legs', leg, 0.17, 0.02 + f / 2, -0.32, { rx: Math.PI / 2 - f * 1.4 });
   B.both(B.ball(1, 10, 8), 'legs', boot, 0.18, 0.1 + f, -0.56, { sx: 0.12, sy: 0.17, sz: 0.11, ao: .2 });
 }
@@ -144,9 +148,9 @@ const CHARS = {
     B.add(B.ball(1, 18, 13), 'body', w, 0, .22, .02, { sx: .43, sy: .4, sz: .4, ao: .16 });
     for (const y of [.12, .3, .46]) B.add(B.ball(.045, 7, 6), 'body', k, 0, y, y > .4 ? -.3 : -.385, { gloss: .5 });
     for (const d of [-1, 1]) {
-      const b = d < 0 ? 'armL' : 'armR';
+      const b = d < 0 ? 'armL' : 'armR', m = d < 0 ? 'handL' : 'handR';
       B.add(B.cap(.034, .36, 2, 6), b, '#7a4e30', d * .37, .26, 0);
-      B.add(B.ball(.115, 9, 7), b, pc, d * .37, .08, 0); B.add(B.ball(.05, 7, 5), b, pc, d * .3, .12, -.05); B.add(B.torus(.075, .035, 5, 10), b, mix(pc, '#ffffff', .6), d * .37, .155, 0, { rx: Math.PI / 2 });
+      B.add(B.ball(.115, 9, 7), m, pc, d * .37, .08, 0); B.add(B.ball(.05, 7, 5), m, pc, d * .3, .12, -.05); B.add(B.torus(.075, .035, 5, 10), m, mix(pc, '#ffffff', .6), d * .37, .155, 0, { rx: Math.PI / 2 });
     }
     B.both(B.ball(1, 10, 8), 'legs', w, .2, .06 + f, -.42, { sx: .15, sy: .15, sz: .17 });
     head(B, h, w, .1); eyes(B, h, { cheek: '#ffb3c0', brow: k, el: .12, iris: '#4fb7e8', cheekEl: -.2 });
@@ -210,7 +214,7 @@ const CHARS = {
     B.add(B.box(.68, .62, .58, .13), 'body', c, 0, .28, .02, { gloss: .8, ao: .25 });
     B.add(B.box(.4, .3, .06, .04), 'body', g, 0, .27, -.28, { gloss: .5 });
     for (const [x, k] of [[-.11, '#ff5a4d'], [0, '#ffd23f'], [.11, '#59d96b']]) B.add(B.ball(.04, 7, 5), 'body', k, x, .3, -.32, { glow: .8 });
-    B.both(B.cap(.06, .2, 2, 8), A, g, .4, .3, 0, { gloss: .6 }); B.both(B.ball(.115, 9, 7), A, y, .4, .13, 0, { gloss: .7 }); B.both(B.ball(.1, 9, 7), A, d, .4, .42, 0, { gloss: .5 });
+    B.both(B.cap(.06, .2, 2, 8), A, g, .4, .3, 0, { gloss: .6 }); B.both(B.ball(.115, 9, 7), HANDS, y, .4, .13, 0, { gloss: .7 }); B.both(B.ball(.1, 9, 7), A, d, .4, .42, 0, { gloss: .5 });
     B.both(B.cap(.07, .24, 2, 8), 'legs', g, .18, .02 + f / 2, -.34, { rx: Math.PI / 2 - f * 1.4 }); B.both(B.box(.21, .26, .16, .06), 'legs', d, .18, .1 + f, -.56, { gloss: .5 });
     B.add(B.cyl(.16, .16, .1, 10), 'body', g, 0, .62, 0);
     B.add(B.box(.86, .7, .72, .19), 'head', c, 0, HY + .02, 0, { gloss: .9, ao: .15 });
@@ -229,7 +233,7 @@ const CHARS = {
     B.info.top = HY + .4; B.info.label = 2.35;
   },
 };
-export function buildChar(B, id, pc) { (CHARS[id] || CHARS.nisse)(B, pc); scarf(B, pc, id === 'robot' ? .25 : .27); }
+export function buildChar(B, id, pc) { const v = famParts(id); if (v) buildFamily(B, v, pc); else (CHARS[id] || CHARS.nisse)(B, pc); scarf(B, pc, id === 'robot' ? .25 : .27); }
 
 // Ting der kun vises indimellem: sne, stjerner, gås
 export function buildExtras(B, pc) {

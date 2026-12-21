@@ -71,8 +71,10 @@ export function atlas() {
     g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; let f = h * .62; do { g.font = `900 ${f}px ${FONT}`; f -= 1; } while (g.measureText(txt).width > w - h * .5); g.fillText(txt, w / 2, h * .55);
   });
   SHOPS.forEach((t, i) => sign('skilt' + i, t, ['#b32f2b', '#17545c', '#7a3f8f', '#2c6b45', '#8a4a24'][i % 5], '#fff0c4'));
-  sign('START', 'START', '#d9302c', '#fff6dc', 420, 104); sign('MAAL', 'MÅL', '#d9302c', '#fff6dc', 420, 104); sign('BAGERI', 'BAGERI', '#8c3f1e', '#ffe3a0', 420, 104);
+  sign('START', 'START', '#d9302c', '#fff6dc', 420, 104); sign('HJEM', 'HJEM', '#c43a2e', '#fff6dc', 420, 104); sign('BAGERI', 'BAGERI', '#8c3f1e', '#ffe3a0', 420, 104);
   sign('TIVOLI', 'TIVOLI', '#6b2a93', '#ffe08a', 250, 60); sign('KLAR', 'KLAR!', '#8c5a34', '#fff0c4', 250, 60); sign('VORES', 'VORES SNEMAND', '#8c5a34', '#fff0c4', 250, 60);
+  cell('aaben', 92, 140, (w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#ffc35a'); q.addColorStop(.6, '#ffe9ac'); q.addColorStop(1, '#ffb347'); g.fillStyle = q; g.fillRect(-2, -2, w + 4, h + 4); g.fillStyle = '#d98a3c'; g.fillRect(-2, h - 26, w + 4, 28); g.fillStyle = '#e2574c'; g.beginPath(); g.moveTo(20, h); g.lineTo(36, h - 24); g.lineTo(w - 36, h - 24); g.lineTo(w - 20, h); g.fill();
+    g.fillStyle = '#a8573a'; g.fillRect(8, 40, 26, 5); for (let i = 0; i < 3; i++) { g.fillStyle = ['#2f9e8f', '#e5383b', '#5a7fd6'][i]; g.fillRect(9 + i * 9, 45, 8, 24 + i * 5); } g.fillStyle = '#fff6e0'; g.fillRect(56, 30, 26, 30); g.fillStyle = '#e58a5a'; g.beginPath(); g.moveTo(69, 54); g.arc(63, 41, 6, 2.6, 6.28); g.arc(75, 41, 6, 3.14, .5); g.fill(); circ(w / 2, 12, 8, '#fffbe6'); });
   cell('flag', 74, 56, (w, h) => { g.fillStyle = '#d2202f'; g.fillRect(-2, -2, w + 4, h + 4); g.fillStyle = '#fff'; g.fillRect(24, -2, 9, h + 4); g.fillRect(-2, h / 2 - 4.5, w + 4, 9); });
   cell('pil', 104, 104, (w, h) => { g.fillStyle = '#ffcf2b'; g.fillRect(-2, -2, w + 4, h + 4); g.strokeStyle = '#d2282e'; g.lineWidth = 24; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); g.moveTo(36, 22); g.lineTo(70, 52); g.lineTo(36, 82); g.stroke(); });
   cell('ur', 104, 104, (w) => { g.fillStyle = '#d9a93a'; g.fillRect(-2, -2, w + 4, w + 4); circ(52, 52, 46, '#fff8e4'); for (let i = 0; i < 12; i++) circ(52 + Math.sin(i * Math.PI / 6) * 36, 52 - Math.cos(i * Math.PI / 6) * 36, 3.4, '#3a2c50'); g.strokeStyle = '#3a2c50'; g.lineCap = 'round'; g.lineWidth = 7; g.beginPath(); g.moveTo(52, 52); g.lineTo(38, 34); g.stroke(); g.lineWidth = 5; g.beginPath(); g.moveTo(52, 52); g.lineTo(52, 20); g.stroke(); });
@@ -84,9 +86,9 @@ export function atlas() {
 export function materials() {
   const time = { value: 0 }, fogN = { value: 60 }, fogF = { value: 400 };
   const solid = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  const crowd = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const crowd = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   crowd.onBeforeCompile = (sh) => { sh.uniforms.uT = time; sh.vertexShader = 'uniform float uT; attribute vec2 bob;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-    float bb = abs(sin(uT*5.2+bob.x)); transformed.y += bb*.32*step(.01,bob.y); transformed.x += sin(uT*5.2+bob.x)*.16*max(0.,bob.y-1.); transformed.y += max(0.,bob.y-1.)*.12*sin(uT*9.+bob.x);`); };
+    if(bob.y<0.){ vec3 tg=normalize(vec3(normal.z,0.,-normal.x)+1e-5); transformed+=tg*sin(uT*.55+bob.x)*-bob.y; } else { float bb = abs(sin(uT*4.+bob.x)); transformed.y += bb*.13*step(.01,bob.y); transformed.x += sin(uT*5.2+bob.x)*.16*max(0.,bob.y-1.); transformed.y += max(0.,bob.y-1.)*.12*sin(uT*9.+bob.x); }`); };
   const tex = new THREE.MeshBasicMaterial({ map: atlas(), vertexColors: true, side: THREE.DoubleSide });
   const fx = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -154,8 +156,8 @@ export class Kit {
   _fx(x, y, z, offs, col, dat) { const b = this.c.fx, base = b.p.length / 3, e = this.top.elements, X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14]; const uv = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (let i = 0; i < 4; i++) { b.p.push(X, Y, Z); b.o.push(...offs[i]); b.u.push(...uv[i]); b.c.push(...col); b.d.push(...dat); } b.i.push(base, base + 1, base + 2, base, base + 2, base + 3); }
   halo(x, y, z, r, c, k = .6, tw = 0) { const q = srgb(c); this._fx(x, y, z, [[-r, -r, 0], [r, -r, 0], [r, r, 0], [-r, r, 0]], [q[0] * k, q[1] * k, q[2] * k, 0], [1, Math.random(), tw, 0]); return this; }
   /** lysplet/skygge på jorden; følger det lokale system */
-  flat(x, y, z, rx, rz, c, k, dark) { const e = this.top.elements, q = srgb(c), G = this.grade, f = (i, j) => { const dx = e[0] * i * rx + e[8] * j * rz, dz = e[2] * i * rx + e[10] * j * rz; return [dx, G ? G[0] * dx + G[1] * dz : e[1] * i * rx + e[9] * j * rz, dz]; }; this._fx(x, y, z, [f(-1, -1), f(1, -1), f(1, 1), f(-1, 1)], [q[0] * k, q[1] * k, q[2] * k, dark ? k : 0], [0, 0, 0, 1]); return this; }
-  smoke(x, y, z, c = '#ece6f5', h = 9) { const q = srgb(c); for (let i = 0; i < 5; i++) this._fx(x, y, z, [[-1.5, -1.5, 0], [1.5, -1.5, 0], [1.5, 1.5, 0], [-1.5, 1.5, 0]], [q[0] * .5, q[1] * .5, q[2] * .5, .5], [2, i / 5 + Math.random() * .1, h, 1]); return this; }
+  flat(x, y, z, rx, rz, c, k, dark) { const e = this.top.elements, q = srgb(c), G = this.grade, f = (i, j) => { const dx = e[0] * i * rx + e[8] * j * rz, dz = e[2] * i * rx + e[10] * j * rz; return [dx, G ? G[0] * dx + G[1] * dz : e[1] * i * rx + e[9] * j * rz, dz]; }; this._fx(x, y, z, [f(-1, -1), f(1, -1), f(1, 1), f(-1, 1)], [q[0] * k, q[1] * k, q[2] * k, dark ? k : k * .8], [0, 0, 0, 1]); return this; }
+  smoke(x, y, z, c = '#ece6f5', h = 9, q0 = 1) { const q = srgb(c); for (let i = 0; i < 5; i++) this._fx(x, y, z, [[-1.5 * q0, -1.5 * q0, 0], [1.5 * q0, -1.5 * q0, 0], [1.5 * q0, 1.5 * q0, 0], [-1.5 * q0, 1.5 * q0, 0]], [q[0] * .5, q[1] * .5, q[2] * .5, .5], [2, i / 5 + Math.random() * .1, h, 1]); return this; }
   /** lav meshes; returnerer [{group,id}] */
   build(parent) {
     const out = [], A = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);

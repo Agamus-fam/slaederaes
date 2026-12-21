@@ -1,4 +1,5 @@
 // Alle ikoner er tegnet her som SVG. Ingen three.js og ingen eksterne filer.
+import { famParts, HUD, HAARFARVE, TROJE } from './defs.js';
 const N = '#14264d', W = '#fffdf6', R = '#e5392f', Y = '#ffc62b', G = '#2fae57', B = '#3f8fe0', K = '#f6c9a0', T = '#a8692f';
 const st = (w = 4) => `stroke="${N}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
 const svg = (b, v = '0 0 64 64', c = '') => `<svg class="ic ${c}" viewBox="${v}" aria-hidden="true" focusable="false">${b}</svg>`;
@@ -36,6 +37,12 @@ const I = {
   raket: `<path d="M20 38L6 58L27 46Z" fill="#ff8a1f" ${st()}/><path d="M18 42L12 52L23 46Z" fill="${Y}"/><path d="M22 27L9 31L16 40ZM37 42L33 55L24 48Z" fill="${B}" ${st()}/><path d="M16 38Q22 14 57 7Q50 42 26 48Z" fill="${R}" ${st()}/><circle cx="39" cy="25" r="6.5" fill="${W}" ${st()}/>`,
   gave: `<rect x="11" y="28" width="42" height="29" rx="4" fill="${R}" ${st()}/><rect x="7" y="19" width="50" height="13" rx="4" fill="${R}" ${st()}/><path d="M27 19H37V57H27Z" fill="${Y}"/><path d="M32 19Q15 17 18 9Q24 3 32 19Q40 3 46 9Q49 17 32 19Z" fill="${Y}" ${st()}/>`,
   bane: `<path d="M32 28V60" ${st(9)}/><path d="M8 7H44L54 15L44 23H8Z" fill="${Y}" ${st()}/><path d="M56 27H22L12 35L22 43H56Z" fill="${W}" ${st()}/>`,
+  hud: `<circle cx="22" cy="24" r="15" fill="#f7c9a4" ${st()}/><circle cx="43" cy="28" r="15" fill="#c08457" ${st()}/><circle cx="29" cy="43" r="15" fill="#5f3a26" ${st()}/>`,
+  haar: `<path d="M8 56Q4 8 32 8Q60 8 56 56Q48 58 45 50Q48 30 32 28Q16 30 19 50Q16 58 8 56Z" fill="#9a6232" ${st()}/><path d="M20 22Q26 15 34 16" fill="none" stroke="#d9a441" stroke-width="4" stroke-linecap="round"/>`,
+  haarfarve: `<path d="M38 28L55 7Q60 5 59 11L43 33Z" fill="${T}" ${st()}/><path d="M26 27L44 41Q38 58 10 57Q19 49 18 38Q19 28 26 27Z" fill="#d2622a" ${st()}/>`,
+  ansigt: `<g fill="${W}" ${st(5)}><circle cx="18" cy="32" r="12"/><circle cx="46" cy="32" r="12"/></g><path d="M30 31Q32 28 34 31M6 29L2 24M58 29L62 24" fill="none" ${st(5)}/><path d="M22 52Q32 60 42 52" fill="none" ${st(5)}/>`,
+  kvast: `<path d="M11 42Q10 14 32 14Q54 14 53 42Z" fill="${B}" ${st()}/><rect x="6" y="38" width="52" height="15" rx="7" fill="${W}" ${st()}/><circle cx="32" cy="12" r="7" fill="${W}" ${st()}/>`,
+  slet: `<path d="M14 20H50L46 57H18Z" fill="${W}" ${st()}/><path d="M9 19H55M25 18V9H39V18" fill="none" ${st(6)}/><path d="M27 29V48M37 29V48" ${st()}/>`,
   // genstande
   snebold: `<circle cx="36" cy="32" r="21" fill="${W}" ${st()}/><path d="M22 41Q36 53 51 39" fill="none" stroke="#a9cdea" stroke-width="6" stroke-linecap="round"/><path d="M4 22H12M2 33H9M5 44H13" stroke="${W}" stroke-width="5" stroke-linecap="round"/><circle cx="30" cy="24" r="3" fill="#cfe5f5"/><circle cx="42" cy="27" r="2.4" fill="#cfe5f5"/>`,
   kakao: `<path d="M44 29H52Q59 29 58 38Q57 47 45 46" fill="none" ${st(9)}/><path d="M44 29H52Q59 29 58 38Q57 47 45 46" fill="none" stroke="${R}" stroke-width="3"/><path d="M9 23H47V46Q47 57 36 57H20Q9 57 9 46Z" fill="${R}" ${st()}/><path d="M8 23Q9 12 19 15Q25 6 34 14Q46 11 48 23Q28 31 8 23Z" fill="${W}" ${st()}/><path d="M17 36L28 44L39 36" fill="none" stroke="${W}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`,
@@ -58,7 +65,19 @@ const C = {
   elg: `<path d="M20 21Q4 23 4 6M10 17L14 6M44 21Q60 23 60 6M54 17L50 6" fill="none" ${st(8)}/><path d="M20 21Q4 23 4 6M10 17L14 6M44 21Q60 23 60 6M54 17L50 6" fill="none" stroke="#e8bd7e" stroke-width="3.5" stroke-linecap="round"/><path d="M18 20H46Q50 34 46 44Q46 61 32 61Q18 61 18 44Q14 34 18 20Z" fill="#7a4d2c" ${st()}/><ellipse cx="32" cy="50" rx="12.5" ry="9" fill="#c9935c"/><g fill="${N}"><circle cx="27" cy="49" r="2.2"/><circle cx="37" cy="49" r="2.2"/></g>${eyes(24, 40, 31)}`,
   robot: `<path d="M32 4V14" ${st()}/><circle cx="32" cy="5" r="4" fill="${R}" ${st(3)}/><rect x="4" y="29" width="8" height="15" rx="3" fill="${Y}" ${st(3)}/><rect x="52" y="29" width="8" height="15" rx="3" fill="${Y}" ${st(3)}/><rect x="10" y="14" width="44" height="43" rx="12" fill="#2fb5a4" ${st()}/><rect x="17" y="23" width="30" height="17" rx="7" fill="${N}"/><circle cx="25" cy="31" r="4" fill="${Y}"/><circle cx="39" cy="31" r="4" fill="${Y}"/><path d="M23 48H41" ${st()}/>`,
 };
-export const charIcon = (id) => svg(C[id] || C.nisse, '0 0 64 64', 'ch');
+// Familiefigur tegnet ud fra koden (reserve, indtil racers.js har et portræt)
+function famDraw([alder, hud, haar, hf, ansigt, hue, troje]) {
+  const s = HUD[hud], h = HAARFARVE[hf], t = TROJE[troje], fy = alder === 0 ? 34 : 32, r = alder === 0 ? 16 : 17;
+  const back = { 1: `<path d="M13 30Q12 10 32 10Q52 10 51 30V50Q51 54 45 53H19Q13 54 13 50Z" fill="${h}" ${st(3)}/>`, 2: `<g fill="${h}" ${st(3)}><circle cx="16" cy="32" r="8"/><circle cx="48" cy="32" r="8"/><circle cx="19" cy="20" r="8"/><circle cx="45" cy="20" r="8"/><circle cx="32" cy="14" r="9"/></g>`,
+    3: `<g fill="${h}" ${st(3)}><circle cx="12" cy="38" r="5"/><circle cx="11" cy="47" r="5"/><circle cx="52" cy="38" r="5"/><circle cx="53" cy="47" r="5"/></g>`, 4: `<circle cx="32" cy="9" r="7" fill="${h}" ${st(3)}/>`, 6: `<path d="M44 16Q60 14 57 32Q55 42 49 40Q52 30 44 25Z" fill="${h}" ${st(3)}/>` }[haar] || '';
+  const top = haar === 7 ? '' : haar === 5 ? `<path d="M15 31L12 21L19 22L20 12L27 16L32 8L37 16L45 12L45 22L52 21L49 31Q42 23 32 24Q22 23 15 31Z" fill="${h}" ${st(3)}/>` : `<path d="M14.500 32Q13 14 32 14Q51 14 49.500 32Q46 24 32 23Q18 24 14.500 32Z" fill="${h}" ${st(3)}/>`;
+  const beard = `<path d="M15.500 37Q17 52 32 52Q47 52 48.500 37Q42 42 32 40Q22 42 15.500 37Z" fill="${h}" ${st(3)}/><path d="M27 45Q32 48 37 45" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`, glas = `<g fill="#fff" fill-opacity=".4" ${st(2.6)}><circle cx="25" cy="34" r="6"/><circle cx="39" cy="34" r="6"/></g><path d="M31 34H33" ${st(2.6)}/>`;
+  const fx = { 1: glas, 2: beard, 3: `<path d="M32 41Q24 38 20 43Q27 47 32 43Q37 47 44 43Q40 38 32 41Z" fill="${h}" ${st(2.4)}/>`, 4: `<g fill="#b8643a"><circle cx="20" cy="40" r="1.3"/><circle cx="24" cy="41" r="1.300"/><circle cx="40" cy="41" r="1.300"/><circle cx="44" cy="40" r="1.300"/></g>`, 5: beard + glas }[ansigt] || '';
+  const hat = { 1: `<path d="M13 25Q20 3 42 3Q56 5 54 16Q48 12 47 15L51 25Q32 19 13 25Z" fill="${R}" ${st(3)}/><circle cx="54" cy="16" r="4.500" fill="${W}" ${st(3)}/>`, 2: `<path d="M14 24Q14 6 32 6Q50 6 50 24Z" fill="${B}" ${st(3)}/><rect x="11" y="20" width="42" height="8" rx="4" fill="${W}" ${st(3)}/><circle cx="32" cy="5" r="4.500" fill="${W}" ${st(3)}/>`,
+    3: `<path d="M13 32Q13 9 32 9Q51 9 51 32" fill="none" ${st(6)}/><circle cx="13" cy="34" r="6" fill="${Y}" ${st(3)}/><circle cx="51" cy="34" r="6" fill="${Y}" ${st(3)}/>`, 4: `<path d="M14 27Q32 18 50 27V21Q32 12 14 21Z" fill="${G}" ${st(3)}/>`, 5: `<path d="M17 21L15 6L25 13L32 4L39 13L49 6L47 21Q32 16 17 21Z" fill="${Y}" ${st(3)}/>` }[hue] || '';
+  return `<path d="M9 64Q10 48 32 48Q54 48 55 64Z" fill="${t}" ${st(3)}/>${back}<circle cx="32" cy="${fy}" r="${r}" fill="${s}" ${st(3)}/><g fill="#f28b78" opacity=".55"><circle cx="21" cy="40" r="3.200"/><circle cx="43" cy="40" r="3.200"/></g>${top}${ansigt === 2 || ansigt === 5 ? '' : `<path d="M27 43Q32 47 37 43" fill="none" ${st(2.6)}/>`}${alder === 2 ? `<path d="M17 30L20 31M47 30L44 31M18 38L16 37" ${st(1.4)}/>` : ''}${eyes(25, 39, 34, 2.8)}${fx}${hat}`;
+}
+export const charIcon = (id) => { const v = famParts(id); return svg(v ? famDraw(v) : C[id] || C.nisse, '0 0 64 64', 'ch'); };
 
 const S = {
   klassisk: I.slaede,

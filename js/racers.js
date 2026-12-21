@@ -1,6 +1,6 @@
 // Racerne: figur + slæde i ét skinnet mesh, plus skygge/ring, navneskilt og skjold.
 import * as THREE from 'three';
-import { clamp, damp, smooth, SLEDS } from './defs.js';
+import { clamp, damp, lerp, smooth, SLEDS } from './defs.js';
 import { Builder, racerMaterial, mix } from './racers-build.js';
 import { buildChar, buildExtras, HEAD_Y } from './racers-chars.js';
 import { buildSled, buildFlames, SEATS } from './racers-sleds.js';
@@ -51,7 +51,8 @@ function skeleton(info, S) {
     ['smile', 'head', 0, info.mouthY, info.mouthZ, 1], ['yell', 'head', 0, info.mouthY + .03, info.mouthZ, 1],
     ['earL', 'head', -.34, HEAD_Y + .22, .02, 1], ['earR', 'head', .34, HEAD_Y + .22, .02, 1],
     ['hat', 'head', 0, HEAD_Y + .28, .02, 1], ['hatTip', 'hat', .02, HEAD_Y + .62, .12, 1],
-    ['armL', 'body', -.33, .43, 0, 1], ['armR', 'body', .33, .43, 0, 1],
+    ['armL', 'body', -.33, .43, 0, 1], ['armR', 'body', .33, .43, 0, 1], ['handL', 'armL', -.33, .16, 0, 1], ['handR', 'armR', .33, .16, 0, 1],
+    ['hair', 'head', 0, HEAD_Y + (info.hairY || 0), info.hairZ || .36, 1],
     ['scarf1', 'body', .08, .6, .32, 1], ['scarf2', 'scarf1', .08, .58, .58, 1], ['scarf3', 'scarf2', .08, .57, .82, 1],
     ['tail1', 'body', 0, .05, .3, 1], ['tail2', 'tail1', .02, .35, .76, 1], ['key', 'body', 0, .32, .4, 1],
     ['snowHead', 'head', 0, .72, 0, 1], ['snowBody', 'rider', 0, 0, 0, 1], ['stars', 'body', 0, HEAD_Y + .38, 0, 1],
@@ -84,10 +85,12 @@ export function createRacerView({ char = 'nisse', sled = 'klassisk', color = '#f
   const shield = new THREE.Mesh(shieldGeo, siMat); shield.position.set(0, 1.0, 0); shield.visible = false; shield.renderOrder = 5; group.add(shield);
   let tag = null; if (label && name) { tag = makeLabel(name, color); tag.position.y = info.label + S.seat - .38; tag.renderOrder = 6; group.add(tag); }
 
-  b.root.rotation.order = 'YXZ';
-  const base = {}; for (const n of ['root', 'rider', 'body', 'head', 'legs', 'sled', 'pupils']) base[n] = b[n].position.clone();
+  b.root.rotation.order = b.head.rotation.order = b.body.rotation.order = 'YXZ';
+  const base = {}; for (const n of ['root', 'rider', 'body', 'head', 'legs', 'sled', 'pupils', 'armL', 'armR']) base[n] = b[n].position.clone();
   let t = Math.random() * 20, steer = 0, air = 0, duck = 0, boost = 0, star = 0, froz = 0, shd = 0, goose = 0, happy = 0, sad = 0, stunV = 0;
   let sq = 0, sqv = 0, lag = 0, lagv = 0, lift = 0, liftv = 0, blink = 2, wasG = true, lastVy = 0, trickKind = 0, wasTrick = 0, look = 0, lookT = 0, nextLook = 1;
+  let lookAt = 0, wave = 0, cheer = 0, worry = 0, lean = 0, shoulder = 1, waveArm = 1; // samspil med de andre racere
+  const num = (v) => (Number.isFinite(v) ? v : 0), k = info.k || 1, hk = info.hk || 1;
   const S1 = (n, v) => { const q = b[n].scale; q.set(v, v, v); };
   const stiff = info.stiffHat ? .25 : 1;
 
@@ -99,6 +102,12 @@ export function createRacerView({ char = 'nisse', sled = 'klassisk', color = '#f
     boost = damp(boost, r.boost || r.star ? 1 : 0, 9, dt); star = damp(star, r.star ? 1 : 0, 7, dt);
     froz = damp(froz, r.frozen ? 1 : 0, 14, dt); shd = damp(shd, r.shield ? 1 : 0, 9, dt); goose = damp(goose, r.goose ? 1 : 0, 10, dt);
     happy = damp(happy, h > 0 ? 1 : 0, 6, dt); sad = damp(sad, h < 0 ? 1 : 0, 5, dt); stunV = damp(stunV, stun > 0 ? 1 : 0, 14, dt);
+    const free = (1 - froz) * (1 - stunV), side = clamp(num(r.lookAt), -1, 1), aim = (v) => clamp(num(v), 0, 1) * free;
+    if (worry < .05 && aim(r.worry) > .05) shoulder = Math.abs(side) > .15 ? Math.sign(side) : -shoulder;
+    if (wave < .05 && aim(r.wave) > .05) waveArm = side < -.1 ? -1 : 1;
+    lookAt = damp(lookAt, side * free, 9, dt); wave = damp(wave, aim(r.wave), 10, dt); cheer = damp(cheer, aim(r.cheer), 9, dt);
+    worry = damp(worry, aim(r.worry), 7, dt); lean = damp(lean, aim(r.lean) * (1 - duck), 6, dt);
+    const giggle = cheer * Math.abs(Math.sin(t * 11)), gaze = clamp(lookAt * (1 - worry) + worry * shoulder, -1, 1);
     // landing og afsæt: klem og stræk
     if (grounded && !wasG) sqv -= clamp(2.2 + Math.abs(lastVy) * .42, 2, 7);
     if (!grounded && wasG) sqv += 3.4;
@@ -128,27 +137,29 @@ export function createRacerView({ char = 'nisse', sled = 'klassisk', color = '#f
     b.sled.rotation.set(0, stun > 0 ? tum * TAU : 0, hop * .3);
     b.sled.position.y = hop * .12;
     const rd = b.rider;
-    rd.position.set(base.rider.x, base.rider.y + hop * .95 - duck * S.duck + boing * .16, base.rider.z);
+    rd.position.set(base.rider.x, base.rider.y + hop * .95 - duck * S.duck + boing * .16 + giggle * .05, base.rider.z - lean * .06);
+    rd.scale.set(k, k, k);
     rd.rotation.set(stun > 0 ? -tum * TAU : 0, happy * Math.sin(t * 3.5) * .3, stun > 0 ? Math.sin(t * 9) * .16 * (1 - hop) : 0);
     // krop
     const by = b.body;
-    by.rotation.set(boost * .16 - duck * 1.08 - sp * .05 + air * .12 - sad * .3 + stunV * .1, -steer * .12, -steer * .26 + happy * Math.sin(t * 7) * .16);
-    by.scale.set(1 + br * .012 + duck * .05, 1 - br * .012 - duck * .12, 1 + br * .012);
+    by.rotation.set(boost * .16 - duck * 1.08 - sp * .05 + air * .12 - sad * .3 + stunV * .1 - lean * (.4 + Math.sin(t * 9) * .035) + cheer * .1,
+      -steer * .12 - lookAt * .24 * (1 - worry) - worry * shoulder * .62, -steer * .26 + happy * Math.sin(t * 7) * .16 + cheer * Math.sin(t * 5.5) * .07 + wave * waveArm * .13);
+    by.scale.set(1 + br * .012 + duck * .05, 1 - br * .012 - duck * .12 + giggle * .05, 1 + br * .012);
     b.legs.rotation.set(air * .35 + happy * Math.sin(t * 14) * .25 + boost * .12, 0, 0);
     // hoved
     if ((lookT += dt) > nextLook) { lookT = 0; nextLook = 1 + Math.random() * 2.6; look = r.idle || sp < .1 ? (Math.random() - .5) * 1.1 : 0; }
-    const hd = b.head; const ly = -steer * .32 + look * .6 * live;
-    hd.rotation.set(duck * 1.0 - boost * .08 - sad * .34 + Math.sin(t * 34) * .008 * sp, damp(hd.rotation.y, ly, 7, dt) + 0, steer * .12 + sad * Math.sin(t * 1.4) * .12 + happy * Math.sin(t * 7 + .6) * .2 + stunV * Math.sin(t * 7) * .22);
-    const hs = 1 + sq * .25; hd.scale.set(1, hs, 1);
+    const hd = b.head; const ly = clamp(-steer * .32 * (1 - Math.abs(gaze) * .6) + look * .6 * live * (1 - Math.min(1, Math.abs(gaze) * 3)) - lookAt * .98 * (1 - worry) - worry * shoulder * (1.0 + Math.sin(t * 2.1) * .1), -1.3, 1.3);
+    hd.rotation.set(duck * 1.0 - boost * .08 - sad * .34 + Math.sin(t * 34) * .008 * sp + lean * .34 + cheer * (.08 + Math.sin(t * 11) * .07), damp(hd.rotation.y, ly, 16, dt), steer * .12 + sad * Math.sin(t * 1.4) * .12 + happy * Math.sin(t * 7 + .6) * .2 + stunV * Math.sin(t * 7) * .22 + cheer * Math.sin(t * 5.5 + .8) * .13);
+    const hs = 1 + sq * .25; hd.scale.set(hk, hs * hk, hk);
     // ansigt
     blink -= dt; if (blink < -.13) blink = 1.6 + Math.random() * 3.2;
-    const eyeS = (blink < 0 ? .1 : 1) * (1 + air * .16 + boost * .1) * (1 - happy * .35 * (boing > .5 ? 1 : 0)) * (1 - sad * .25);
+    const eyeS = (blink < 0 ? .1 : 1) * (1 + air * .16 + boost * .1) * (1 - happy * .35 * (boing > .5 ? 1 : 0)) * (1 - sad * .25) * (1 + worry * .2) * (1 - cheer * .55);
     const dz = stun > .02 ? 1 : 0;
     b.eyes.scale.set(1 - dz * .999, eyeS * (1 - dz * .999), 1); S1('dizzy', dz ? 1 + Math.sin(t * 12) * .1 : 1e-4);
-    b.pupils.position.set(base.pupils.x + clamp(steer * .035 + look * .03, -.035, .035), base.pupils.y - sad * .03 + air * .01, base.pupils.z);
-    b.brows.position.y = info.eyeY + .16 - .64 + air * .05 - duck * .02 + happy * .03; b.brows.rotation.z = 0;
-    const yell = clamp(Math.max(air, boost, happy, dz) - sad, 0, 1);
-    S1('yell', yell > .05 ? yell * (1 + Math.sin(t * 18) * .07) : 1e-4); S1('smile', yell > .5 ? 1e-4 : 1); b.smile.rotation.z = sad > .5 ? Math.PI : 0;
+    b.pupils.position.set(base.pupils.x + clamp(steer * .035 * (1 - Math.abs(gaze)) + look * .03 * (1 - Math.abs(gaze)) + gaze * .036, -.036, .036), base.pupils.y - sad * .03 + air * .01, base.pupils.z);
+    b.brows.position.y = info.eyeY + .16 - .64 + air * .05 - duck * .02 + happy * .03 + worry * .065 + cheer * .03 - lean * .02; b.brows.rotation.z = 0;
+    const yell = clamp(Math.max(air, boost, happy, dz, cheer * (.85 + Math.sin(t * 11) * .2), worry * .45, wave * .75) - sad, 0, 1);
+    S1('yell', yell > .05 ? yell * (1 + Math.sin(t * 18) * .07) : 1e-4); b.yell.scale.x *= 1 + cheer * .5; b.yell.scale.y *= 1 - cheer * .12; S1('smile', yell > .5 || worry > .4 ? 1e-4 : 1); b.smile.rotation.z = sad > .5 ? Math.PI : 0;
     // ører, hue, antenne
     const fl = Math.sin(t * 21) * .06 * sp, er = duck * .8 + sp * .22 + boost * .3 - air * lift * .3 + sad * .3;
     b.earL.rotation.set(er, 0, lag * .16 + fl + sad * .55); b.earR.rotation.set(er, 0, lag * .16 - fl - sad * .55);
@@ -159,7 +170,13 @@ export function createRacerView({ char = 'nisse', sled = 'klassisk', color = '#f
     const alt = happy * Math.sin(t * 7) * .4;
     b.armL.rotation.set(hold + (2.75 - hold) * up + alt, 0, -.16 - up * (.55 + wv) - Math.max(0, -steer) * .8 * (1 - up));
     b.armR.rotation.set(hold + (2.75 - hold) * up - alt, 0, .16 + up * (.55 + wv) + Math.max(0, steer) * .8 * (1 - up));
-    S1('armL', Math.max(1e-4, live)); S1('armR', Math.max(1e-4, live));
+    // vinke: armen strækkes op ved siden af hovedet, vanten beholder sin form
+    for (const d of [-1, 1]) {
+      const n = d < 0 ? 'L' : 'R', a = b['arm' + n], w = waveArm === d ? wave * (1 - duck * .5) : 0, st = 1 + w * 1.35;
+      a.rotation.x = lerp(a.rotation.x, 3.0, w) + lean * .2 * (1 - w); a.rotation.z = lerp(a.rotation.z, d * (.62 + Math.sin(t * 11) * .3), w);
+      a.position.y = base['arm' + n].y + w * .1 + giggle * .05; a.scale.set(1, st, 1).multiplyScalar(Math.max(1e-4, live)); b['hand' + n].scale.set(1 + w * .18, (1 + w * .18) / st, 1 + w * .18);
+    }
+    b.hair.rotation.set(duck * .5 - sp * .1 - lift * .5 + Math.sin(t * 12) * .07 * sp - hd.rotation.x * .4, 0, lag * .45 + Math.sin(t * 8) * .06 * sp + cheer * Math.sin(t * 11) * .1);
     // halstørklæde: hænger når man står stille, flagrer i fart
     const drop = .42 + .8 * (1 - Math.min(1, sp * 1.25)), fw = Math.min(1, sp) * .3 + .03;
     b.scarf1.rotation.set(drop - lift * .5 + Math.sin(t * 13) * fw * .6 + duck * 1.0, lag * .55, 0);
@@ -182,8 +199,8 @@ export function createRacerView({ char = 'nisse', sled = 'klassisk', color = '#f
     geo.setDrawRange(0, froz > .02 || dz || goose > .02 ? Infinity : boost > .03 ? nFlame : nBase);
     mat.userData.u.uStar.value = star; mat.userData.u.uTime.value = t;
     // skygge og farvet ring bliver nede på sneen
-    const ay = Math.max(0, r.air ?? (grounded ? 0 : r.y || 0)), k = 1 / (1 + ay * .13);
-    shadow.position.y = .045 - ay; const pu = 1 + Math.sin(t * 3) * .015; shadow.scale.set(2.5 * k * pu, 1, 3 * k * pu); shMat.opacity = .45 + .55 * k;
+    const ay = Math.max(0, r.air ?? (grounded ? 0 : r.y || 0)), sk = 1 / (1 + ay * .13);
+    shadow.position.y = .045 - ay; const pu = 1 + Math.sin(t * 3) * .015; shadow.scale.set(2.5 * sk * pu, 1, 3 * sk * pu); shMat.opacity = .45 + .55 * sk;
     shield.visible = shd > .02; if (shield.visible) { const w = shd * (1.32 + Math.sin(t * 4) * .03); shield.scale.set(w, w * .98, w * 1.06); shield.rotation.y = t * .6; siMat.opacity = .8 * shd; }
   }
   update(0, { idle: true });

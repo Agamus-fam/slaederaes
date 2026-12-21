@@ -36,7 +36,7 @@ import { CHARACTERS, SLEDS, ITEMS, PLAYER_COLORS } from './defs.js';
  * @property {boolean} connected
  * @property {()=>RoomPlayer[]} players     @property {(fn:()=>void)=>()=>void} onChange  players/lobby/host/racing/finishes
  * @property {(p:Partial<Player>)=>void} setPlayer     merges
- * @property {{course:string|null,cup:boolean,bots:boolean}} lobby   @property {(l:object)=>void} setLobby  host only, merges
+ * @property {{course:string|null,cup:boolean,bots:number,level:number}} lobby   @property {(l:object)=>void} setLobby  host only, merges
  * @property {boolean} racing     a race is running in the room
  * @property {boolean} waiting    a race is running that I am not part of (I joined late): stay in the lobby screen
  * @property {(o:{seed,course,raceIndex,bots:Bot[]})=>boolean} start   host only; the race starts 4.5 s later. onStart fires for
@@ -92,7 +92,7 @@ const cleanBots = (list) => (Array.isArray(list) ? list.slice(0, 7).map((b, i) =
   const { name, char, sled, color } = cleanPlayer(b); return { id: 'bot' + i, name, char, sled, color }; }) : []);
 function cleanLobby(l) {
   l = isObj(l) ? l : {};
-  return { course: slug(l.course), cup: !!l.cup, bots: l.bots === undefined ? true : !!l.bots };
+  return { course: slug(l.course), cup: !!l.cup, bots: Math.floor(num(l.bots, 0, 7, 3)), level: Math.floor(num(l.level, 0, 2, 0)) };
 }
 function cleanEvent(ev) {
   if (!isObj(ev)) return null;

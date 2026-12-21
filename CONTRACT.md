@@ -38,3 +38,10 @@ Transport 1: claude.ai artifact `room` capability, PRESENCE ONLY (view-only gues
 
 ## Testing
 `node test/serve.mjs PORT` serves the folder. Playwright chromium is preinstalled globally: `require('playwright')` from a .cjs file works anywhere; launch args ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] for WebGL. Software rendering is slow: small viewports (390x844 @1x), few screenshots. Write your own test page test/<yourmodule>.html, look at your screenshots critically and iterate until it's beautiful. Use your own port.
+
+## Runde 2: roligere, bredere, vejgafler (brugerens ønsker)
+- The user found it too crowded and hectic, the road too narrow, steering hard, obstacles too close, camera too near.
+- Base road half width is now 9-10.5 (was 6-9).
+- Forks: `course.forks=[{s0,s1,half,left:{navn,stil},right:{navn,stil}}]`. track.js widens the road between s0 and s1 and puts an ISLAND in the middle, lateral extent -v..+v with v=track.island(s) (0 outside; tapers to a sharp nose over `taper`=34 m at both ends). Each route is as wide as the normal road. half 5-7, s1-s0 120-220 m, only where curvature is gentle (radius >= 90). track.halfWidth(s) already includes the widening. You cannot drive onto the island; the sim slides racers smoothly along its edge.
+- stil: 'gade'|'is'|'skov'|'marked'|'tag'|'bolger'|'lys' (world.js dresses the two routes so they feel different).
+- Difficulty level 0 rolig, 1 frisk, 2 vild: `course.entities(seed, level)`.

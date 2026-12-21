@@ -13,6 +13,9 @@ export class Track {
     const n = this.n = curv.length; this.length = n - 1;
     const blur = (a, r) => { const p = [0]; for (const v of a) p.push(p[p.length - 1] + v);
       return a.map((_, i) => { const b = Math.max(0, i - r), e = Math.min(n, i + r + 1); return (p[e] - p[b]) / (e - b); }); };
+    // vejgafler: vejen bliver bredere og får en ø i midten, så hver rute er lige så bred som den almindelige vej
+    this.forks = (course.forks || []).map((f) => ({ taper: 34, ...f }));
+    for (const f of this.forks) for (let i = Math.max(0, f.s0 | 0); i < Math.min(n, f.s1); i++) width[i] += f.half * this.forkT(f, i) * 0.98;
     const c = blur(blur(curv, 9), 9), sl = blur(blur(slope, 10), 10); this.width = blur(blur(width, 6), 6);
     this.curv = c; this.slope = sl;
     this.start = 12; this.finish = this.length - 60; // startlinje og mållinje
@@ -27,6 +30,9 @@ export class Track {
   heading(s) { const [i, f] = this._i(s); return this.th[i] + (this.th[i + 1] - this.th[i]) * f; }
   halfWidth(s) { const [i, f] = this._i(s); return this.width[i] + (this.width[i + 1] - this.width[i]) * f; }
   slopeAt(s) { return this.slope[this._i(s)[0]]; }
+  forkT(f, s) { return s <= f.s0 || s >= f.s1 ? 0 : smooth(Math.min((s - f.s0) / f.taper, (f.s1 - s) / f.taper)); }
+  /** Øens halve bredde ved s (øen ligger fra -v til +v), 0 hvor vejen er samlet */
+  island(s) { for (const f of this.forks) if (s > f.s0 && s < f.s1) return f.half * this.forkT(f, s); return 0; }
   curvature(s) { return this.curv[this._i(s)[0]]; }
   baseY(s) { const [i, f] = this._i(s); return this.py[i] + (this.py[i + 1] - this.py[i]) * f; }
   /** Banekoordinater til verden. Fortsætter lige ud før start og efter mål. */

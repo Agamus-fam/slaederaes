@@ -16,19 +16,30 @@ for (const c of COURSES) {
   if (L < 1690 || L > 2110) fail(c.id, 'længde', L);
   for (let i = 0; i < L; i += 4) for (let j = i + 120; j < L; j += 4) if (Math.hypot(tr.px[i] - tr.px[j], tr.pz[i] - tr.pz[j]) < 45) fail(c.id, 'krydser sig selv', i, j);
   for (const p of c.platforms) if (p.solid && !p.rampIn) { const prev = c.platforms.find((q) => q.s1 <= p.s0 && p.s0 - q.s1 < 10 && q.x0 === p.x0); if (!prev) fail(c.id, 'væg uden rampe', p.s0); }
-  let kager = 0, gaver = 0, N = 0;
-  for (let seed = 1; seed <= 60; seed++) {
-    const es = c.entities(seed * 7919); N = es.length;
-    if (JSON.stringify(es) !== JSON.stringify(c.entities(seed * 7919))) fail(c.id, 'ikke deterministisk');
+  for (const f of tr.forks) { for (let s = f.s0; s < f.s1; s++) if (1 / Math.abs(tr.curvature(s) || 1e-9) < 90) fail(c.id, 'gaffel i sving', f.s0, s);
+    for (const l of c.landmarks) if (l.s0 ? l.s0 < f.s1 + 5 && l.s1 > f.s0 - 5 : l.type === 'togbro' && l.s > f.s0 - 5 && l.s < f.s1 + 5) fail(c.id, 'landemærke i gaffel', l.type); }
+  for (let s = 0; s < L; s++) if (tr.halfWidth(s) - tr.island(s) < 8.9) fail(c.id, 'for smal', s);
+  for (const p of c.platforms) for (let s = p.s0 - p.rampIn; s <= p.s1; s++) if ((tr.island(s) && Math.min(Math.abs(p.x0), Math.abs(p.x1)) < tr.island(s) + .9) || Math.max(Math.abs(p.x0), Math.abs(p.x1)) > tr.halfWidth(s) + .1) fail(c.id, 'platform forkert', p.s0, s);
+  const DIST = [75, 55, 36];
+  for (const level of [0, 1, 2]) { let kager = 0, gaver = 0, N = 0, grupper = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const es = c.entities(seed * 7919, level); N = es.length;
+    if (JSON.stringify(es) !== JSON.stringify(c.entities(seed * 7919, level))) fail(c.id, 'ikke deterministisk');
     const ids = new Set(es.map((e) => e.id)); if (ids.size !== es.length || es.some((e) => !Number.isInteger(e.id))) fail(c.id, 'id');
     kager = es.filter((e) => e.type === 'kage').length; gaver = es.filter((e) => e.type === 'gave').length;
     const hz = es.filter((e) => !GOOD.has(e.type));
-    const span = (e) => { const m = e.motion, w = OB[e.type].w / 2; return !m ? [e.x - w, e.x + w] : m.kind === 'sway' ? [e.x - m.amp - w, e.x + m.amp + w] : [Math.min(m.from, m.to) - w, Math.max(m.from, m.to) + w]; };
+    const wd = (e) => (e.type === 'snor' ? tr.halfWidth(e.s) * 2 : e.w || OB[e.type].w);
+    if (level === 0) for (const e of hz) if (OB[e.type].avoid === 'duck' || e.type === 'is' || (e.motion && e.type !== 'gaes')) fail(c.id, 'for svært til rolig', e.type);
+    for (const m of [-1, 1]) { const q = hz.filter((e) => !tr.island(e.s) || e.x * m > 0), st = []; for (const e of q) { const g = st[st.length - 1]; if (g && e.s - g[0] < 17) { g[1] = e.s; g[2]++; } else st.push([e.s, e.s, 1]); }
+      grupper = st.length; for (let i = 1; i < st.length; i++) if (st[i][0] - st[i - 1][0] < DIST[level]) fail(c.id, 'niveau', level, 'grupper for tæt', st[i - 1][0], st[i][0]); if (level === 0) for (const g of st) if (g[2] > 2) fail(c.id, 'for mange i gruppe', g[0]); }
+    for (const e of hz) for (const f of tr.forks) if ((e.s > f.s0 - 25 && e.s < f.s0 + 30) || (e.s > f.s1 - 20 && e.s < f.s1 + 15)) fail(c.id, 'farligt ved gaffel', e.type, e.s);
+    const span = (e) => { const m = e.motion, w = wd(e) / 2; return !m ? [e.x - w, e.x + w] : m.kind === 'sway' ? [e.x - m.amp - w, e.x + m.amp + w] : [Math.min(m.from, m.to) - w, Math.max(m.from, m.to) + w]; };
     for (const e of es) {
       const o = OB[e.type]; if (!o) { fail(c.id, 'type', e.type); continue; }
       const hw = tr.halfWidth(e.s), [a, b] = span(e);
       if (e.type !== 'snor' && e.motion?.kind !== 'cross' && (a < -hw - .35 || b > hw + .35)) fail(c.id, e.type, 'uden for vejen s=', e.s, a.toFixed(1), b.toFixed(1), hw.toFixed(1));
-      if (e.type === 'snor' && hw > 7.55) fail(c.id, 'snor for kort', e.s, hw);
+      { const v = tr.island(e.s); if (v && (e.x > 0 ? a : -b) < v + .3) fail(c.id, e.type, 'på øen', e.s, e.x, v.toFixed(1)); if (v && !e.x) fail(c.id, 'midt på øen', e.type, e.s); }
+      if (e.type === 'rampe' || e.type === 'trampolin') for (const l of c.landmarks) { const q0 = l.s0 ?? l.s - 5, q1 = l.s1 ?? l.s + 5; if ((l.s0 || l.type === 'togbro') && q0 < e.s + 36 && q1 > e.s) fail(c.id, 'hop ind i', l.type, e.s); }
       if ((e.s > L - 100 || e.s < 60) && !GOOD.has(e.type)) fail(c.id, 'start/mål ikke frit', e.type, e.s);
       if (e.y > 0 && e.type !== 'kage' && !c.platforms.some((p) => tr.platformY(p, e.s, e.x) === e.y)) fail(c.id, 'svæver', e.type, e.s);
       for (const p of c.platforms) { // intet inde i huse eller i bro-ramper
@@ -49,21 +60,21 @@ for (const c of COURSES) {
     for (const e of es) if (e.type === 'rampe' || e.type === 'trampolin') { const far = e.type === 'rampe' ? 36 : 46;
       for (const h of hz) if (h.s > e.s && h.s < e.s + far && (OB[h.type].avoid !== 'side' || h.motion) && h.type !== 'is') fail(c.id, 'handling i luften', e.type, e.s, h.type, h.s); }
     // --- fri bane + kan nås: gitter-søgning på vejen for mange faser og farter ---
-    for (const v of [13, 22, 32]) for (let ph = 0; ph < 5; ph++) {
-      const lat = v === 32 ? 7.5 : 6.5, NX = 73, X = (i) => (i - 36) * .25; let ok = new Uint8Array(NX).fill(1); let k = 0;
+    for (const v of [13, 22, 32]) for (let ph = 0; ph < 3; ph++) {
+      const lat = v === 32 ? 7.5 : 6.5, NX = 181, X = (i) => (i - 90) * .25; let ok = new Uint8Array(NX).fill(1); let k = 0;
       const byS = hz.filter((e) => OB[e.type].avoid === 'side');
       for (let s = 1; s < L; s++) {
-        const t = ph * 3.7 + s / v, hw = tr.halfWidth(s), nx = new Uint8Array(NX), reach = Math.max(1, Math.round(lat / v / .25)); let run = 0, best = 0;
+        const t = ph * 3.7 + s / v, hw = tr.halfWidth(s), nx = new Uint8Array(NX), reach = Math.max(1, Math.round(lat / v / .25)); let run = 0, best = 0; const isl = tr.island(s);
         while (k < byS.length && byS[k].s < s - 6) k++;
-        for (let i = 0; i < NX; i++) { const x = X(i); let free = Math.abs(x) <= hw - .5;
-          for (let q = k; free && q < byS.length && byS[q].s < s + 6; q++) { const e = byS[q], o = OB[e.type]; if (e.y === 0 && Math.abs(e.s - s) < o.d / 2 + .8 && Math.abs(entityX(e, t) - x) < o.w / 2 + R) free = false; }
+        for (let i = 0; i < NX; i++) { const x = X(i); let free = Math.abs(x) <= hw - .5 && (!isl || Math.abs(x) >= isl + .5);
+          for (let q = k; free && q < byS.length && byS[q].s < s + 6; q++) { const e = byS[q], o = OB[e.type]; if (e.y === 0 && Math.abs(e.s - s) < o.d / 2 + .8 && Math.abs(entityX(e, t) - x) < wd(e) / 2 + R) free = false; }
           if (free) for (const p of c.platforms) if (p.solid && s > p.s0 - (p.rampIn || 0) - 1 && s < p.s1 + 1 && x > p.x0 - R && x < p.x1 + R) free = false;
           if (free) { run += .25; if (run > best) best = run; } else run = 0;
           if (free) for (let j = Math.max(0, i - reach); j <= Math.min(NX - 1, i + reach); j++) if (ok[j]) { nx[i] = 1; break; } }
-        if (best + 2 * R - .25 < 2.6) fail(c.id, 'ingen fri bane', s);
-        if (!nx.some(Boolean)) { fail(c.id, 'kan ikke nås s=', s, 'v=', v); nx.fill(1); } ok = nx;
+        if (best + 2 * R - .25 < (level < 2 ? 4 : 2.8)) fail(c.id, 'ingen fri bane', s);
+        if (!nx.some(Boolean)) { fail(c.id, 'niveau', level, 'kan ikke nås s=', s, 'v=', v); nx.fill(1); } ok = nx;
       } }
   }
-  console.log(c.id, L + ' m', 'fald', (-tr.baseY(L)).toFixed(0) + ' m', 'min radius', rmin.toFixed(0), 'ting', N, 'pebernødder', kager, 'gaver', gaver);
-}
+  console.log(c.id, 'niveau', level, 'grupper', grupper, L + ' m', 'fald', (-tr.baseY(L)).toFixed(0) + ' m', 'min radius', rmin.toFixed(0), 'ting', N, 'pebernødder', kager, 'gaver', gaver);
+} }
 console.log(bad ? bad + ' fejl' : 'Alt er retfærdigt'); process.exit(bad ? 1 : 0);

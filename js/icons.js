@@ -32,6 +32,8 @@ const I = {
   robot: `<path d="M32 8V17" ${st()}/><circle cx="32" cy="8" r="4" fill="${R}" ${st(3)}/><rect x="11" y="17" width="42" height="36" rx="10" fill="#2fb5a4" ${st()}/><rect x="18" y="25" width="28" height="14" rx="6" fill="${N}"/><circle cx="26" cy="32" r="3.5" fill="${Y}"/><circle cx="38" cy="32" r="3.5" fill="${Y}"/><path d="M25 46H39" ${st()}/>`,
   kage: `<circle cx="32" cy="33" r="23" fill="#c9823c" ${st()}/><circle cx="29" cy="29" r="15" fill="#dd9d53"/><path d="M32 20V46M21 26L43 40M43 26L21 40" stroke="${W}" stroke-width="4" stroke-linecap="round"/>`,
   maal: `<path d="M13 6V60" ${st(7)}/><path d="M16 9H56V37H16Z" fill="${W}" ${st()}/><path d="M16 9H26V18H16ZM36 9H46V18H36ZM26 18H36V28H26ZM46 18H56V28H46ZM16 28H26V37H16ZM36 28H46V37H36Z" fill="${N}"/>`,
+  snegl: `<path d="M5 53H50Q59 53 58 42V31" fill="none" ${st(15)}/><path d="M5 53H50Q59 53 58 42V31" fill="none" stroke="#f2cf8e" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M55 27L50 16M60 27L62 15" ${st(4)}/><circle cx="29" cy="32" r="19" fill="${B}" ${st()}/><path d="M29 33Q35 29 32 25Q25 20 20 28Q17 39 28 42Q40 42 41 30" fill="none" stroke="${W}" stroke-width="4.5" stroke-linecap="round"/><circle cx="58" cy="35" r="2.4" fill="${N}"/>`,
+  raket: `<path d="M20 38L6 58L27 46Z" fill="#ff8a1f" ${st()}/><path d="M18 42L12 52L23 46Z" fill="${Y}"/><path d="M22 27L9 31L16 40ZM37 42L33 55L24 48Z" fill="${B}" ${st()}/><path d="M16 38Q22 14 57 7Q50 42 26 48Z" fill="${R}" ${st()}/><circle cx="39" cy="25" r="6.5" fill="${W}" ${st()}/>`,
   // genstande
   snebold: `<circle cx="36" cy="32" r="21" fill="${W}" ${st()}/><path d="M22 41Q36 53 51 39" fill="none" stroke="#a9cdea" stroke-width="6" stroke-linecap="round"/><path d="M4 22H12M2 33H9M5 44H13" stroke="${W}" stroke-width="5" stroke-linecap="round"/><circle cx="30" cy="24" r="3" fill="#cfe5f5"/><circle cx="42" cy="27" r="2.4" fill="#cfe5f5"/>`,
   kakao: `<path d="M44 29H52Q59 29 58 38Q57 47 45 46" fill="none" ${st(9)}/><path d="M44 29H52Q59 29 58 38Q57 47 45 46" fill="none" stroke="${R}" stroke-width="3"/><path d="M9 23H47V46Q47 57 36 57H20Q9 57 9 46Z" fill="${R}" ${st()}/><path d="M8 23Q9 12 19 15Q25 6 34 14Q46 11 48 23Q28 31 8 23Z" fill="${W}" ${st()}/><path d="M17 36L28 44L39 36" fill="none" stroke="${W}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`,
@@ -106,11 +108,20 @@ export function logo(stacked) {
 // Hjælp: fingerbilleder. Animeres i style.css
 const hand = `<g class="hand"><path d="M-7 0Q-7-8 0-8T7 0V20L20 24Q28 27 26 36L22 54H-10L-22 34Q-24 27-16 27L-7 33Z" fill="${K}" ${st(4)}/><rect x="-14" y="50" width="40" height="14" rx="5" fill="${R}" ${st(4)}/></g>`;
 const mini = `<g class="mini">${head(0, -14, 9, R)}<path d="M-10 4Q-9-7 0-7Q9-7 10 4Z" fill="${B}" ${st(3)}/><rect x="-15" y="3" width="30" height="7" rx="3" fill="${T}" ${st(3)}/></g>`;
-export const helpPic = (k) => `<svg class="hp hp-${k}" viewBox="0 0 160 150" aria-hidden="true"><rect x="2" y="2" width="156" height="146" rx="18" fill="#8cc8f0"/><path d="M52 2H108L142 148H18Z" fill="#fff"/>${k === 'op' ? `<rect x="50" y="52" width="60" height="13" rx="6" fill="${T}" ${st(3)}/>` : k === 'ned' ? `<path d="M24 26V62M136 26V62" ${st(5)}/><path d="M24 30Q80 44 136 30" fill="none" ${st(3)}/><path d="M50 35h12v12h7v6h-19ZM92 35h12v12h7v6h-19Z" fill="${R}" ${st(3)}/>` : `<path d="M34 92L16 104L34 116M126 92L144 104L126 116" fill="none" stroke="${Y}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`}<g transform="translate(80 58)">${mini}</g><g transform="translate(80 98) scale(.8)">${hand}</g></svg>`;
+const ring = `<circle class="ring" r="19" fill="none" stroke="${Y}" stroke-width="7"/>`;
+export const helpPic = (k) => `<svg class="hp hp-${k}" viewBox="0 0 160 150" aria-hidden="true"><rect x="2" y="2" width="156" height="146" rx="18" fill="#8cc8f0"/><path d="M52 2H108L142 148H18Z" fill="#fff"/>${k === 'op' ? `<rect x="50" y="52" width="60" height="13" rx="6" fill="${T}" ${st(3)}/><g transform="translate(80 84)">${ring}</g>` : k === 'ned' ? `<path d="M24 26V62M136 26V62" ${st(5)}/><path d="M24 30Q80 44 136 30" fill="none" ${st(3)}/><path d="M50 35h12v12h7v6h-19ZM92 35h12v12h7v6h-19Z" fill="${R}" ${st(3)}/>` : `<path d="M34 92L16 104L34 116M126 92L144 104L126 116" fill="none" stroke="${Y}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`}<g transform="translate(80 58)">${mini}</g><g transform="translate(80 98) scale(.8)">${hand}</g></svg>`;
 
 // Store halvgennemsigtige pile i løbet
 const A = 'M50 8L90 50H66V92H34V50H10Z';
-export const hintPic = (dir) => svg(`<g transform="rotate(${{ jump: 0, right: 90, duck: 180, left: 270 }[dir]} 50 50)"><path d="${A}" fill="${Y}" stroke="${N}" stroke-width="7" stroke-linejoin="round"/><path d="M50 21L70 43H59V83H41V43H30Z" fill="#fff" opacity=".45"/></g>`, '0 0 100 100');
+const arrow = (r, t = '') => `<g transform="${t}rotate(${r} 50 50)"><path d="${A}" fill="${Y}" stroke="${N}" stroke-width="7" stroke-linejoin="round"/></g>`;
+export const hintPic = (dir) => dir === 'tap' ? svg(`<g transform="translate(50 34)">${ring}<g class="tapper"><g transform="scale(1.05)">${hand}</g></g></g>`, '0 0 100 100')
+  : dir === 'fork' ? svg(arrow(270, 'translate(-58 0) ') + arrow(90, 'translate(58 0) '), '0 0 100 100')
+  : svg(`<g transform="rotate(${{ jump: 0, right: 90, duck: 180, left: 270 }[dir]} 50 50)"><path d="${A}" fill="${Y}" stroke="${N}" stroke-width="7" stroke-linejoin="round"/><path d="M50 21L70 43H59V83H41V43H30Z" fill="#fff" opacity=".45"/></g>`, '0 0 100 100');
+// Små hoveder: hvor mange computer-racere
+export function crowdPic(n) {
+  const p = { 0: [], 1: [[32, 36]], 3: [[32, 20], [17, 45], [47, 45]], 5: [[20, 18], [44, 18], [11, 44], [32, 46], [53, 44]], 7: [[14, 16], [32, 14], [50, 16], [9, 36], [55, 36], [22, 52], [42, 52]] }[n] || [], r = { 1: 13, 3: 9.5, 5: 7.6, 7: 6.4 }[n];
+  return svg(p.length ? p.map(([x, y], i) => head(x, y, r, [R, B, Y, G, '#b45cff', '#ff7ac0', '#19c8c8'][i])).join('') : `<circle cx="32" cy="34" r="18" fill="none" stroke="${N}" stroke-width="5" stroke-dasharray="7 8" stroke-linecap="round" opacity=".55"/>`);
+}
 // Telefon set ovenfra med spillere omkring
 export function seatPic(n, face) {
   const cs = [R, B, Y, G];

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OB, entityX, clamp } from './defs.js';
 import { C, box, rbox, ball, cyl, prism, merge, toyMaterial, uTime } from './entities-geo.js';
-import { MODELS, goose, wing, snowball } from './entities-models.js';
+import { MODELS, vejviser, goose, wing, snowball } from './entities-models.js';
 
 const BEHIND = 14, PI = Math.PI;
 const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -28,6 +28,19 @@ function strip(track, s0, s1, x0, x1, yOf, vLen, pos, uv, idx) {
 }
 
 const HOUSE = [['#d8492f', '#fff3dc'], ['#e9a92c', '#fff3dc'], ['#2f9c95', '#fff3dc'], ['#e7779a', '#fff3dc']];
+// små billeder til vejviseren: hvad er der på hver rute?
+const ORDER = ['gade', 'tag', 'is', 'skov', 'marked', 'bolger', 'lys'], CELL = 128;
+const IKON = {
+  gade(g, R) { [['#e8352b', 12, 44], ['#ffc533', 48, 34], ['#1fa39a', 84, 44]].forEach(([c, x, y]) => { R(c, x, y + 14, 32, 104 - y); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 4, y + 16); g.lineTo(x + 16, y - 8); g.lineTo(x + 36, y + 16); g.fill(); R('#fff3b0', x + 9, y + 26, 14, 18); }); },
+  tag(g, R) { R('#e8352b', 10, 74, 46, 50); R('#ffc533', 74, 88, 46, 36); R('#fff', 6, 66, 54, 12); R('#fff', 70, 80, 54, 12); R('#fff3b0', 24, 88, 18, 20); R('#fff3b0', 88, 100, 18, 16); g.strokeStyle = '#8ff6ff'; g.lineWidth = 9; g.setLineDash([12, 10]); g.beginPath(); g.moveTo(14, 48); g.quadraticCurveTo(64, -14, 104, 62); g.stroke(); g.setLineDash([]); },
+  is(g) { g.strokeStyle = '#fff'; g.lineWidth = 11; for (let i = 0; i < 6; i++) { g.save(); g.translate(64, 64); g.rotate(i * PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -52); g.moveTo(-15, -44); g.lineTo(0, -28); g.lineTo(15, -44); g.stroke(); g.restore(); } },
+  skov(g, R) { for (const [x, y, k] of [[38, 22, 1], [88, 38, .85]]) { R('#6b4020', x - 6, y + 76 * k, 12, 22); g.fillStyle = '#1f9a55'; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(x, y + i * 20 * k); g.lineTo(x - (20 + i * 7) * k, y + (36 + i * 22) * k); g.lineTo(x + (20 + i * 7) * k, y + (36 + i * 22) * k); g.fill(); } g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 10, y + 18); g.lineTo(x + 10, y + 18); g.fill(); } },
+  marked(g, R) { R('#8a5229', 16, 62, 8, 60); R('#8a5229', 104, 62, 8, 60); R('#dda263', 12, 88, 104, 34); for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#fff' : '#e8352b'; g.fillRect(9 + i * 22, 22, 22, 32); g.beginPath(); g.arc(20 + i * 22, 54, 11, 0, PI); g.fill(); } g.fillStyle = '#ffc533'; for (const x of [36, 64, 92]) { g.beginPath(); g.arc(x, 82, 10, 0, 7); g.fill(); } },
+  bolger(g) { g.lineCap = 'round'; for (const [y, c] of [[92, '#8ff6ff'], [66, '#fff']]) { g.strokeStyle = c; g.lineWidth = 17; g.beginPath(); g.moveTo(8, y); g.bezierCurveTo(28, y - 62, 42, y - 62, 62, y); g.bezierCurveTo(78, y + 34, 90, y - 52, 120, y - 44); g.stroke(); } },
+  lys(g) { g.lineJoin = g.lineCap = 'round'; for (const [y, c] of [[108, '#8ff6ff'], [76, '#ffe36b'], [44, '#fff']]) { g.strokeStyle = c; g.lineWidth = 17; g.beginPath(); g.moveTo(26, y); g.lineTo(64, y - 32); g.lineTo(102, y); g.stroke(); } },
+};
+const ikonTex = () => canvasTex(CELL * 8, CELL, (g) => ORDER.forEach((k, i) => { g.save(); g.beginPath(); g.rect(i * CELL, 0, CELL, CELL); g.clip(); g.translate(i * CELL, 0); IKON[k](g, (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }); g.restore(); }));
+
 /** Platforme i lokale koordinater (z = -(s - s0)), delt i 2 m stykker så de kan bøjes */
 function platformGeo(p, k, track) {
   const g = [], L = p.s1 - p.s0, W = p.x1 - p.x0, cx = (p.x0 + p.x1) / 2, r = p.rampIn || 0, n = Math.ceil(L / 2), dz = L / n, yAt = (z) => track.platformY(p, clamp(p.s0 - z, p.s0 - r, p.s1), cx) ?? 0;
@@ -66,6 +79,11 @@ export function createEntities(scene, track, entities, theme = 'by', quality = '
   const toy = keep(toyMaterial(theme === 'tivoli' ? 1 : 0)), list = entities.slice().sort((a, b) => a.s - b.s), N = list.length, byId = new Map();
   // --- platforme (bøjet, ét træk pr. stk.) ---
   track.platforms.forEach((p, i) => { const m = new THREE.Mesh(keep(platformGeo(p, i, track)), toy); m.matrixAutoUpdate = false; root.add(m); });
+  // --- vejvisere i gaflerne ---
+  if (track.forks?.length) { const P = [], U = [], I = [], w = new THREE.Vector3(), sg = keep(vejviser());
+    for (const f of track.forks) { const m = new THREE.Mesh(sg, toy); track.place(m, f.s0 + 15, 0, 0, false); m.updateMatrix(); m.updateMatrixWorld(); m.matrixAutoUpdate = false; root.add(m);
+      for (const [side, r, y] of [[-1, f.left, 5.05], [1, f.right, 4.45]]) { const k = Math.max(0, ORDER.indexOf(r.stil)), b = P.length / 3; for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { w.set(side * 2.35 + a * 1.02, y + c * 1.02, .47).applyMatrix4(m.matrixWorld); P.push(w.x, w.y, w.z); U.push((k + .5 + a * .5) / 8, .5 + c * .5); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); } }
+    const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); const m = new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ map: keep(ikonTex()), transparent: true, depthWrite: false }))); m.matrixAutoUpdate = false; root.add(m); }
   // --- fartpile: ét samlet net med rullende tekstur ---
   const cv = keep(chevronTex()), pos = [], uv = [], idx = [];
   for (const e of list) if (e.type === 'fartpil') strip(track, e.s - 2.5, e.s + 2.5, e.x - 1.7, e.x + 1.7, () => e.y + .07, 1.7, pos, uv, idx);
@@ -96,13 +114,13 @@ export function createEntities(scene, track, entities, theme = 'by', quality = '
     if (r.mode) { const a = clock - r.gone, back = r.mode === 2 ? 8 : 5; if (a < .28) { const p = a / .28; k = r.mode === 2 ? (1 - p) * (1 + p) : 1 + p * .8 - p * p * 1.8; lift = r.mode === 2 ? 0 : p * 1.4; } else if (a < back) return; else if (a < back + .35) { const p = (a - back) / .35; k = p * (1 + .5 * Math.sin(p * PI)); } else r.mode = 0; }
     if (k <= .01) return;
     const x = entityX(e, t), hw = track.halfWidth(e.s); if (e.motion?.kind === 'cross') k *= clamp((hw + 2.2 - Math.abs(x)) / 1.6, 0, 1); if (k <= .01) return;
-    v.copy(r.base); v.x += r.rx * x; v.z += r.rz * x; sc.setScalar(k);
-    if (e.type !== 'fartpil' && e.type !== 'is' && e.type !== 'snor' && e.type !== 'rampe') { const g = v.y; v.y += .05; const w = e.type === 'port' || e.type === 'kage' ? 1 : 1.35; sc.set(ob.w * w * k, 1, ob.d * w * k); put(shadow, v, r.q, sc); v.y = g; sc.setScalar(k); }
+    v.copy(r.base); v.x += r.rx * x; v.z += r.rz * x; sc.setScalar(k); const wide = e.type === 'snor' ? hw / 9.6 : (e.w || ob.w) / ob.w;
+    if (e.type !== 'fartpil' && e.type !== 'is' && e.type !== 'snor' && e.type !== 'rampe') { const g = v.y; v.y += .05; const w = e.type === 'port' || e.type === 'kage' ? 1 : 1.35; sc.set(ob.w * wide * w * k, 1, ob.d * w * k); put(shadow, v, r.q, sc); v.y = g; sc.setScalar(k); }
     if (e.type === 'fartpil') { v.y += .5; sc.set(6, 3.4, 1); halo.setColorAt(halo.count, colors.fartpil); put(halo, v, r.q, sc); return; }
-    if (e.type === 'is') { v.y += .05; sc.set(ob.w * 1.06, 1, ob.d * 1.06); put(r.mesh, v, r.q, sc); return; }
+    if (e.type === 'is') { v.y += .05; sc.set(ob.w * wide * 1.06, 1, ob.d * 1.06); put(r.mesh, v, r.q, sc); return; }
     if (e.type === 'gave') { v.y += 1.12 + Math.sin(t * 2.4 + r.ph) * .16 + lift; q2.setFromAxisAngle(Y, t * 1.6 + r.ph); put(r.mesh, v, q2, sc); sc.set(3.3 * k, 3.3 * k, 1); halo.setColorAt(halo.count, colors.gave); put(halo, v, r.q, sc); return; }
     if (e.type === 'kage') { v.y += .8 + Math.sin(t * 3 - e.s * .5) * .07 + lift; q2.setFromAxisAngle(Y, t * 2.6 - e.s * .25); put(r.mesh, v, q2, sc); sc.set(1.7 * k, 1.7 * k, 1); halo.setColorAt(halo.count, colors.kage); put(halo, v, r.q, sc); return; }
-    q2.copy(r.q);
+    q2.copy(r.q); sc.x *= wide;
     if (e.type === 'kaempebold') { v.y += 1.75 * k; q2.multiply(qa.setFromAxisAngle(Z, -x / 1.75)); }
     else if (e.type === 'gaes') { if (e.motion && e.motion.to < e.motion.from) q2.multiply(qa.setFromAxisAngle(Y, PI)); q2.multiply(qa.setFromAxisAngle(X, Math.sin(t * 9) * .09)); v.y += Math.abs(Math.sin(t * 9)) * .06; }
     else if (e.type === 'plov') { const d = entityX(e, t + .1) - x; q2.multiply(qa.setFromAxisAngle(Y, clamp(d * 1.1, -.5, .5))); v.y += Math.abs(Math.sin(t * 16)) * .035; }

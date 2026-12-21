@@ -46,11 +46,11 @@ export const MODELS = {
   hegn: () => { const p = [...stribe(4.9, .36, .14, 9, C.red, C.white, { p: [0, .74, 0], glow: .28 }), ...stribe(4.9, .24, .12, 9, C.white, C.red, { p: [0, .3, 0], glow: .2 })];
     for (const x of [-2.2, 0, 2.2]) p.push(rbox(.2, 1, .26, C.wood, { p: [x, .5, 0], rad: .05 }), ball(.17, C.orange, { p: [x, 1.05, 0], glow: .9, seg: 8, rows: 6 }));
     for (const x of [-1.1, 1.1]) p.push(rbox(1.9, .13, .3, C.snow, { p: [x, .97, 0], rad: .06 })); return merge(p); },
-  snor: () => { const p = [], sag = (x) => 3.25 - .28 * (1 - (x / 7) ** 2);
-    for (const x of [-7.2, 7.2]) p.push(cyl(.13, .17, 4, C.red, { p: [x, 2, 0], seg: 8, glow: .15 }), ball(.24, C.yellow, { p: [x, 4.1, 0], glow: .9, seg: 9, rows: 6 }), ...[.7, 1.7, 2.7].map((y) => cyl(.165, .165, .4, C.white, { p: [x, y, 0], seg: 8 })), ball(.5, C.snow, { p: [x, 0, 0], s: [1, .6, 1], seg: 9, rows: 6 }));
-    for (let i = 0; i < 12; i++) { const x = -6.6 + i * 1.2; p.push(cyl(.035, .035, 1.21, C.black, { p: [x, (sag(x - .6) + sag(x + .6)) / 2, 0], r: [0, 0, PI / 2 + Math.atan(sag(x + .6) - sag(x - .6)) / 1.2], seg: 4 })); }
+  snor: () => { const p = [], sag = (x) => 3.25 - .28 * (1 - (x / 9.6) ** 2); // bygget til halv vejbredde 9.6
+    for (const x of [-9.75, 9.75]) p.push(cyl(.13, .17, 4, C.red, { p: [x, 2, 0], seg: 8, glow: .15 }), ball(.24, C.yellow, { p: [x, 4.1, 0], glow: .9, seg: 9, rows: 6 }), ...[.7, 1.7, 2.7].map((y) => cyl(.165, .165, .4, C.white, { p: [x, y, 0], seg: 8 })), ball(.5, C.snow, { p: [x, 0, 0], s: [1, .6, 1], seg: 9, rows: 6 }));
+    for (let i = 0; i < 16; i++) { const x = -9.075 + i * 1.21; p.push(cyl(.035, .035, 1.22, C.black, { p: [x, (sag(x - .6) + sag(x + .6)) / 2, 0], r: [0, 0, PI / 2 + Math.atan(sag(x + .6) - sag(x - .6)) / 1.2], seg: 4 })); }
     const cs = [C.red, C.green, C.orange, C.red, C.blue, C.red, C.yellow, C.green, C.red, C.orange];
-    for (let i = 0; i < 10; i++) { const x = -6.1 + i * 1.355, y = sag(x), c = cs[i], w = { sway: 1 }; // julesokker helt ned til 1,2 m
+    for (let i = 0; i < 13; i++) { const x = -8.8 + i * 1.45, y = sag(x), c = cs[i % 10], w = { sway: 1 }; // julesokker helt ned til 1,2 m
       p.push(rbox(.52, 1.3, .3, c, { p: [x, y - .85, 0], rad: .13, glow: .25, ...w }), rbox(.95, .46, .32, c, { p: [x + .2, y - 1.6, 0], rad: .2, glow: .25, ...w }), rbox(.64, .34, .38, C.white, { p: [x, y - .2, 0], rad: .13, glow: .2, ...w }), rbox(.3, .47, .335, C.white, { p: [x + .58, y - 1.6, 0], rad: .14, glow: .15, ...w }), box(.53, .14, .31, C.white, { p: [x, y - .85, 0], glow: .15, ...w })); }
     return merge(p); },
   port: () => { const p = [];
@@ -84,3 +84,11 @@ export const MODELS = {
 export const goose = () => merge([ball(.5, C.white, { s: [.85, .75, 1.35], seg: 12 }), cone(.26, .6, C.white, { p: [0, .12, .8], r: [PI / 2 - .3, 0, 0], seg: 8 }), cyl(.13, .2, .85, C.white, { p: [0, .3, -.85], r: [-1, 0, 0], seg: 8 }), ball(.25, C.white, { p: [0, .56, -1.25], seg: 10, rows: 7 }), cone(.13, .45, C.orange, { p: [0, .52, -1.6], r: [-PI / 2, 0, 0], seg: 8, glow: .5 }), torus(.2, .09, C.red, { p: [0, .34, -.98], r: [.6, 0, 0], seg: 12, glow: .3 }), ball(.05, C.black, { p: [.17, .64, -1.4], seg: 6, rows: 4 }), ball(.05, C.black, { p: [-.17, .64, -1.4], seg: 6, rows: 4 }), rbox(.16, .1, .4, C.orange, { p: [.18, -.4, .3], rad: .04, glow: .3 }), rbox(.16, .1, .4, C.orange, { p: [-.18, -.4, .3], rad: .04, glow: .3 })]);
 export const wing = () => merge([rbox(1.2, .1, .75, C.white, { p: [.6, 0, 0], rad: .05 }), rbox(.55, .08, .55, '#c9d3df', { p: [1.35, 0, .08], rad: .04 })]);
 export const snowball = () => merge([ball(.42, C.snow, { seg: 12, glow: .25 }), ball(.2, C.snowBlue, { p: [.22, .2, .15], seg: 7, rows: 5, glow: .2 }), ball(.2, C.snowBlue, { p: [-.2, -.15, -.2], seg: 7, rows: 5, glow: .2 })]);
+
+/** Vejviser i gaflen: to store pile på en rødhvid pæl. Billederne lægges på bagefter (se entities.js). */
+export const vejviser = () => { const p = [ball(1, C.snow, { s: [1.25, .6, 1.25] })];
+  for (let i = 0; i < 9; i++) p.push(cyl(.24, .24, .72, i % 2 ? C.white : C.red, { p: [0, .36 + i * .7, 0], seg: 10, glow: .2 }));
+  for (const m of [-1, 1]) { const y = m < 0 ? 5.05 : 4.45, sh = (k, l) => [[.25 - l, -1.15 - k], [3.3, -1.15 - k], [4.75 + k * 1.5, 0], [3.3, 1.15 + k], [.25 - l, 1.15 + k]].map(([x, v]) => [x * m, v]);
+    const a = sh(.16, .1), b = sh(0, 0); if (m < 0) { a.reverse(); b.reverse(); }
+    p.push(prism(a, .24, C.white, { p: [0, y, .28], glow: .3 }), prism(b, .3, m < 0 ? C.blue : '#f0508c', { p: [0, y, .3], glow: .35 }), rbox(3.4, .28, .7, C.snow, { p: [m * 1.85, y + 1.4, .28], rad: .13 })); }
+  p.push(ball(.34, C.yellow, { p: [0, 6.5, 0], glow: 1, seg: 10, rows: 7 })); return merge(p); };

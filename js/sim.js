@@ -10,7 +10,7 @@ export function makeRacer(o) {
   return { id: '', name: '', char: 'nisse', sled: 'klassisk', color: '#fff', kind: 'bot', helper: false, skill: 0.5,
     s: 5, x: 0, y: 0, speed: 0, vx: 0, vy: 0, steer: 0, grounded: true, duck: false, duckT: 0, jumpBuf: 0, coyote: 0, air: 0,
     stunT: 0, frozenT: 0, boostT: 0, shieldT: 0, starT: 0, gooseT: 0, slipT: 0, invulnT: 0, trickT: 0, tricks: 0, flying: false,
-    item: null, rollT: 0, cookies: 0, finished: false, time: 0, place: 1, ptr: 0, done: new Map(), hintKind: null,
+    item: null, rollT: 0, cookies: 0, finished: false, time: 0, place: 1, ptr: 0, hit: null, fare: -9, done: new Map(), hintKind: null,
     ai: { x: 0, next: 0, jump: false, duck: 0, itemAt: 0 }, ...o };
 }
 
@@ -36,6 +36,7 @@ export class Sim {
 
   stepRacer(r, inp, dt, t) {
     const tr = this.track;
+    if (r.stunT > 0 && r.stunT <= dt && !r.finished) r.boostT = Math.max(r.boostT, 0.7); // et lille puf i ryggen efter et styrt
     for (const k of ['stunT', 'frozenT', 'boostT', 'shieldT', 'starT', 'gooseT', 'slipT', 'invulnT', 'jumpBuf', 'coyote', 'duckT']) if (r[k] > 0) r[k] = Math.max(0, r[k] - dt);
     if (r.rollT > 0) { r.rollT -= dt; if (r.rollT <= 0) { r.rollT = 0; r.item = r.next || this.pickItem(r); r.next = null; } }
     const ctl = this.control(r, inp, t);
@@ -69,6 +70,12 @@ export class Sim {
     const ps = r.s; r.s += r.speed * dt; r.x += r.vx * dt;
     const W = tr.halfWidth(r.s) - 0.95;
     if (Math.abs(r.x) > W) { r.x = clamp(r.x, -W, W); if (r.vx * r.x > 0) { r.vx *= -0.15; } if (r.grounded && !r.finished) r.speed -= r.speed * 0.18 * dt; }
+
+    // ramt noget stort: slæden bliver stående foran og skubbes blødt til den nærmeste frie side, aldrig igennem
+    if (r.hit) { const e = r.hit, o = OB[e.type], half = wid(e, o, tr) / 2 + 0.8, ex = entityX(e, t), front = e.s - o.d / 2 - 0.7;
+      if (r.starT > 0 || r.finished || Math.abs(r.x - ex) >= half || r.s > e.s + o.d / 2 + 0.6) r.hit = null; else {
+        const L = ex - half, Rr = ex + half, is = tr.island(e.s), ok = (x) => Math.abs(x) <= W && (is <= 0 || Math.abs(x) > is + 0.95), l = ok(L), h = ok(Rr), to = l && (!h || r.x < ex) ? L - 0.05 : h ? Rr + 0.05 : r.x < ex ? L : Rr;
+        if (ps <= front + 1.2) { r.s = Math.min(r.s, Math.max(front, ps - 6 * dt)); r.speed = Math.min(r.speed, 5); } r.x += clamp(to - r.x, -7.5 * dt, 7.5 * dt); r.vx = 0; } }
 
     // øen i en vejgaffel: man glider blødt ned langs siden, aldrig et styrt
     const isl = tr.island(r.s);
@@ -111,7 +118,7 @@ export class Sim {
 
     this.collide(r, t);
     if (ctl.item && r.item && !out && !r.finished) this.useItem(r);
-    if (!r.finished && r.s >= tr.finish) { r.finished = true; r.time = t - (r.s - tr.finish) / Math.max(5, r.speed); r.starT = r.boostT = 0; this.emit('maal', r); }
+    if (!r.finished && r.s >= tr.finish) { r.finished = true; r.time = t - (r.s - tr.finish) / Math.max(5, r.speed); r.starT = r.boostT = 0; this.rank(); this.emit('maal', r); }
   }
 
   slip(r) { for (const o of this.racers) if (o !== r) { const d = o.s - r.s; if (d > 2.5 && d < 9 && Math.abs(o.x - r.x) < 1.2) return true; } return false; }
@@ -150,7 +157,7 @@ export class Sim {
         case 'smash': this.emit('smash', r, { e }); if (r.starT <= 0 && r.shieldT <= 0) { r.speed *= 0.62; r.invulnT = 0.5; } break;
         case 'crash':
           if (r.starT > 0) { this.emit('smash', r, { e }); break; }
-          r.vx = (r.x >= entityX(e, t) ? 1 : -1) * 5; this.crash(r, 'crash', e); break;
+          if (r.invulnT <= 0 && r.shieldT <= 0) { if (o.avoid === 'side') r.hit = e; else if (o.avoid === 'jump' && r.grounded) { r.vy = 5.5; r.grounded = false; } } this.crash(r, 'crash', e); break;
       }
     }
   }
@@ -196,9 +203,9 @@ export class Sim {
       if (it.kind === 'snebold') {
         let best = null, bd = 60;
         for (const r of this.racers) { const d = r.s - it.s; if (r.id !== it.by && d > -1 && d < bd && !r.finished) { bd = d; best = r; } }
-        it.s += it.v * dt;
+        it.s += it.v * dt; if (best && bd < 24) best.fare = t; // 'duk!'
         if (best) { it.x += clamp(best.x - it.x, -9 * dt, 9 * dt); it.y += clamp(best.y + 0.8 - it.y, -9 * dt, 9 * dt); } else it.y += (this.track.groundY(it.s, it.x, it.y) + 0.6 - it.y) * dt * 4;
-        for (const r of this.racers) if (r.id !== it.by && Math.abs(r.s - it.s) < 1.5 && Math.abs(r.x - it.x) < 1.35 && Math.abs(r.y + 0.8 - it.y) < 1.7) { dead = true; if (own(r)) this.freeze(r); }
+        for (const r of this.racers) if (r.id !== it.by && !r.duck && Math.abs(r.s - it.s) < 1.5 && Math.abs(r.x - it.x) < 1.35 && Math.abs(r.y + 0.8 - it.y) < 1.7) { dead = true; if (own(r)) this.freeze(r); }
         if (it.s > this.track.length) dead = true;
       } else if (it.kind === 'is') {
         for (const r of this.racers) if (!r.finished && (r.id !== it.by || t - it.t0 > 1.5) && r.grounded && Math.abs(r.s - it.s) < 1.7 && Math.abs(r.x - it.x) < 1.9 && Math.abs(r.y - it.y) < 0.8) {
@@ -217,7 +224,7 @@ export class Sim {
     const R = this.racers;
     for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) {
       const a = R[i], b = R[j]; if (Math.abs(a.s - b.s) > 1.9 || Math.abs(a.y - b.y) > 1.1) continue;
-      const dx = b.x - a.x, ov = 1.3 - Math.abs(dx); if (ov <= 0) continue; const d = dx >= 0 ? 1 : -1;
+      const dx = b.x - a.x, ov = Math.min(0.24, 1.3 - Math.abs(dx)); if (ov <= 0) continue; const d = dx >= 0 ? 1 : -1;
       if (own(a)) { a.x -= d * ov * 0.5; a.vx -= d * 1.2; } if (own(b)) { b.x += d * ov * 0.5; b.vx += d * 1.2; }
       if (a.starT > 0 && own(b)) this.crash(b, 'crash'); if (b.starT > 0 && own(a)) this.crash(a, 'crash');
     }

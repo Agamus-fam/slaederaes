@@ -17,11 +17,13 @@ class Link { // én forbindelse til én mellemstation; forbinder selv igen
     if (this.dead) return; let ws; this.buf = new Uint8Array(0);
     try { ws = this.ws = new WebSocket(this.url, 'mqtt'); } catch { return this.retry(); }
     ws.binaryType = 'arraybuffer'; const slow = setTimeout(() => ws.close(), 9000);
-    ws.onopen = () => ws.send(packet(0x10, str('MQTT'), [4, 2, 0, 30], str('slr' + newCode())));
-    ws.onmessage = (e) => { if (!(e.data instanceof ArrayBuffer)) return; const a = new Uint8Array(e.data), b = new Uint8Array(this.buf.length + a.length); b.set(this.buf); b.set(a, this.buf.length); this.buf = b; this.read(slow); };
+    this.heard = performance.now(); ws.onopen = () => ws.send(packet(0x10, str('MQTT'), [4, 2, 0, 30], str('slr' + newCode())));
+    ws.onmessage = (e) => { this.heard = performance.now(); if (!(e.data instanceof ArrayBuffer)) return; const a = new Uint8Array(e.data), b = new Uint8Array(this.buf.length + a.length); b.set(this.buf); b.set(a, this.buf.length); this.buf = b; this.read(slow); };
     ws.onclose = () => { clearTimeout(slow); if (this.ws !== ws) return; this.up = false; this.onUp(); this.retry(); }; ws.onerror = () => {};
-    clearInterval(this.ping); this.ping = setInterval(() => { if (this.up) ws.send(packet(0xc0)); }, 20000);
+    clearInterval(this.ping); this.ping = setInterval(() => { if (this.up) this.check(ws, 9000); }, 20000);
   }
+  /** Lever forbindelsen? Efter en slumrende telefon kan den se åben ud uden at være det */
+  check(ws = this.ws, ms = 3000) { try { ws.send(packet(0xc0)); } catch {} const t = performance.now(); setTimeout(() => { if (!this.dead && this.ws === ws && this.heard < t && !document.hidden) { this.up = false; this.onUp(); ws.onclose = null; try { ws.close(); } catch {} this.tries = 0; this.open(); } }, ms); }
   retry() { if (!this.dead) setTimeout(() => this.open(), Math.min(8000, 600 * 2 ** this.tries++)); }
   read(slow) {
     for (;;) {
@@ -47,6 +49,7 @@ export async function relayChannel(code, brokers = BROKERS) {
     close() { for (const l of links) l.close(); } };
   const hear = async (d) => { if (d.length < 29) return; try { const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, key, d.slice(12)); ch.onmessage?.({ data: dec.decode(p) }); } catch {} };
   const links = brokers.map((u) => new Link(u, topic, hear, () => ch.onup?.()));
-  addEventListener('online', () => links.forEach((l) => { if (!l.up) l.tries = 0; }));
+  const vaagn = () => { if (!document.hidden) links.forEach((l) => { if (l.dead) return; if (l.up) l.check(); else l.tries = 0; }); };
+  addEventListener('online', vaagn); document.addEventListener('visibilitychange', vaagn);
   return ch;
 }

@@ -32,12 +32,12 @@ const G = { mode: 'menu', kind: 'solo', players: [], setupN: 1, face: false, cou
   net: null, rooms: [], screen: '', lobbySet: null, room: null, tutorial: true, opts: { bots: 3, level: 0 } };
 try { G.tutorial = !(+localStorage.getItem('slaederaes.runs') >= 2); } catch {}
 
-const mem = {}, store = (k, v) => { if (v !== undefined) mem[k] = String(v); try { if (v === undefined) return localStorage.getItem('slaederaes.' + k); localStorage.setItem('slaederaes.' + k, String(v)); } catch {} return mem[k] ?? null; };
+const mem = {}, store = (k, v) => { if (v !== undefined) mem[k] = String(v); try { if (v === undefined) return mem[k] ?? localStorage.getItem('slaederaes.' + k); localStorage.setItem('slaederaes.' + k, String(v)); } catch {} return mem[k] ?? null; };
 
 const input = createInput(document.getElementById('ui'));
 const ui = createUI(document.getElementById('ui'), {
-  onTitle: toTitle, onMenu: toTitle,
-  onQuick() { G.kind = 'solo'; G.face = false; if (!store('ovet')) return practice(); G.players = ui.savedPlayers(1); start(); },
+  onTitle: toTitle, onMenu() { if (G.race?.lesson) store('ovet', 1); toTitle(); }, // stopper man øvebakken, bliver man ikke sendt tilbage på den
+  onQuick() { G.kind = 'solo'; G.face = false; G.players = ui.savedPlayers(1); if (!store('ovet')) return practice(); start(); },
   onFigure() { G.kind = 'solo'; G.figur = true; setup(1); }, onPersonDone() { G.kind = 'solo'; G.players = ui.savedPlayers(1); start(); }, onStart() { start(); },
   onPractice() { practice(); }, onPracticeSkip() { practiceDone(); }, onPracticeDone() { practiceDone(); },
   onLocal(n, face) { G.kind = 'local'; G.face = !!face; setup(n); },
@@ -45,13 +45,13 @@ const ui = createUI(document.getElementById('ui'), {
   onSound(n) { audio.sfx(n); },
   onSetupDone(ps) {
     G.players = ps.map((p, i) => ({ ...p, color: p.color || PLAYER_COLORS[i] }));
-    if (G.room) { G.room.setPlayer(netPlayer()); lobbyScreen(); } else if (G.kind === 'online') online(); else if (G.figur) { G.figur = false; toTitle(); } else ui.show('start');
+    G.choosing = false; if (G.room) { G.room.setPlayer(netPlayer()); lobbyScreen(); } else if (G.kind === 'online') online(); else if (G.figur) { G.figur = false; toTitle(); } else ui.show('start');
   },
   async onCreateRoom() { try { joined(await G.net.create({ name: G.players[0].name, player: netPlayer() })); } catch (e) { console.warn('net', e); online(); } },
   async onJoinRoom(id) { try { joined(await G.net.join(id, netPlayer())); } catch (e) { console.warn('net', e); online(); } },
   onLobbyStart() { startOnline(G.lobbySet.cup ? 0 : -1); },
   onLobbyCourse(id) { G.lobbySet = { ...G.lobbySet, course: id === 'cup' ? COURSES[0].id : id, cup: id === 'cup' }; G.room?.setLobby(G.lobbySet); lobbyScreen(); },
-  onLobbyEdit() { G.screen = 'setup'; setup(1); },
+  onLobbyEdit() { G.screen = 'setup'; G.choosing = true; G.room?.setPlayer({ ready: false }); setup(1); },
   onLeave() { leaveRoom(); if (!WEB && G.kind === 'online' && G.players.length && G.mode === 'menu') online(); else toTitle(); },
   onOpts(o) { G.opts = { bots: clamp(o.bots | 0, 0, 7), level: clamp(o.level | 0, 0, 2) }; if (G.room?.isHost) { G.lobbySet = { ...G.lobbySet, ...G.opts }; G.room.setLobby(G.lobbySet); lobbyScreen(); } },
   onNext: next, onAgain: again,
@@ -61,7 +61,9 @@ const ui = createUI(document.getElementById('ui'), {
   onMute(b) { audio.unlock(); audio.setMuted(b); },
   onPreview(p) { if (p) preview(p); },
 });
-addEventListener('pointerdown', () => { audio.unlock(); if (G.mode === 'menu') audio.music('menu'); }, { capture: true });
+addEventListener('pointerdown', () => { audio.unlock(); if (G.race?.over > 2.2 && !G.race.results) G.race.over = 99; // tryk for at gå videre fra bålet
+  if (G.mode === 'menu') audio.music('menu'); }, { capture: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'race' && !G.room && !G.paused && !G.race?.locals.every((r) => r.finished)) ui.pauseNow?.(); });
 addEventListener('keydown', () => audio.unlock(), { capture: true });
 
 // ---------------------------------------------------------------- menu
@@ -83,8 +85,8 @@ const familyKey = () => JSON.stringify(ui.family().map((m) => [m.name, m.char, m
 const homeNames = (extra = []) => [...new Set([...ui.family().map((m) => m.name), ...extra])].filter(Boolean).slice(0, 6);
 /** Hvem kører med ud over spillerne: først resten af familien, så dyrene */
 function selskab(list, n) {
-  const out = [], used = new Set(list.map((p) => p.char)), names = new Set(list.map((p) => p.name));
-  for (const m of ui.family()) if (out.length < n && !names.has(m.name)) { out.push({ name: m.name, char: m.char, sled: m.sled }); used.add(m.char); names.add(m.name); }
+  const out = [], used = new Set(list.map((p) => p.char)), ids = new Set(list.map((p) => p.fid)), names = new Set(list.filter((p) => !p.fid).map((p) => p.name));
+  for (const m of ui.family()) if (out.length < n && !ids.has(m.id) && !names.has(m.name)) { out.push({ name: m.name, char: m.char, sled: m.sled }); used.add(m.char); }
   let k = 0; for (const c of CHARACTERS) if (out.length < n && !used.has(c.id)) out.push({ name: BOTNAMES[k], char: c.id, sled: SLEDS[(k++ * 5 + 2) % SLEDS.length].id });
   return out;
 }
@@ -152,13 +154,13 @@ function buildRace(list, seed, startAt, level = 0) {
   else if (!G.room && list.length === 1) { // helt alene: kør mod sit eget bedste løb
     R.rec = []; const g = loadGhost(store, ghostKey(course.id, level)); if (g) R.ghost = makeGhost(scene, track, g, createRacerView, idleState, q);
   }
-  R.sam = makeSamvaer(sim.racers, R.views, R.locals, ui, track.finish); R.tempo = 1; R.seatN = 0; R.bag = R.locals.map(() => ({}));
+  R.sam = makeSamvaer(sim.racers, R.views, R.locals, ui, track.finish, G.sidst); R.tempo = 1; R.seatN = 0; R.bag = R.locals.map(() => ({}));
   layout();
   for (const r of R.locals) { const c = new THREE.PerspectiveCamera(74, 1, 0.3, 900); c.userData = { s: r.s, x: r.x, y: r.y, sh: 0, fov: 74, orbit: 0 }; R.cams.push(c); R.focus.push(new THREE.Vector3()); }
   R.focusS = R.locals.map(() => 0); R.camPos = R.cams.map((c) => c.position); R.inputs = new Map(R.locals.map((r) => [r.id, { steer: 0, jump: false, duck: false, item: false }]));
   R.hud = R.locals.map(() => ({ others: sim.racers.map((r) => ({ p: 0, color: r.color })).concat(R.ghost ? [{ p: 0, color: '#ffffff' }] : []) }));
   R.own = (r) => r.kind === 'local' || (r.kind === 'bot' && (!G.room || G.room.isHost));
-  resize(); G.mode = 'race'; ui.show('race'); ui.hudInit(G.views.map((v, i) => ({ ...v, index: i, color: R.locals[i].color, name: R.locals[i].name })), course.ovelse ? 'ove' : G.kind);
+  resize(); G.mode = 'race'; vaagen(); ui.show('race'); ui.hudInit(G.views.map((v, i) => ({ ...v, index: i, color: R.locals[i].color, name: R.locals[i].name })), course.ovelse ? 'ove' : G.kind);
   input.setViews(G.views); input.clear(); audio.music(null);
   for (let i = 0; i < R.cams.length; i++) camera(R, i, 1);
   renderer.compile(scene, R.cams[0]); if (startAt == null) R.startAt = performance.now() + (course.ovelse ? 1300 : 4200);
@@ -204,12 +206,15 @@ function onSim(kind, r, d) {
     case 'nordlys': S('nordlys'); B('stjerner'); if (loc) ui.message(r.view, 'Nordlys!', 'godt'); break;
     case 'gaasland': S('gaas'); if (loc) ui.message(r.view, 'Gås på hovedet!', 'av'); break;
     case 'brug': S(d.k); break;
-    case 'overhal': if (loc && r.s < R.track.finish) S('overhal'); break;
+    case 'overhal': break; // lyden følger det viste tal, se raceFrame
     case 'maal':
       B('konfetti'); if (loc) { audio.sfx('maal'); ui.message(r.view, r.place + '. plads!', 'maal'); if (G.room) G.room.finish(r.time); } break;
   }
   if (G.room && R.own(r) && kind === 'brug') G.room.event(d);
 }
+// hold skærmen tændt, mens man venter på hinanden eller kører
+let laas = null; async function vaagen() { try { if (!document.hidden && !laas && (G.race || G.room)) { laas = await navigator.wakeLock?.request('screen'); laas?.addEventListener('release', () => { laas = null; }); } } catch {} }
+document.addEventListener('visibilitychange', () => vaagen());
 const shake = (r, a) => { const c = G.race.cams[r.view]; if (c) c.userData.sh = a; };
 
 // ---------------------------------------------------------------- hver frame
@@ -219,10 +224,10 @@ function camera(R, i, dt) {
   const r = R.locals[i], c = R.cams[i], u = c.userData, v = G.views[i].rect, asp = (innerWidth * v.w) / (innerHeight * v.h), tall = clamp((1.1 - asp) / 0.65, 0, 1), wide = clamp((asp - 1.6) / 2, 0, 1);
   const T = R.track; u.x = damp(u.x, r.x * 0.84, 6, dt); u.y = damp(u.y, r.y, r.y < u.y ? 7 : 5, dt); u.boost = damp(u.boost || 0, r.boostT > 0 || r.starT > 0 ? 1 : 0, 4, dt);
   const intro = R.t < 0 ? clamp(-R.t / 3.6, 0, 1) : 0, maal = 1 - (R.tempo ?? 1), back = 7.6 + tall * 1.7 - wide * 0.6 + u.boost * 0.9 + intro * 5 - maal * 1.6, up = 3.9 + tall * 0.95 - wide * 0.4 + intro * 3 - maal * 1.1;
-  if (r.finished) { // hjemme: kameraet kredser roligt om bålet, hvor alle samles
-    const F = R.world.home.fire; u.orbit = Math.min(u.orbit + dt, 9); const e = u.orbit < 2.4 ? u.orbit / 2.4 : 1, k = e * e * (3 - 2 * e), a = (0.34 - tall * 0.3) * k + Math.sin(R.t * 0.25) * 0.1 * k, h = T.heading(F.s), d = 13 + tall * 5;
-    if (!u.from) { u.from = c.position.clone(); u.to = new THREE.Vector3(); u.at0 = T.toWorld(r.s + 11, r.x, r.y, new THREE.Vector3()); } T.toWorld(F.s, F.x, 0, tmp);
-    u.to.set(tmp.x - Math.sin(h - a) * d, tmp.y + 5.6 + tall * 1.4, tmp.z + Math.cos(h - a) * d); c.position.lerpVectors(u.from, u.to, k); tmp.y += 1.1; tmp.lerpVectors(u.at0, tmp.clone(), k); }
+  if (r.finished) { // hjemme: følg slæden ind, og kreds så roligt om bålet, hvor alle samles
+    const F = R.world.home.fire, g = R.views.get(r.id).v.group.position; u.orbit = Math.min(u.orbit + dt, 40); const e = clamp((u.orbit - 1.1) / 2.8, 0, 1), k = e * e * (3 - 2 * e), a = (0.34 - tall * 0.3) * k + Math.sin(u.orbit * 0.25) * 0.1 * k, h = T.heading(F.s), d = 11.5 + tall * 4.5;
+    if (!u.off) { u.off = c.position.clone().sub(g); u.at0 = T.toWorld(r.s + 10, r.x, r.y + 1.5, new THREE.Vector3()).sub(g); u.to = new THREE.Vector3(); u.see = new THREE.Vector3(); }
+    T.toWorld(F.s, F.x, 0, tmp); u.to.set(tmp.x - Math.sin(h - a) * d, tmp.y + 5 + tall * 1.4, tmp.z + Math.cos(h - a) * d); tmp.y += 1.1; u.see.copy(g).add(u.at0); tmp.lerpVectors(u.see, tmp.clone(), k); u.see.copy(g).add(u.off); c.position.lerpVectors(u.see, u.to, k); }
   else { T.toWorld(r.s - back, u.x, u.y + up, c.position); T.toWorld(r.s + 10, u.x * 0.8 + r.x * 0.12, u.y * 0.8 + 0.7 + tall * 1.3, tmp); }
   if (u.sh > 0 && !reduced) { u.sh = Math.max(0, u.sh - dt); c.position.x += Math.sin(R.t * 71) * u.sh * 0.5; c.position.y += Math.sin(R.t * 93) * u.sh * 0.4; }
   c.up.set(0, 1, 0); c.lookAt(tmp); if (!reduced) c.rotateZ(-r.steer * 0.018); if (G.views[i].rotated) c.rotateZ(Math.PI);
@@ -232,13 +237,17 @@ function camera(R, i, dt) {
 /** Efter målstregen glider alle hen på hver sin plads omkring bålet */
 const seatPos = new THREE.Vector3();
 function hjem(R, r, o, dt) {
-  if (o.seat === undefined) { o.seat = R.seatN++; o.k = 0; } const S = R.world.home.seats[o.seat % R.world.home.seats.length]; o.k = Math.min(1, o.k + dt / 2.4); const k = o.k * o.k * (3 - 2 * o.k), g = o.v.group;
-  R.track.toWorld(S.s, S.x, R.track.groundY(S.s, S.x, 0), seatPos); g.position.lerp(seatPos, k); let d = R.track.yaw(S.s) + S.yaw - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * k; g.rotation.x *= 1 - k;
+  const T = R.track, g = o.v.group, home = R.world.home.seats;
+  if (o.seat === undefined) { o.seat = R.seatN++; o.k = 0; o.s0 = r.s; o.x0 = r.x; o.y0 = r.y; const D = Math.max(4, home[o.seat % home.length].s - r.s), v = Math.max(9, r.speed); o.T = clamp(1.9 * D / v, 2.4, 4.6); o.m = Math.min(v * o.T, 2.6 * D); }
+  const S = home[o.seat % home.length], was = o.k; o.k = Math.min(1, o.k + dt / o.T); const k = o.k, q = 1 - k, h1 = k * k * (3 - 2 * k), s = lerp(o.s0, S.s, h1) + o.m * k * q * q; // samme fart som over stregen, blødt ned til pladsen
+  const x = lerp(o.x0, S.x, h1); T.place(g, s, x, Math.max(T.groundY(s, x, 0), o.y0 * q * q)); const e = k * k * k; let d = Math.atan2(Math.sin(S.yaw), Math.cos(S.yaw)); g.rotation.y += d * e; g.rotation.x *= 1 - e;
+  if (was < 0.96 && k >= 0.96) { R.fx.burst('konfetti', seatPos.copy(g.position).setY(g.position.y + 1.4)); R.sam.jubel(); }
 }
 /** Slæden følger fingeren: en skærmbredde svarer til godt og vel vejens bredde. Slipper man, bliver man i sit spor. */
 function finger(R, i, a) {
   const r = R.locals[i], u = R.cams[i].userData, W = R.track.halfWidth(r.s) - 0.95; if (a.drag === null || a.drag === undefined) { u.dragId = 0; return null; }
-  if (u.dragId !== a.dragId) { u.dragId = a.dragId; u.base = r.x; } const g = u.base + a.drag * R.track.halfWidth(8) * 1.85; const c = clamp(g, -W, W); u.base += c - g; return c;
+  if (a.edge) u.base += a.edge * 0.14; // fingeren er nået skærmkanten: slæden bliver ved helt ud
+  if (u.dragId !== a.dragId) { u.dragId = a.dragId; u.base = r.x; } const g = u.base + a.drag * (1 + Math.min(0.6, Math.abs(a.drag)) * 0.8) * R.track.halfWidth(8) * 1.95; const c = clamp(g, -W, W); u.base += c - g; return c;
 }
 function raceFrame(dt, now) {
   const R = G.race, sim = R.sim, prev = R.t; if (R.lesson && !G.paused) R.startAt += dt * 1000 * (1 - R.lesson.speed(sim.racers[0], R.t, dt)); // tiden venter på den der lærer
@@ -248,8 +257,9 @@ function raceFrame(dt, now) {
   }
   if (!G.paused) R.t = (now - R.startAt) / 1000; const t = R.t;
   if (t < 0) { const n = Math.ceil(-t); if (!R.lesson && n <= 3 && n < R.cd) { R.cd = n; ui.countdown(n); audio.sfx('taelle'); } }
-  else if (R.cd > 0) { R.cd = 0; ui.countdown(0); audio.sfx('start'); audio.music(G.course.theme); for (const r of sim.racers) r.speed = 9; }
-  for (let i = 0; i < R.locals.length; i++) { const a = input.read(i), q = R.inputs.get(R.locals[i].id); q.steer = a.steer; q.goal = finger(R, i, a); q.duck = a.duck; q.jump = q.jump || a.jump; q.item = q.item || a.item; }
+  else if (R.cd > 0) { R.cd = 0; ui.countdown(0); audio.sfx('start'); audio.music(G.course.theme); for (const r of sim.racers) r.speed = 9; // tryk lige før START: et godt afsæt
+    R.locals.forEach((r, i) => { if (R.cams[i].userData.tap > -0.55) { r.boostT = 1; ui.message(i, 'Flot start!', 'godt'); audio.sfx('boost'); } }); }
+  for (let i = 0; i < R.locals.length; i++) { const a = input.read(i), q = R.inputs.get(R.locals[i].id); q.steer = a.steer; q.goal = finger(R, i, a); q.duck = a.duck; q.jump = q.jump || a.jump; q.item = q.item || a.item; if (t < 0) { if (q.jump && !R.lesson) R.cams[i].userData.tap = t; q.jump = q.item = false; } }
   if (!G.paused && t > 0) {
     if (t - sim.t > 0.35) { if (!G.room) { R.startAt += (t - sim.t - DT) * 1000; R.t = sim.t + DT; } else sim.t = t - DT * 4; }
     let n = 0; while (sim.t + DT <= R.t && n++ < 24) { sim.step(R.inputs, R.own); for (const q of R.inputs.values()) q.jump = q.item = false; }
@@ -262,7 +272,7 @@ function raceFrame(dt, now) {
     const rs = r.s + r.speed * lag * (t > 0 ? 1 : 0), rx = r.x + r.vx * lag; R.track.place(o.v.group, rs, rx, r.y); if (r.finished) hjem(R, r, o, sd);
     if (r.air > 0.3) o.v.group.rotation.x *= 0.5; o.v.group.rotation.y -= r.steer * 0.16;
     s.speed = r.speed; s.steer = r.steer; s.y = r.y; s.air = r.air; s.vy = r.vy; s.grounded = r.grounded; s.duck = r.duck; s.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; s.stun = clamp(r.stunT / 1.05, 0, 1);
-    s.frozen = r.frozenT > 0; s.boost = r.boostT > 0; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished && o.k > 0.7 ? (r.place <= 3 ? 1 : 0) : 0; if (r.finished) { s.speed = r.speed * (1 - (o.k || 0)); s.steer = 0; }
+    s.frozen = r.frozenT > 0; s.boost = r.boostT > 0; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished && o.k > 0.7 ? (r.place <= 3 ? 1 : 0) : 0; if (r.finished) { s.speed = r.speed * (1 - (o.k || 0)) ** 2; s.steer = 0; }
     o.v.update(sd, s);
     o.pos.copy(o.v.group.position); const h = R.track.heading(rs); o.dir.set(Math.sin(h), 0, -Math.cos(h)); s.grounded = r.grounded; R.fx.trail(r.id, o.pos, o.dir, s);
   }
@@ -272,19 +282,19 @@ function raceFrame(dt, now) {
   const L = R.track.finish; let last = false;
   for (let i = 0; i < R.locals.length; i++) {
     const r = R.locals[i], h = R.hud[i]; for (let k = 0; k < sim.racers.length; k++) h.others[k].p = clamp(sim.racers[k].s / L, 0, 1);
-    h.place = r.place; h.total = sim.racers.length; h.progress = clamp(r.s / L, 0, 1); h.cookies = r.cookies; h.item = r.item; h.itemRolling = r.rollT > 0; h.speed = r.speed; h.boost = r.boostT > 0; h.wrongWay = false; h.time = r.finished ? r.time : Math.max(0, t); h.finished = r.finished; h.helper = r.helper;
-    ui.behind?.(i, behind(R, i)); ui.hud(i, h); ui.hint(i, r.hints && !r.finished && t > 0 && (r.helper || r.s < 650) ? (r.hintKind === 'jump' && TOUCH ? 'tap' : r.hintKind) : null); if (r.s > L * 0.8 && !r.finished) last = true;
+    { const u = R.cams[i].userData; if (r.place === u.vist || !u.vist || r.finished) { u.vist = r.place; u.ny = 0; } else if ((u.ny += dt) > 0.6) { if (r.place < u.vist && t > 4) audio.sfx('overhal'); u.vist = r.place; u.ny = 0; } h.place = u.vist; } h.total = sim.racers.length; h.progress = clamp(r.s / L, 0, 1); h.cookies = r.cookies; h.item = r.item; h.itemRolling = r.rollT > 0; h.speed = r.speed; h.boost = r.boostT > 0; h.wrongWay = false; h.time = r.finished ? r.time : Math.max(0, t); h.finished = r.finished; h.helper = r.helper;
+    ui.behind?.(i, behind(R, i)); ui.hud(i, h); ui.hint(i, sim.t - r.fare < 0.12 && !r.finished ? 'duck' : r.hints && !r.finished && t > 0 && (r.helper || r.s < 650) ? (r.hintKind === 'jump' && TOUCH ? 'tap' : r.hintKind) : null); if (r.s > L * 0.8 && !r.finished) last = true;
   }
   if (last !== R.intense) { R.intense = last; audio.intensity(last ? 1 : 0); }
   if (R.rec) { const r = R.locals[0], n = R.rec.length; if (t > 0 && !r.finished && t * 10 >= n) R.rec.push([+r.s.toFixed(1), +r.x.toFixed(1), +r.y.toFixed(1)]); }
   if (R.ghost) { R.ghost.update(sd, t, R.locals[0]); if (R.hud[0].others[sim.racers.length]) R.hud[0].others[sim.racers.length].p = clamp(R.ghost.s / L, 0, 1); }
   const m = R.locals[0]; audio.slide(m.grounded && !m.finished && !G.paused && t > 0 ? 0.35 + Math.abs(m.steer) * 0.5 : 0, clamp(m.speed / 34, 0, 1), m.slipT > 0);
-  if (!R.results && R.locals.every((r) => r.finished)) { R.over += dt; if (R.lesson) { if (R.over > 1.6 && !R.results) { R.results = true; store('ovet', 1); ui.lesson?.(0, null); ui.show('klar'); } } else if (R.over > 3.2) showResults(R); } else if (R.results && G.room && !R.final && now - R.lastRes > 900) showResults(R);
+  if (!R.results && R.locals.every((r) => r.finished)) { R.over += dt; if (R.lesson) { if (R.over > 3.6 && !R.results) { R.results = true; store('ovet', 1); ui.lesson?.(0, null); ui.show('klar'); } } else if (R.over > 5.4) showResults(R); } else if (R.results && G.room && !R.final && now - R.lastRes > 900) showResults(R);
   render(R.scene, R.cams, G.views);
 }
 // Alle slæder ses altid. Kun hvis en flyver lige ind i kameraet, springes den over i netop det billede.
 function clearView(R, i) {
-  const me = R.locals[i], c = R.cams[i].position; for (const r of R.sim.racers) { const g = R.views.get(r.id).v.group; g.visible = r === me || me.finished || g.position.distanceToSquared(c) > 6.5; }
+  const me = R.locals[i], c = R.cams[i].position; for (const r of R.sim.racers) { const g = R.views.get(r.id).v.group; g.visible = r === me || me.finished || g.position.distanceToSquared(c) > 3.5; }
 }
 /** Hvem er lige bag mig, men uden for billedet? Vises som et lille ansigt i bunden */
 const hak = new THREE.Vector3();
@@ -321,6 +331,7 @@ function showResults(R) {
     if (R.rec && sim.racers[0].finished) R.record = saveGhost(store, ghostKey(R.track.course.id, R.level), sim.racers[0].time, R.rec, sim.racers[0]);
   }
   if (!R.counted && R.final) { R.counted = true; try { localStorage.setItem('slaederaes.runs', String((+localStorage.getItem('slaederaes.runs') || 0) + 1)); } catch {} G.tutorial = false; }
+  if (R.final) G.sidst = { navn: rows[0].name, mig: rows[0].me };
   const final = !G.cup || G.cup.i >= COURSES.length - 1; if (G.cup && final && R.final) rows.sort((a, b) => b.total - a.total || a.time - b.time).forEach((w, i) => { w.place = i + 1; });
   ui.show('results', { rows: rows.map(({ r, ...w }) => w), cup: G.cup ? { race: G.cup.i + 1, of: COURSES.length } : null, final, canContinue: !G.room || G.room.isHost, waiting: wait, snemand: R.snow, duel: R.sam.duel(rows), rekord: !!R.record });
 }
@@ -336,7 +347,7 @@ function again() { if (G.race?.lesson) return practiceDone(); if (G.room) return
 const brokers = () => Q.get('relay')?.split(',');
 function ensureNet() {
   if (G.net) return; G.net = createNet(WEB ? { code: G.code, brokers: brokers() } : {}); G.rooms = [];
-  G.net.onRooms((r) => { G.rooms = r; if (G.screen === 'online') online(); else if (WEB && G.room && !G.race) mergeRooms(); }); G.net.onStatus(() => { if (G.screen === 'online') online(); }); G.net.init();
+  G.net.onRooms((r) => { G.rooms = r; if (G.screen === 'online') online(); else if (G.choosing && !G.room) webJoin(); else if (WEB && G.room && !G.race) mergeRooms(); }); G.net.onStatus(() => { if (G.screen === 'online') online(); else if (G.choosing) webJoin(); }); G.net.init();
 }
 // Netversionen: linket er holdet. Koden står efter # og huskes, så familien altid har det samme link.
 const WEB = location.hostname.endsWith('.github.io') || Q.has('relay'), GUEST = WEB && !!okCode(location.hash.slice(1));
@@ -346,27 +357,28 @@ if (!WEB || GUEST) ensureNet();
 let webT = 0;
 /** Ingen liste at vælge fra: er der et hold på linket, kommer man med, ellers laver man det */
 function webJoin() {
-  if (G.net.status !== 'ready' || G.room || G.joining) return; clearTimeout(webT); const go = async (f) => { G.joining = true; try { const r = await f(); if (G.screen === 'online') joined(r); else r.leave(); } catch (e) { console.warn('net', e.code); webT = setTimeout(online, 1200); } G.joining = false; };
+  if (!WEB) return; const open = () => G.screen === 'online' || G.choosing;
+  if (G.net.status !== 'ready' || G.room || G.joining) return; clearTimeout(webT); const go = async (f) => { G.joining = true; try { const r = await f(); if (open()) joined(r); else r.leave(); } catch (e) { console.warn('net', e.code); webT = setTimeout(() => (G.screen === 'online' ? online() : open() && webJoin()), 1200); } G.joining = false; };
   const r = G.rooms.find((q) => q.count < q.max); if (r) return go(() => G.net.join(r.id, netPlayer()));
-  webT = setTimeout(() => { if (G.screen === 'online' && !G.room && !G.joining) { const q = G.rooms[0]; go(() => (q ? G.net.join(q.id, netPlayer()) : G.net.create({ name: G.players[0].name, player: netPlayer() }))); } }, 2600);
+  webT = setTimeout(() => { if (open() && !G.room && !G.joining) { const q = G.rooms[0]; go(() => (q ? G.net.join(q.id, netPlayer()) : G.net.create({ name: G.players[0].name, player: netPlayer() }))); } }, 2600);
 }
 /** To startede samtidig: den der har det største id flytter over */
-function mergeRooms() { const o = G.rooms[0], r = G.room; if (!o || r.racing || r.players().length > 1 || !(o.id < r.id)) return; G.room = null; r.leave(); G.screen = 'online'; online(); }
-const netPlayer = () => { const p = G.players[0]; return { name: p.name, char: p.char, sled: p.sled, color: p.color, helper: !!p.helper, ready: true }; };
-function online() { ensureNet(); G.screen = 'online'; const st = G.net.status; ui.show('online', { rooms: WEB ? [] : G.rooms, status: WEB && st === 'ready' ? 'connecting' : st, web: WEB }); if (WEB) webJoin(); }
+function mergeRooms() { const o = G.rooms[0], r = G.room; if (!o || G.choosing || r.racing || r.players().length > 1 || !(o.id < r.id)) return; G.room = null; r.leave(); G.screen = 'online'; online(); }
+const netPlayer = () => { const p = G.players[0]; return { name: p.name, char: p.char, sled: p.sled, color: p.color, helper: !!p.helper, ready: !G.choosing }; };
+function online() { ensureNet(); G.screen = 'online'; const st = G.net.status; ui.show('online', { rooms: WEB ? [] : G.rooms, status: WEB && st === 'ready' ? (G.rooms.length && G.rooms.every((r) => r.count >= r.max) ? 'fuldt' : 'connecting') : st, web: WEB }); if (WEB) webJoin(); }
 function joined(room) {
   G.room = room; G.lobbySet = { course: room.lobby?.course || (ui.savedCourse() === 'cup' ? COURSES[0].id : ui.savedCourse()), cup: room.lobby?.cup ?? ui.savedCourse() === 'cup', bots: room.isHost ? G.opts.bots : room.lobby?.bots ?? 3, level: room.isHost ? G.opts.level : room.lobby?.level ?? 0 };
   if (room.isHost) room.setLobby(G.lobbySet);
   room.onChange(() => { if (G.room !== room) return; if (G.screen === 'lobby') lobbyScreen(); }); room.onHost(() => { if (G.room === room) { if (G.screen === 'lobby') lobbyScreen(); takeBots(); if (G.race?.results) showResults(G.race); } });
   room.onStart((i) => { if (G.room === room) netStart(i); });
   room.onEvent((e) => { const R = G.race; if (R && ITEMS[e.k] && typeof e.id === 'string' && ['s', 'x', 'y'].every((k) => Number.isFinite(e[k])) && R.sim.racers.some((r) => r.id === e.by)) R.sim.spawn({ ...e, v: clamp(+e.v || 0, 0, 60), s: clamp(e.s, 0, R.track.length) }); });
-  lobbyScreen();
+  if (!G.choosing) lobbyScreen(); vaagen();
 }
-const lobbyData = () => { const r = G.room, l = r.isHost ? G.lobbySet : { ...G.lobbySet, ...r.lobby }; return { players: r.players(), isHost: r.isHost, course: l.course, cup: l.cup, opts: { bots: l.bots, level: l.level }, courses: COURSES, waiting: r.waiting, name: r.name, invite: WEB ? inviteUrl() : '' }; };
+const lobbyData = () => { const r = G.room, l = r.isHost ? G.lobbySet : { ...G.lobbySet, ...r.lobby }; return { players: r.players(), isHost: r.isHost, course: l.course, cup: l.cup, opts: { bots: l.bots, level: l.level }, courses: COURSES, waiting: r.waiting, off: !r.connected, name: r.name, invite: WEB ? inviteUrl() : '' }; };
 function lobbyScreen() { if (G.race) return; G.screen = 'lobby'; G.mode = 'menu'; ui.show('lobby', lobbyData()); }
 function startOnline(i) {
   const room = G.room; if (!room?.isHost) return; const idx = Math.max(0, i), cup = G.lobbySet.cup, ps = room.players(), seed = ((Math.random() * 1e9) | 0) * 4 + G.lobbySet.level; // farten ligger i de to nederste bit, så alle får den samme
-  const cols = PLAYER_COLORS.filter((c) => !ps.some((p) => p.color === c)), bots = selskab(ps, Math.min(G.lobbySet.bots, 8 - ps.length)).map((p, k) => ({ ...p, color: cols[k % cols.length] || '#ffffff' }));
+  const cols = PLAYER_COLORS.filter((c) => !ps.some((p) => p.color === c)), bots = selskab(ps.map((p) => (p.me ? { ...p, fid: G.players[0].fid } : p)), Math.min(G.lobbySet.bots, 8 - ps.length)).map((p, k) => ({ ...p, color: cols[k % cols.length] || '#ffffff' }));
   room.start({ seed, course: cup ? COURSES[idx].id : G.lobbySet.course, raceIndex: cup ? idx : -1, bots });
 }
 function netStart(info) {
@@ -388,7 +400,7 @@ function netFrame(R, now) {
   }
   room.sendState(R.pk, room.isHost ? R.pb : undefined);
 }
-function leaveRoom() { const r = G.room; if (r) { G.room = null; r.leave(); G.cup = null; } G.screen = ''; }
+function leaveRoom() { G.choosing = false; const r = G.room; if (r) { G.room = null; r.leave(); G.cup = null; } G.screen = ''; }
 //NET-END
 
 // ---------------------------------------------------------------- løkke
@@ -403,7 +415,7 @@ function frame(now) {
   if (G.mode === 'race' && raw < 0.2 && !Q.has('fixed')) { slow = raw > 0.022 ? slow + raw : Math.max(0, slow - raw * 1.5); if (slow > 1.6 && pr > 0.9) { pr = Math.max(0.9, pr * 0.82); slow = 0; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); } }
   if (G.mode === 'race' && G.race) raceFrame(dt, now); else if (G.mode === 'menu') menuFrame(dt, now);
 }
-if (GUEST) setTimeout(() => { if (G.mode === 'menu' && !G.players.length) { G.kind = 'online'; let d = false; try { d = sessionStorage.getItem('slaederaes.direkte'); sessionStorage.removeItem('slaederaes.direkte'); } catch {} if (d) { G.players = ui.savedPlayers(1); online(); } else setup(1); } }, 0); // kom via et link: vælg figur og kør med
+if (GUEST) setTimeout(() => { if (G.mode === 'menu' && !G.players.length) { G.kind = 'online'; let d = false; try { d = sessionStorage.getItem('slaederaes.direkte'); sessionStorage.removeItem('slaederaes.direkte'); } catch {} if (d) { G.players = ui.savedPlayers(1); online(); } else { G.players = ui.savedPlayers(1); G.choosing = true; G.screen = 'setup'; webJoin(); setup(1); } } }, 0); // kom via et link: vælg figur og kør med
 try { Object.assign(G.opts, ui.savedOpts?.()); } catch {}
 window.__G = G; window.__R = renderer;
 if (Q.has('auto')) { // kun til afprøvning

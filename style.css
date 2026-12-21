@@ -237,3 +237,9 @@ html,body{position:fixed;inset:0;margin:0;overflow:hidden;overscroll-behavior:no
 .kommed .ovi{gap:16px;max-width:420px}.kmk{display:grid;justify-items:center;gap:12px;background:var(--w);color:var(--n);border:4px solid var(--n);border-radius:26px;padding:16px;font-family:var(--txt);text-align:center;width:100%;box-sizing:border-box}.kmk p{margin:0;font-size:18px;line-height:1.2}.qr{width:min(62vw,250px,40vh);aspect-ratio:1}.qr svg{display:block;width:100%;height:100%}
 .tal{font-size:44px;line-height:1.15;font-weight:900;letter-spacing:3px;font-variant-numeric:tabular-nums}.talfelt{width:100%;box-sizing:border-box;border:4px solid var(--n);border-radius:22px;background:var(--w);color:var(--n);font:900 48px/1.2 var(--txt);letter-spacing:4px;text-align:center;padding:14px}.kinfo{margin:0;font-size:18px;line-height:1.25;text-align:center;min-height:46px}
 @media (orientation:landscape) and (max-height:480px){.kommed .ovi{max-width:620px;gap:10px}.kmk{grid-template:auto auto/auto 1fr;padding:10px 16px;gap:4px 18px}.qr{grid-row:1/3;width:min(48vh,190px)}.s-lobby .alene{grid-area:3/1;margin:0}.talfelt{font-size:36px;padding:8px}}
+.laast button{pointer-events:none}
+.ov{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}.ov>.ovi{max-height:none}
+.skilt span{overflow-wrap:anywhere}
+@media (orientation:portrait) and (max-height:600px){.ov>.ovi{gap:12px}.arkv{gap:9px}.s-results .podie{transform:scale(.8);transform-origin:50% 100%;margin-top:-30px}.s-results .bakke{padding-left:8px;padding-right:8px}.s-results .stor .bt{font-size:21px}.s-lobby .skilt{font-size:18px}}
+.duel{position:relative;z-index:3}
+@media (max-width:340px){.s-lobby .skilt{font-size:16px}.s-lobby .skilt span{overflow-wrap:normal}.ui .s-results .stor .bt{font-size:18px}}

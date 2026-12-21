@@ -103,8 +103,8 @@ function tilpas(raw, n) {
   const B = bredde(n), c = { ...raw, B, n, segments: raw.segments.map((g) => ({ ...g, width: g.width * B })) }, W = Math.max(RUTE_MIN, 9.5 * B);
   c.forks = raw.forks.map((f) => ({ ...f, ekstra: W - 9.5 * B }));
   c.platforms = raw.platforms.map((p) => {
-    const f = raw.forks.find((q) => p.s0 > q.s0 && p.s1 < q.s1), m = Math.sign(p.x0 + p.x1), w = Math.abs(p.x1 - p.x0) * Math.min(1.3, Math.max(.95, B));
-    const ud = f ? W + f.half * .98 - .2 : Math.max(Math.abs(p.x0), Math.abs(p.x1)) * B, a = m * ud, b = m * (ud - w); return { ...p, x0: Math.min(a, b), x1: Math.max(a, b) };
+    const f = raw.forks.find((q) => p.s0 > q.s0 && p.s1 < q.s1), m = Math.sign(p.x0 + p.x1); let w = Math.abs(p.x1 - p.x0) * Math.min(1.3, Math.max(.95, B));
+    let ud = f ? W + f.half * .98 - .2 : Math.max(Math.abs(p.x0), Math.abs(p.x1)) * B; const luft = 9.2 * B - ud; if (!f && luft > 0 && luft < 2.8) { ud += luft; w += luft; } const a = m * ud, b = m * (ud - w); return { ...p, x0: Math.min(a, b), x1: Math.max(a, b) };
   });
   c.entities = (seed, level = 1) => { const b = builder(c, seed, level); b.kager(28, 0, 6); for (const f of c.forks) b.gaffel(f); c.ekstra(b, c); b.fill(b.spans()); return b.done(); };
   return c;

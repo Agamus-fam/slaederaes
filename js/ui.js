@@ -2,7 +2,7 @@
 import { okChar, famParts, famId, FAM, HUD, HAARFARVE, TROJE, CHARACTERS, SLEDS, PLAYER_COLORS, ITEMS, clamp } from './defs.js';
 import { icon, charIcon, sledIcon, coursePic, logo, helpPic, hintPic, seatPic, crowdPic, lessonPic, keyPic } from './icons.js';
 
-const KEY = 'slaederaes.v1', NAME_MAX = 16;
+const KEY = 'slaederaes.v1', NAME_MAX = 14;
 const SL = new Set(SLEDS.map((s) => s.id));
 let mem = null; // virker også når telefonen ikke vil gemme noget
 const load = () => { if (mem) return mem; try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
@@ -42,7 +42,7 @@ export function createUI(root, handlers = {}) {
   for (const n of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu', 'selectstart', 'dragstart'])
     listen(document, n, (e) => { if (!(e.target.closest && e.target.closest('input'))) e.preventDefault(); }, { passive: false });
   listen(document, 'touchmove', (e) => {
-    const s = e.target.closest && e.target.closest('.scroll'); if (e.touches.length === 1 && e.target.closest && e.target.closest('.scrollx')) return; if (e.touches.length > 1 || !s || s.scrollHeight <= s.clientHeight + 1) { if (e.cancelable) e.preventDefault(); }
+    const s = e.target.closest && e.target.closest('.scroll,.ov'); if (e.touches.length === 1 && e.target.closest && e.target.closest('.scrollx')) return; if (e.touches.length > 1 || !s || s.scrollHeight <= s.clientHeight + 1) { if (e.cancelable) e.preventDefault(); }
   }, { passive: false });
   listen(window, 'keydown', (e) => {
     if ((e.code === 'Escape' || e.code === 'KeyP') && !(e.target.closest && e.target.closest('input'))) {
@@ -92,6 +92,7 @@ export function createUI(root, handlers = {}) {
   const FAM_MAX = 8, KATEGORI = [['hvem', 'hue', 'Hvem'], ['hud', 'hud', 'Hud'], ['haar', 'haar', 'Hår'], ['haarfarve', 'haarfarve', 'Hårfarve'], ['ansigt', 'ansigt', 'Ansigt'], ['hue', 'kvast', 'Hue'], ['troje', 'troje', 'Trøje'], ['sled', 'slaede', 'Slæde']];
   // [alder, hud, hår, hårfarve, ansigt, hue, trøje]
   const ROLLER = [['Barn', [0, 1, 5, 2, 0, 2, 3]], ['Mor', [1, 1, 1, 1, 0, 0, 0]], ['Far', [1, 1, 0, 1, 2, 0, 1]], ['Mormor', [2, 1, 4, 6, 1, 0, 4]], ['Morfar', [2, 1, 7, 6, 5, 0, 3]], ['Farmor', [2, 1, 2, 7, 1, 0, 5]], ['Farfar', [2, 1, 0, 7, 3, 0, 7]]];
+  const KAEL = ['Snefnug', 'Lynet', 'Turbo', 'Vanten', 'Kakao', 'Stjerne', 'Raketten', 'Pebernød', 'Kometen', 'Istap']; // hvis man ikke skriver et navn
   let hold = { n: 2, sel: [] };
   function family() {
     const l = load().familie, seen = new Set(); if (!Array.isArray(l)) return [];
@@ -162,7 +163,7 @@ export function createUI(root, handlers = {}) {
       const choose = (m) => { store({ hvem: m.id }); const p = savedPlayers(1); if (via === 'setup') call('onSetupDone', p); else leave('onTitle'); };
       const back = () => (via === 'setup' && lobby ? call('onSetupDone', savedPlayers(1)) : leave('onTitle'));
       call('onPreview', { char: me.char, sled: me.sled, index: 0, color: me.color });
-      mount('familie', el('div.top', null, round(icon('tilbage'), 'Tilbage', back), sign('Hvem er I?')),
+      mount('familie', el('div.top', null, round(icon('tilbage'), 'Tilbage', back), sign('Hvem er du?')),
         el('div.fam.scroll' + (fam.length ? '' : '.tomt'), null, fam.map((m) => kort(m, { on: m.id === me.fid, fn: () => choose(m), edit: () => show('person', { id: m.id, via, lobby }) })),
           fam.length < FAM_MAX && nytKort(fam.length ? 'Ny' : 'Lav dig selv', () => show('person', { via, lobby })),
           !fam.length && kort({ name: me.name, char: me.char }, { on: true, fn: () => (via === 'setup' ? call('onSetupDone', savedPlayers(1)) : leave('onTitle')) })));
@@ -195,14 +196,15 @@ export function createUI(root, handlers = {}) {
       const help = el('button.hjaelp', { type: 'button', 'aria-pressed': String(!!p.helper), on: () => { p.helper = !p.helper; snd('vaelg'); help.setAttribute('aria-pressed', String(p.helper)); } }, ic(icon('hjaelper')), el('span', null, 'Slæden hjælper mig'), ic(icon('ok'), 'flue'));
       const back = () => (ctx.via === 'multi' ? show('setup', { videre: true }) : show('familie', { via: ctx.via, lobby: ctx.lobby }));
       const done = () => {
-        const fam = family(), k = fam.findIndex((m) => m.id === p.id); if (!p.name) p.name = fam.some((m) => m.name === 'Mig' && m.id !== p.id) ? 'Racer ' + (k < 0 ? fam.length + 1 : k + 1) : 'Mig';
+        const fam = family(), k = fam.findIndex((m) => m.id === p.id); if (!p.name) p.name = pick(KAEL.filter((n) => !fam.some((m) => m.name === n)));
         if (k < 0) fam.push(p); else fam[k] = p; store({ familie: fam.slice(0, FAM_MAX) });
         if (!load().hvem || (k < 0 && ctx.via !== 'multi')) store({ hvem: p.id });
         if (ctx.first) return call('onPersonDone'); if (ctx.via === 'multi') { if (hold.sel.length < hold.n) hold.sel.push(p.id); return show('setup', { videre: true }); }
         if (ctx.via === 'setup') { store({ hvem: p.id }); return call('onSetupDone', savedPlayers(1)); } show('familie');
       };
+      const start = JSON.stringify(p); // går man tilbage, er det man har lavet gemt
       const wipe = () => { store({ familie: family().filter((m) => m.id !== p.id) }); if (load().hvem === p.id) store({ hvem: (family()[0] || {}).id }); back(); };
-      mount('setup.s-person', el('div.top', null, !ctx.first && round(icon('tilbage'), 'Tilbage', back), el('label.navn', { css: { '--pc': color } }, inp, ic(icon('blyant'), 'navnb'))),
+      mount('setup.s-person', el('div.top', null, !ctx.first && round(icon('tilbage'), 'Tilbage', () => (JSON.stringify(p) !== start ? done() : back())), el('label.navn', { css: { '--pc': color } }, inp, ic(icon('blyant'), 'navnb'))),
         el('div.fri', null, el('div.fria', null, round(icon('terning'), 'Overrask mig', () => { const v = famParts(p.char) || famParts(lastFam); role = ''; setChar(famId(FAM.map((k, n) => (n === 0 ? v[0] : n === 4 ? (Math.random() < 0.6 ? 0 : rnd(k.n)) : rnd(k.n))))); }, 'gul'), old && !ctx.first && round(icon('slet'), 'Slet', () => confirmBox(`Slet ${p.name}?`, 'Slet', wipe), 'roed'), help)),
         el('div.bakke', null, tabsEl, grid, btn('groen.stor', icon('ok'), 'Færdig', done)));
       draw(); preview();
@@ -226,7 +228,7 @@ export function createUI(root, handlers = {}) {
     },
     online() {
       const st = data.status || 'connecting', rooms = data.rooms || [], ready = st === 'ready';
-      const msg = { connecting: data.web ? 'Samler holdet' : 'Leder efter venner', unavailable: 'Det virker ikke her. Prøv “' + SAME + '”.', offline: 'Der er ingen forbindelse. Tjek nettet.' }[st];
+      const msg = { connecting: data.web ? 'Samler holdet' : 'Leder efter venner', unavailable: 'Det virker ikke her. Prøv “' + SAME + '”.', offline: 'Der er ingen forbindelse. Vi prøver igen, når nettet er der.', fuldt: 'Holdet er fuldt. I kan være 8.' }[st];
       mount('online', el('div.top', null, round(icon('tilbage'), 'Tilbage', () => leave('onLeave')), sign(OWN)),
         el('div.panel.scroll', null,
           msg ? el('div.besked' + (st === 'connecting' ? '.venter' : ''), null, ic(icon('hversin')), el('p', null, msg)) :
@@ -238,19 +240,19 @@ export function createUI(root, handlers = {}) {
       const ps = data.players || [], h = !!data.isHost, cs = data.courses || lastCourses, c = data.cup ? 'cup' : data.course;
       const choose = (id) => { if (h) { snd('vaelg'); call('onLobbyCourse', id); } };
       mount('lobby', el('div.top', null, round(icon('tilbage'), 'Forlad holdet', () => leave('onLeave')), sign('Holdet'), data.invite && ps.length > 1 && btn('gul.inviter', icon('plus'), 'Få flere med', () => kommed(data.invite))),
-        el('div.hold.scroll', null, ps.map((p, i) => el('div.medl' + (p.me ? '.mig' : '') + (p.ready === false ? '.ikke' : ''), { css: { '--pc': okColor(p.color, i) } }, face(p.char), p.host && ic(icon('krone'), 'kr'), el('span', null, cleanName(p.name) || 'Ukendt'),
+        el('div.hold.scroll', null, ps.map((p, i) => el('div.medl' + (p.me ? '.mig' : '') + (p.ready === false ? '.ikke' : ''), { css: { '--pc': okColor(p.color, i) } }, face(p.char), p.host && ic(icon('krone'), 'kr'), el('span', null, p.ready === false && !p.me ? 'Vælger…' : cleanName(p.name) || 'Ukendt'),
             p.me && el('button.ret', { type: 'button', 'aria-label': 'Skift figur', on: () => { snd('klik'); call('onLobbyEdit'); } }, ic(icon('blyant')))))),
         data.invite && ps.length === 1 && el('div.alene', null, btn('gul.stor', icon('hversin'), 'Få en med', () => kommed(data.invite)), btn('blaa', icon('blyant'), 'Jeg har en kode', tastKode)),
         el('div.bakke', null,
           fliser({ course: c, opts: data.opts, locked: !h, ekstra: true, onCourse: choose }),
           h ? el('div.raekke', null, btn('groen.stor', icon('start'), 'Kør!', () => call('onLobbyStart'))) :
-            el('div.vent', null, el('span', null, 'Vi venter på, at holdet kører'))));
+            el('div.vent', null, el('span', null, data.off ? 'Ingen forbindelse. Vi prøver igen' : data.waiting ? 'De andre kører nu. Du er med i næste løb' : 'Den med kronen trykker Kør'))));
     },
     results() {
       const rows = (data.rows || []).slice().sort((a, b) => (a.place || 99) - (b.place || 99)), cup = data.cup, final = !!data.final;
       const me = rows.find((r) => r.me), solo = rows.filter((r) => r.me).length === 1;
       const one = rows.length === 1, head = one && !cup ? (data.rekord === true ? 'Ny bedste tid!' : 'I mål!') : final && cup ? 'Pokalen er kørt!' : solo && me && me.place === 1 ? 'Du kom først hjem!' : solo && me ? `Du blev nummer ${me.place}` : rows[0] ? `${cleanName(rows[0].name)} kom først hjem!` : 'I mål!';
-      const pts = (r) => (cup && r.total != null ? `${r.total} point` : fmtTime(r.time));
+      const pts = (r) => (r.live === false ? 'På vej hjem' : cup && r.total != null ? `${r.total} point` : fmtTime(r.time));
       const pod = [1, 0, 2].map((k) => rows[k] && el('div.pod.p' + (k + 1) + (rows[k].me ? '.mig' : ''), { css: { '--pc': okColor(rows[k].color, k) } }, k === 0 && !one && ic(icon(final && cup ? 'pokal' : 'krone'), 'top1'), face(rows[k].char), el('span.pn', null, cleanName(rows[k].name)), el('div.trin', null, !one && el('b', null, String(k + 1)), el('small', null, pts(rows[k])))));
       const next = data.canContinue && !final, guestWait = !data.waiting && cup && !final && !data.canContinue;
       mount('results', el('div.top.c', null, sign(head), data.rekord === true && !(one && !cup) && el('div.lob.rek', null, 'Ny bedste tid!'), typeof data.duel === 'string' && data.duel && el('div.lob.duel', null, cleanName(data.duel, 60)), cup && el('div.lob', null, `Bane ${cup.race} af ${cup.of}`)),
@@ -258,6 +260,7 @@ export function createUI(root, handlers = {}) {
         el('div.bakke' + (data.snemand ? '.medsne' : ''), null, snowman(data.snemand), rows.length > 3 && el('div.liste.scroll', null, rows.slice(3).map((r, i) => el('div.rk' + (r.me ? '.mig' : ''), { css: { '--pc': okColor(r.color, i + 3) } }, el('b', null, String(r.place || i + 4)), face(r.char), el('span', null, cleanName(r.name)), el('small', null, pts(r))))),
           data.waiting || guestWait ? el('div.raekke', null, round(icon('hjem'), 'Til forsiden', () => call('onMenu')), el('div.vent', null, el('span', null, guestWait ? 'Værten starter næste bane' : 'Venter på de andre'))) :
           el('div.raekke', null, round(icon('hjem'), 'Til forsiden', () => call('onMenu')), next ? btn('groen.stor', icon('frem'), 'Næste bane', () => call('onNext')) : btn('groen.stor', icon('igen'), 'Kør igen', () => call('onAgain')), !next && round(icon('bane'), 'Vælg en anden bane', () => call('onNext')))));
+      if (prev !== 'results') { layer.classList.add('laast'); const l = layer; later(() => l.classList.remove('laast'), 1100); } // et sidste hop må ikke starte et nyt løb
       const mine = layer.querySelector('.rk.mig'); if (mine) mine.parentNode.scrollTop = mine.offsetTop - mine.parentNode.offsetTop - 48;
     },
     klar() {
@@ -338,7 +341,7 @@ export function createUI(root, handlers = {}) {
   function setPaused(v, silent) {
     if (!!v === !!paused) return;
     if (v) {
-      paused = el('div.ov.pausen', { role: 'dialog', 'aria-label': 'Pause' }, el('div.ovi', null, sign('Pause'), btn('groen.stor', icon('start'), 'Kør videre', () => setPaused(false)),
+      paused = el('div.ov.pausen', { role: 'dialog', 'aria-label': 'Pause' }, el('div.ovi', null, sign(mode === 'online' ? 'Løbet kører videre' : 'Pause'), btn('groen.stor', icon('start'), 'Kør videre', () => setPaused(false)),
         el('div.raekke', null, muteBtn(), round(icon('hjaelp'), 'Sådan gør du', openHelp), round(icon('hjem'), 'Stop løbet', () => { setPaused(false, true); call('onMenu'); }, 'roed'))));
       root.append(paused);
     } else { paused.remove(); paused = null; closeHelp(); }
@@ -419,7 +422,7 @@ export function createUI(root, handlers = {}) {
       h.cd.textContent = n === 0 ? 'KØR!' : String(n); h.cd.className = 'taael t' + n; replay(h.cd, 'vis'); h.cdT = later(() => { h.cd.className = 'taael'; }, n === 0 ? 1000 : 1100); }
   }
   function message(i, text, kind) {
-    const h = huds[i], t = performance.now(); if (!h || ((t < h.msgNext || t < h.bobEnd) && kind !== 'maal')) return; h.msgNext = t + 2000; clearTimeout(h.msgT);
+    const h = huds[i], t = performance.now(); if (!h || ((t < h.msgNext || t < h.bobEnd) && kind !== 'maal')) return; if (kind === 'maal') { h.bob.className = 'bob'; h.bobEnd = 0; } h.msgNext = t + 2000; clearTimeout(h.msgT);
     h.msg.replaceChildren(el('span', null, cleanName(text).slice(0, 40))); h.msg.className = 'msg' + (/^[a-zæøå]+$/i.test(kind || '') ? ' m-' + kind : ''); replay(h.msg, 'vis');
     h.msgT = later(() => { h.msg.className = 'msg'; }, 1300);
   }
@@ -458,7 +461,7 @@ export function createUI(root, handlers = {}) {
 
   return {
     show, hudInit, hudLayout, hud, countdown, message, hint, bubble, behind, lesson, family, savedPlayers, savedOpts, savedCourse: lbane, setMuted: (b) => setMuted(b, true), get muted() { return muted; }, get screen() { return cur; }, get paused() { return !!paused; },
-    pause: (b) => setPaused(b, true), hudClear: clearHud, help: openHelp,
+    pause: (b) => setPaused(b, true), pauseNow: () => { if (huds.length && cur === 'none' && !paused) setPaused(true); }, hudClear: clearHud, help: openHelp,
     dispose() { disposed = true; off.forEach((f) => f()); timers.forEach(clearTimeout); clearHud(); closeHelp(); if (layer) layer.remove(); },
   };
 }

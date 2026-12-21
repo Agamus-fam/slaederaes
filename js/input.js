@@ -125,7 +125,7 @@ export function createInput(element) {
       if (j && !p.pj) p.jump = true; if (it && !p.pi) p.item = true; p.pj = j; p.pi = it;
       if (btn(g, 1) || btn(g, 13) || (g.axes[1] || 0) > 0.65) duck = true;
     }
-    const f = p.own; o.drag = f ? (f.x - f.ox) / f.w : null; o.dragId = f ? f.did : 0;
+    const f = p.own; o.drag = f ? (f.x - f.ox) / f.w : null; o.dragId = f ? f.did : 0; { const v = views[i]?.rect, a = f && v && Math.abs(f.x - f.ox) > 20 ? (f.x * f.s - box().left) / box().width : 0.5; o.edge = !f || !v || Math.abs(f.x - f.ox) <= 20 ? 0 : a > v.x + v.w * 0.955 ? f.s : a < v.x + v.w * 0.045 ? -f.s : 0; if (o.edge && Math.sign(f.x - f.ox) !== o.edge) o.edge = 0; }
     o.steer = f ? 0 : Math.max(-1, Math.min(1, steer)); o.jump = p.jump; o.item = p.item; o.duck = duck;
     p.jump = p.item = false;
     return o;

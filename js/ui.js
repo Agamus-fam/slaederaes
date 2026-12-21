@@ -364,8 +364,8 @@ export function createUI(root, handlers = {}) {
       h.num = el('b', null, ''); h.of = el('small', null, ''); h.cookie = el('b', null, '0'); h.time = el('div.tid', null, '0:00');
       h.itemI = ic(''); h.item = el('button.gst.tom', { type: 'button', 'data-item': String(v.index ?? i), 'aria-label': 'Brug genstand', tabindex: '-1' }, el('span.gi', null, h.itemI, el('span.rul', null, el('span', null, [...Object.keys(ITEMS), 'snebold'].map((k) => ic(icon(k)))))), el('span.tryk', null, TOUCH ? 'Tryk' : many ? 'Tryk' : 'Mellemrum'));
       h.me = el('div.prik.jeg'); h.track = el('div.spor', null, ic(icon('maal'), 'mf'), h.me);
-      h.cd = el('div.taael'); h.msg = el('div.msg'); h.bob = el('div.bob'); h.hint = el('div.pil'); h.les = el('div.lek', { 'aria-live': 'polite' });
-      h.root = el('div.hud', null, el('div.plads-nr', null, h.num, h.of), h.time, el('div.kager', null, ic(icon('kage')), h.cookie), h.track, h.hint, h.msg, h.bob, h.cd, h.les, h.item);
+      h.cd = el('div.taael'); h.msg = el('div.msg'); h.bob = el('div.bob'); h.bag = el('div.bagv', { 'aria-hidden': 'true' }); h.hint = el('div.pil'); h.les = el('div.lek', { 'aria-live': 'polite' });
+      h.root = el('div.hud', null, el('div.plads-nr', null, h.num, h.of), h.time, el('div.kager', null, ic(icon('kage')), h.cookie), h.track, h.hint, h.msg, h.bob, h.bag, h.cd, h.les, h.item);
       placeHud(h, v, i, many); root.append(h.root); return h;
     });
     pauseBtn = round(icon('pause'), 'Pause', () => setPaused(true)); pauseBtn.classList.add('pk', many ? 'midt' : 'hj'); pauseBtn.tabIndex = -1; root.append(pauseBtn); placePause(views);
@@ -406,6 +406,12 @@ export function createUI(root, handlers = {}) {
     h.msg.replaceChildren(el('span', null, cleanName(text).slice(0, 40))); h.msg.className = 'msg' + (/^[a-zæøå]+$/i.test(kind || '') ? ' m-' + kind : ''); replay(h.msg, 'vis');
     h.msgT = later(() => { h.msg.className = 'msg'; }, 1300);
   }
+  /** Den nærmeste slæde uden for billedet, lige bag en: et ansigt i bunden, der bliver større når den nærmer sig */
+  function behind(i, o) {
+    const h = huds[i]; if (!h) return; if (!o) { if (h.bagK) { h.bagK = ''; h.bag.className = 'bagv'; } return; }
+    if (h.bagK !== o.char + o.color) { h.bagK = o.char + o.color; h.bag.replaceChildren(face(o.char)); h.bag.style.setProperty('--pc', okColor(o.color, 0)); h.bag.className = 'bagv vis'; }
+    const x = Math.round(o.x * 200) / 2, z = Math.round(clamp(1.12 - o.d / 80, 0.6, 1.1) * 20) / 20; if (h.bagX !== x) h.bag.style.left = (h.bagX = x) + '%'; if (h.bagZ !== z) h.bag.style.setProperty('--z', h.bagZ = z);
+  }
   /** Lille taleboble med portræt. Én ad gangen, og aldrig oven i en besked */
   function bubble(i, o) {
     const h = huds[i], t = performance.now(); if (!h || !o || !o.text || t < h.bobEnd || t < h.msgNext - 700) return false; h.bobEnd = t + 1700;
@@ -434,7 +440,7 @@ export function createUI(root, handlers = {}) {
   listen(window, 'resize', sizeHud); listen(window, 'orientationchange', () => later(sizeHud, 250));
 
   return {
-    show, hudInit, hudLayout, hud, countdown, message, hint, bubble, lesson, family, savedPlayers, savedOpts, savedCourse: lbane, setMuted: (b) => setMuted(b, true), get muted() { return muted; }, get screen() { return cur; }, get paused() { return !!paused; },
+    show, hudInit, hudLayout, hud, countdown, message, hint, bubble, behind, lesson, family, savedPlayers, savedOpts, savedCourse: lbane, setMuted: (b) => setMuted(b, true), get muted() { return muted; }, get screen() { return cur; }, get paused() { return !!paused; },
     pause: (b) => setPaused(b, true), hudClear: clearHud, help: openHelp,
     dispose() { disposed = true; off.forEach((f) => f()); timers.forEach(clearTimeout); clearHud(); closeHelp(); if (layer) layer.remove(); },
   };

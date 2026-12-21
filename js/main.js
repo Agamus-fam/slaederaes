@@ -149,7 +149,7 @@ function buildRace(list, seed, startAt, level = 0) {
   else if (!G.room && list.length === 1) { // helt alene: kør mod sit eget bedste løb
     R.rec = []; const g = loadGhost(store, ghostKey(course.id, level)); if (g) R.ghost = makeGhost(scene, track, g, createRacerView, idleState, q);
   }
-  R.sam = makeSamvaer(sim.racers, R.views, R.locals, ui, track.finish); R.tempo = 1; R.seatN = 0;
+  R.sam = makeSamvaer(sim.racers, R.views, R.locals, ui, track.finish); R.tempo = 1; R.seatN = 0; R.bag = R.locals.map(() => ({}));
   layout();
   for (const r of R.locals) { const c = new THREE.PerspectiveCamera(74, 1, 0.3, 900); c.userData = { s: r.s, x: r.x, y: r.y, sh: 0, fov: 74, orbit: 0 }; R.cams.push(c); R.focus.push(new THREE.Vector3()); }
   R.focusS = R.locals.map(() => 0); R.camPos = R.cams.map((c) => c.position); R.inputs = new Map(R.locals.map((r) => [r.id, { steer: 0, jump: false, duck: false, item: false }]));
@@ -270,7 +270,7 @@ function raceFrame(dt, now) {
   for (let i = 0; i < R.locals.length; i++) {
     const r = R.locals[i], h = R.hud[i]; for (let k = 0; k < sim.racers.length; k++) h.others[k].p = clamp(sim.racers[k].s / L, 0, 1);
     h.place = r.place; h.total = sim.racers.length; h.progress = clamp(r.s / L, 0, 1); h.cookies = r.cookies; h.item = r.item; h.itemRolling = r.rollT > 0; h.speed = r.speed; h.boost = r.boostT > 0; h.wrongWay = false; h.time = r.finished ? r.time : Math.max(0, t); h.finished = r.finished; h.helper = r.helper;
-    ui.hud(i, h); ui.hint(i, r.hints && !r.finished && t > 0 && (r.helper || r.s < 650) ? (r.hintKind === 'jump' && TOUCH ? 'tap' : r.hintKind) : null); if (r.s > L * 0.8 && !r.finished) last = true;
+    ui.behind?.(i, behind(R, i)); ui.hud(i, h); ui.hint(i, r.hints && !r.finished && t > 0 && (r.helper || r.s < 650) ? (r.hintKind === 'jump' && TOUCH ? 'tap' : r.hintKind) : null); if (r.s > L * 0.8 && !r.finished) last = true;
   }
   if (last !== R.intense) { R.intense = last; audio.intensity(last ? 1 : 0); }
   if (R.rec) { const r = R.locals[0], n = R.rec.length; if (t > 0 && !r.finished && t * 10 >= n) R.rec.push([+r.s.toFixed(1), +r.x.toFixed(1), +r.y.toFixed(1)]); }
@@ -279,10 +279,16 @@ function raceFrame(dt, now) {
   if (!R.results && R.locals.every((r) => r.finished)) { R.over += dt; if (R.lesson) { if (R.over > 1.6 && !R.results) { R.results = true; store('ovet', 1); ui.lesson?.(0, null); ui.show('klar'); } } else if (R.over > 3.2) showResults(R); } else if (R.results && G.room && !R.final && now - R.lastRes > 900) showResults(R);
   render(R.scene, R.cams, G.views);
 }
-// racere der kører lige mellem kameraet og spilleren skjules i den spillers billede
+// Alle slæder ses altid. Kun hvis en flyver lige ind i kameraet, springes den over i netop det billede.
 function clearView(R, i) {
-  const me = R.locals[i], tall = innerHeight * G.views[i].rect.h > innerWidth * G.views[i].rect.w;
-  for (const r of R.sim.racers) { const d = me.s - r.s; R.views.get(r.id).v.group.visible = r === me || me.finished || !(d > 1.2 && d < (tall ? 11 : 8.8) && Math.abs(r.x - me.x) < 1 + d * 0.16); }
+  const me = R.locals[i], c = R.cams[i].position; for (const r of R.sim.racers) { const g = R.views.get(r.id).v.group; g.visible = r === me || me.finished || g.position.distanceToSquared(c) > 6.5; }
+}
+/** Hvem er lige bag mig, men uden for billedet? Vises som et lille ansigt i bunden */
+const hak = new THREE.Vector3();
+function behind(R, i) {
+  const me = R.locals[i]; if (me.finished || R.t < 1) return null; let b = null, bd = 45;
+  for (const r of R.sim.racers) { const d = me.s - r.s; if (r === me || r.finished || r.away || d < 1 || d > bd) continue; const o = R.views.get(r.id); hak.copy(o.v.group.position).project(R.cams[i]); if (d < 14 && hak.z < 1 && hak.y > -1.02 && Math.abs(hak.x) < 1) continue; bd = d; b = r; }
+  if (!b) return null; const o = R.bag[i]; o.char = b.char; o.color = b.color; o.name = b.name; o.d = bd; o.x = clamp(0.5 + (b.x - me.x) * 0.05, 0.14, R.cams.length > 1 ? 0.3 : 0.66); return o;
 }
 function render(scene, cams, views) {
   const W = innerWidth, H = innerHeight; renderer.setScissorTest(views.length > 1);

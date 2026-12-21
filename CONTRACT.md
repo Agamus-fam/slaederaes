@@ -1,4 +1,6 @@
 # SLÆDERÆS: contract between modules
+
+> Opdateret 21-12-2026: Retningen er "Jeres egen familie og by". Nye dele: js/samvaer.js (blikke, vink, taleboble), js/kode.js (QR og fem tal), js/world-hjem.js (bålet hjemme), js/racers-family*.js (familiefigurer). Sandheden er koden; dele af teksten herunder er ældre.
 3D family sled race (Danish, kids 4+, mostly iPhone Safari). Race down from the mountain, through a living town, first across the line wins.
 Look: a hand-made toy town inside a snow globe. Rounded chunky low-poly shapes, saturated candy/Danish house colours (red, ochre, teal, pink), clean blue-shadowed snow, warm glowing windows, string lights, smoke, big readable silhouettes. Must look like a polished commercial kids' game, not programmer art. All player-visible text in natural Danish with æøå. Never emoji. No copyrighted characters or tunes.
 

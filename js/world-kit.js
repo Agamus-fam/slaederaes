@@ -72,12 +72,12 @@ export function atlas() {
   });
   SHOPS.forEach((t, i) => sign('skilt' + i, t, ['#b32f2b', '#17545c', '#7a3f8f', '#2c6b45', '#8a4a24'][i % 5], '#fff0c4'));
   sign('START', 'START', '#d9302c', '#fff6dc', 420, 104); sign('MAAL', 'MÅL', '#d9302c', '#fff6dc', 420, 104); sign('BAGERI', 'BAGERI', '#8c3f1e', '#ffe3a0', 420, 104);
-  sign('TIVOLI', 'TIVOLI', '#6b2a93', '#ffe08a', 250, 60);
+  sign('TIVOLI', 'TIVOLI', '#6b2a93', '#ffe08a', 250, 60); sign('KLAR', 'KLAR!', '#8c5a34', '#fff0c4', 250, 60); sign('VORES', 'VORES SNEMAND', '#8c5a34', '#fff0c4', 250, 60);
   cell('flag', 74, 56, (w, h) => { g.fillStyle = '#d2202f'; g.fillRect(-2, -2, w + 4, h + 4); g.fillStyle = '#fff'; g.fillRect(24, -2, 9, h + 4); g.fillRect(-2, h / 2 - 4.5, w + 4, 9); });
   cell('pil', 104, 104, (w, h) => { g.fillStyle = '#ffcf2b'; g.fillRect(-2, -2, w + 4, h + 4); g.strokeStyle = '#d2282e'; g.lineWidth = 24; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); g.moveTo(36, 22); g.lineTo(70, 52); g.lineTo(36, 82); g.stroke(); });
   cell('ur', 104, 104, (w) => { g.fillStyle = '#d9a93a'; g.fillRect(-2, -2, w + 4, w + 4); circ(52, 52, 46, '#fff8e4'); for (let i = 0; i < 12; i++) circ(52 + Math.sin(i * Math.PI / 6) * 36, 52 - Math.cos(i * Math.PI / 6) * 36, 3.4, '#3a2c50'); g.strokeStyle = '#3a2c50'; g.lineCap = 'round'; g.lineWidth = 7; g.beginPath(); g.moveTo(52, 52); g.lineTo(38, 34); g.stroke(); g.lineWidth = 5; g.beginPath(); g.moveTo(52, 52); g.lineTo(52, 20); g.stroke(); });
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  return atlasShared = tex;
+  if (cy + rowH > S) console.warn('atlas fuldt', cy + rowH); return atlasShared = tex;
 }
 
 /* ---------- materialer ---------- */

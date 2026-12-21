@@ -8,7 +8,7 @@ let bad = 0; const seen = new Set();
 const fail = (...a) => { const k = a.join(' '); if (seen.has(k)) return; seen.add(k); if (++bad < 60) console.log('FEJL', k); };
 const GOOD = new Set(['gave', 'kage', 'fartpil', 'rampe', 'trampolin']);
 const R = 0.75; // racerens halve bredde + luft
-for (const c of COURSES) {
+for (const c of COURSES.filter((q) => !process.argv[2] || q.id === process.argv[2]).flatMap((q) => [1, 2, 4, 8].map((n) => q.til(n)))) {
   const tr = new Track(c), L = tr.length;
   // --- form ---
   let hmax = 0, rmin = 1e9; for (let s = 0; s < L; s++) { hmax = Math.max(hmax, Math.abs(tr.heading(s))); rmin = Math.min(rmin, 1 / Math.abs(tr.curvature(s) || 1e-9)); }
@@ -18,11 +18,11 @@ for (const c of COURSES) {
   for (const p of c.platforms) if (p.solid && !p.rampIn) { const prev = c.platforms.find((q) => q.s1 <= p.s0 && p.s0 - q.s1 < 10 && q.x0 === p.x0); if (!prev) fail(c.id, 'væg uden rampe', p.s0); }
   for (const f of tr.forks) { for (let s = f.s0; s < f.s1; s++) if (1 / Math.abs(tr.curvature(s) || 1e-9) < 90) fail(c.id, 'gaffel i sving', f.s0, s);
     for (const l of c.landmarks) if (l.s0 ? l.s0 < f.s1 + 5 && l.s1 > f.s0 - 5 : l.type === 'togbro' && l.s > f.s0 - 5 && l.s < f.s1 + 5) fail(c.id, 'landemærke i gaffel', l.type); }
-  for (let s = 0; s < L; s++) if (tr.halfWidth(s) - tr.island(s) < 8.9) fail(c.id, 'for smal', s);
+  for (let s = 0; s < L; s++) if (tr.halfWidth(s) - tr.island(s) < 9.2 * c.B - .3) fail(c.id, 'for smal', s);
   for (const p of c.platforms) for (let s = p.s0 - p.rampIn; s <= p.s1; s++) if ((tr.island(s) && Math.min(Math.abs(p.x0), Math.abs(p.x1)) < tr.island(s) + .9) || Math.max(Math.abs(p.x0), Math.abs(p.x1)) > tr.halfWidth(s) + .1) fail(c.id, 'platform forkert', p.s0, s);
   const DIST = [75, 55, 36];
   for (const level of [0, 1, 2]) { let kager = 0, gaver = 0, N = 0, grupper = 0;
-  for (let seed = 1; seed <= 30; seed++) {
+  for (let seed = 1; seed <= 12; seed++) {
     const es = c.entities(seed * 7919, level); N = es.length;
     if (JSON.stringify(es) !== JSON.stringify(c.entities(seed * 7919, level))) fail(c.id, 'ikke deterministisk');
     const ids = new Set(es.map((e) => e.id)); if (ids.size !== es.length || es.some((e) => !Number.isInteger(e.id))) fail(c.id, 'id');

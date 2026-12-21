@@ -1,0 +1,7 @@
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');(async()=>{const out=process.argv[2];const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:390,height:700}});p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,400)));p.on('console',m=>{if(!/GL Driver/.test(m.text()))console.log(m.text().slice(0,300))});await p.goto('http://localhost:8123/test/world.html');await p.waitForFunction('window.ready');const im=[];const g=async()=>im.push(await p.evaluate(()=>document.querySelector('canvas').toDataURL()));
+const f=async(js)=>{await p.evaluate(js);await g()};
+await f('load("menu");snow(10);shot()');await f('snow(4);shot()');await f('snow(0);shot()');
+for(const w of [8.5,13.4]){await f(`wide(0,${w});snow(10);shot(8)`);await f('shot(fin()[0]-6)');await f('shot(fin()[0]+12,2)');}
+await f('practice();shot(10)');await f('shot(230)');await f('snow(6);shot(fin()[0]-14)');
+await f('wide(0,13.4);shot(1068)');await f('shot(1512)');await f('wide(1,13.4);shot(555)');await f('wide(2,13.4);shot(905)');await f('snow(10);const _=fin()[0];look(_+18,6,4,_+26,19,4)');await f('look(fin()[0]+18,6,4,fin()[0]+26,19,4)').catch(()=>{});
+await p.setViewportSize({width:1950,height:700*Math.ceil(im.length/5)});await p.setContent('<body style="margin:0;display:flex;flex-wrap:wrap">'+im.map(i=>'<img src="'+i+'" style="width:390px;display:block">').join(''));await p.screenshot({path:out});await b.close()})();

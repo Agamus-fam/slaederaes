@@ -1,6 +1,6 @@
 // Lader computeren køre hver bane mange gange og måler tid, styrt og om nogen sidder fast.
 import { Track } from '../js/track.js'; import { Sim } from '../js/sim.js'; import { COURSES } from '../js/courses.js';
-for (const c of COURSES) for (const level of [0, 1, 2]) { const tr = new Track(c); let all = [], cr = {}, stuck = 0, plats = 0, lazy = [], lz = {};
+const N = +(process.argv[2] || 8); for (const c of COURSES.map((q) => q.til(N))) for (const level of [0, 1, 2]) { const tr = new Track(c); let all = [], cr = {}, stuck = 0, plats = 0, lazy = [], lz = {};
   let hold = 0; for (let seed = 1; seed <= 6; seed++) {
     const ents = c.entities(seed, level); const sim = new Sim(tr, ents, seed, (k, r, d) => { const key = r.id === 'lazy' ? lz : cr; key[k] = (key[k] || 0) + 1; if (k === 'crash' && r.id !== 'lazy') { const n = 'c:' + (d?.e?.type || 'platform'); cr[n] = (cr[n] || 0) + 1; } }, level);
     for (let i = 0; i < 6; i++) sim.add({ id: 'b' + i, kind: 'bot', skill: i / 5, x: i * 1.7 - 4, s: 6, seed: seed * 31 + i, speed: 9 });

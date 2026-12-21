@@ -1,6 +1,6 @@
 // Al DOM: menuer, HUD, pause, resultater. Tegningerne kommer fra icons.js.
 import { CHARACTERS, SLEDS, PLAYER_COLORS, ITEMS, clamp } from './defs.js';
-import { icon, charIcon, sledIcon, coursePic, logo, helpPic, hintPic, seatPic, crowdPic } from './icons.js';
+import { icon, charIcon, sledIcon, coursePic, logo, helpPic, hintPic, seatPic, crowdPic, lessonPic, keyPic } from './icons.js';
 
 const NAMES = ['Kaptajn Kælk', 'Fru Fnug', 'Sne-Sofus', 'Mormor Turbo', 'Bobslæde-Bo', 'Pebernødde-Per', 'Hop-Hanne', 'Onkel Overhal', 'Tante Tø', 'Luffe-Lars', 'Isen Ib', 'Glide-Gerda', 'Vante-Viggo', 'Kælke-Karla', 'Rutsje-Rasmus', 'Søren Snefnug', 'Fru Fuld Fart', 'Hr. Hopla', 'Frosne Frode', 'Lyn-Lone'];
 const KEY = 'slaederaes.v1', NAME_MAX = 16;
@@ -27,6 +27,9 @@ const ic = (s, cls = '') => el('i' + (cls ? '.' + cls : ''), { svg: s });
 export function createUI(root, handlers = {}) {
   let cur = 'none', data = {}, layer = null, iconFn = null, muted = !!load().muted, disposed = false;
   let huds = [], mode = '', paused = null, helpEl = null, pauseBtn = null;
+  let lessons = [], skipBtn = null, itemTaught = 0, lastDone = null;
+  const TOUCH = navigator.maxTouchPoints > 0 || !(window.matchMedia && matchMedia('(pointer:fine)').matches), PHONE = TOUCH && Math.min(screen.width, screen.height) < 600;
+  const SAME = PHONE ? 'Samme telefon' : 'Samme skærm', OWN = PHONE ? 'Hver sin telefon' : 'Hver sin skærm';
   const off = [], timers = new Set();
   const later = (f, ms) => { const t = setTimeout(() => { timers.delete(t); f(); }, ms); timers.add(t); return t; };
   const call = (n, ...a) => { const f = handlers[n]; return f ? f(...a) : undefined; };
@@ -78,7 +81,7 @@ export function createUI(root, handlers = {}) {
   const fixOpts = (o) => { o = o || {}; const b = Number.isFinite(+o.bots) ? +o.bots : 3; return { bots: BOTS.reduce((a, n) => (Math.abs(n - b) < Math.abs(a - b) ? n : a), 0), level: [0, 1, 2].includes(o.level) ? o.level : 0 }; };
   const savedOpts = () => fixOpts(load().opts);
   // Antal modstandere og fart som billeder. locked: kun til at se på
-  function optsRow(src, locked) {
+  function optsRow(src, locked, title = 'Hvor mange kører med?') {
     const o = fixOpts(src || savedOpts());
     const group = (key, title, items) => {
       const bs = items.map(([v, pic, text, label]) => el('button.op', { type: 'button', disabled: locked, 'aria-label': label || text, 'aria-pressed': String(o[key] === v), on: () => {
@@ -86,7 +89,7 @@ export function createUI(root, handlers = {}) {
       } }, ic(pic), el('span', null, text)));
       return el('div.grp.g-' + key, { role: 'group', 'aria-label': title }, el('div.lbl', null, title), el('div.ops', null, bs));
     };
-    return el('div.valgene' + (locked ? '.laast' : ''), null, group('bots', 'Hvor mange kører med?', BOTS.map((n) => [n, crowdPic(n), String(n), n + (n === 1 ? ' modstander' : ' modstandere')])),
+    return el('div.valgene' + (locked ? '.laast' : ''), null, group('bots', title, BOTS.map((n) => [n, crowdPic(n), String(n), n + (n === 1 ? ' modstander' : ' modstandere')])),
       group('level', 'Fart', SPEED.map(([i, t], n) => [n, icon(i), t])));
   }
   if (load().opts) later(() => call('onOpts', savedOpts()), 0);
@@ -111,24 +114,22 @@ export function createUI(root, handlers = {}) {
         el('div.hjoerne', null, muteBtn(), round(icon('hjaelp'), 'Sådan gør du', openHelp)),
         el('div.knapper', null,
           btn('stor.roed', icon('kor'), 'Kør nu', () => call('onQuick')),
-          btn('gul', icon('sammen'), 'Sammen her', () => show('local')),
-          btn('blaa', icon('hversin'), 'Hver sin skærm', () => call('onOnline'))));
+          el('div.flere', null, el('span', null, 'Kør sammen')),
+          btn('gul', icon('sammen'), SAME, () => show('local')),
+          btn('blaa', icon('hversin'), OWN, () => call('onOnline'))));
     },
-    local() {
-      const wide = innerWidth > innerHeight; let face2 = data.face ?? !wide;
-      const cards = el('div.pladser');
-      const seg = [false, true].map((f) => el('button.valg', { type: 'button', on: () => { snd('vaelg'); face2 = f; draw(); } }, ic(seatPic(2, f)), el('span', null, f ? 'Over for hinanden' : 'Ved siden af')));
-      const draw = () => {
-        seg.forEach((b, i) => { b.classList.toggle('on', !!i === face2); b.setAttribute('aria-pressed', !!i === face2); });
-        cards.replaceChildren(...[2, 3, 4].map((n) => btn(['', '', 'roed', 'gul', 'blaa'][n] + '.plads', seatPic(n, face2), String(n), () => call('onLocal', n, face2), { label: n + ' spillere' })));
-      };
-      draw();
-      mount('local', el('div.top', null, round(icon('tilbage'), 'Tilbage', () => show('title')), sign('Hvor mange er I?')), el('div.midt', null, cards), el('div.bakke', null, el('div.lbl', null, 'Hvordan sidder I?'), el('div.to', null, seg)));
+    local() { // to små valg, ét ad gangen: hvor mange, og hvordan I sidder
+      const n = data.n, port = innerHeight > innerWidth, c = ['', '', 'roed', 'gul', 'blaa'];
+      mount('local', el('div.top', null, round(icon('tilbage'), 'Tilbage', () => (n ? show('local') : show('title'))), sign(n ? 'Hvordan sidder I?' : 'Hvor mange er I?')),
+        el('div.midt', null, el('div.pladser' + (n ? '.sid' : ''), null, n
+          ? [true, false].map((f) => btn((f ? 'gul' : 'blaa') + '.plads', seatPic(n, f, port), f ? 'Over for hinanden' : 'Ved siden af', () => call('onLocal', n, f)))
+          : [2, 3, 4].map((k) => btn(c[k] + '.plads.antal', crowdPic(k), String(k), () => show('local', { n: k }), { label: k + ' spillere' })))));
     },
     setup() {
       const max = Math.max(1, data.max || (data.players ? data.players.length : 1)), base = savedPlayers(Math.max(max, (data.players || []).length || 1));
       const ps = base.map((b, i) => { const p = (data.players || [])[i] || {}; const o = { ...b, ...p };
         o.name = cleanName(p.name).trim() || b.name; o.char = CH.has(p.char) ? p.char : b.char; o.sled = SL.has(p.sled) ? p.sled : b.sled; o.helper = p.helper ?? b.helper; o.color = okColor(p.color, i); return o; });
+      const fromLobby = prev === 'lobby', before = ps.map((o) => ({ ...o }));
       let idx = clamp(data.index || 0, 0, ps.length - 1), tab = 'char';
       const step = () => {
         const p = ps[idx], many = ps.length > 1;
@@ -147,10 +148,10 @@ export function createUI(root, handlers = {}) {
           tabs.forEach((t, i) => t.setAttribute('aria-selected', String((i ? 'sled' : 'char') === tab)));
         };
         const tabs = [['char', 'hue', 'Figur'], ['sled', 'slaede', 'Slæde']].map(([k, i, t]) => el('button.fane', { type: 'button', role: 'tab', on: () => { tab = k; snd('klik'); draw(); } }, ic(icon(i)), el('span', null, t)));
-        const help = el('button.hjaelp', { type: 'button', 'aria-pressed': String(!!p.helper), on: () => { p.helper = !p.helper; snd('vaelg'); help.setAttribute('aria-pressed', String(p.helper)); } }, ic(icon('hjaelper')), el('span', null, 'Hjælp mig'), ic(icon('ok'), 'flue'));
-        const done = () => { if (!p.name) p.name = pick(NAMES); savePlayers(ps); if (idx < ps.length - 1) { idx++; tab = 'char'; step(); } else call('onSetupDone', ps.map((o) => ({ ...o }))); };
+        const help = el('button.hjaelp', { type: 'button', 'aria-pressed': String(!!p.helper), on: () => { p.helper = !p.helper; snd('vaelg'); help.setAttribute('aria-pressed', String(p.helper)); } }, ic(icon('hjaelper')), el('span', null, 'Slæden hjælper mig'), ic(icon('ok'), 'flue'));
+        const done = () => { if (!p.name) p.name = pick(NAMES); savePlayers(ps); if (idx < ps.length - 1) { idx++; tab = 'char'; step(); } else { lastDone = ps.map((o) => ({ ...o })); call('onSetupDone', ps.map((o) => ({ ...o }))); } };
         mount('setup',
-          el('div.top', null, round(icon('tilbage'), 'Tilbage', () => { if (idx > 0) { idx--; step(); } else leave('onTitle'); }),
+          el('div.top', null, round(icon('tilbage'), 'Tilbage', () => { if (idx > 0) { idx--; step(); } else if (fromLobby) call('onSetupDone', before); else leave('onTitle'); }),
             el('label.navn', { css: { '--pc': p.color } }, many && el('b.nr', null, String(idx + 1)), inp, el('button.tern', { type: 'button', 'aria-label': 'Nyt navn', on: () => { let n; do n = pick(NAMES); while (n === p.name); p.name = n; inp.value = n; snd('vaelg'); } }, ic(icon('terning'))))),
           el('div.fri', null, help, title),
           el('div.bakke', null, el('div.faner', { role: 'tablist' }, tabs), grid, btn('groen.stor', icon(idx < ps.length - 1 ? 'frem' : 'ok'), idx < ps.length - 1 ? 'Næste spiller' : 'Klar!', done)));
@@ -160,20 +161,20 @@ export function createUI(root, handlers = {}) {
     },
     course() {
       const cs = data.courses || [];
-      mount('course', el('div.top', null, round(icon('tilbage'), 'Tilbage', () => leave('onTitle')), sign('Vælg en bane')),
+      mount('course', el('div.top', null, round(icon('tilbage'), 'Tilbage', () => (lastDone ? show('setup', { players: lastDone, index: lastDone.length - 1, max: lastDone.length }) : leave('onTitle'))), sign('Vælg en bane')),
         el('div.baner.scroll', null, cs.map((c, i) => courseCard(c, i, () => call('onCourse', c.id))),
           data.canCup !== false && el('button.bane.pok', { type: 'button', on: () => { snd('klik'); call('onCourse', 'cup'); } }, el('span.bil', null, ic(icon('pokal'))), el('span.bn', null, 'Pokalen'), el('span.bu', null, 'Kør alle tre baner'))),
         el('div.bakke', null, optsRow(data.opts)));
     },
     online() {
       const st = data.status || 'connecting', rooms = data.rooms || [], ready = st === 'ready';
-      const msg = { connecting: data.web ? 'Samler holdet' : 'Leder efter venner', unavailable: 'Det virker ikke her. Prøv “Sammen her”.', offline: 'Der er ingen forbindelse. Tjek nettet.' }[st];
-      mount('online', el('div.top', null, round(icon('tilbage'), 'Tilbage', () => leave('onLeave')), sign('Hver sin skærm')),
+      const msg = { connecting: data.web ? 'Samler holdet' : 'Leder efter venner', unavailable: 'Det virker ikke her. Prøv “' + SAME + '”.', offline: 'Der er ingen forbindelse. Tjek nettet.' }[st];
+      mount('online', el('div.top', null, round(icon('tilbage'), 'Tilbage', () => leave('onLeave')), sign(OWN)),
         el('div.panel.scroll', null,
           msg ? el('div.besked' + (st === 'connecting' ? '.venter' : ''), null, ic(icon('hversin')), el('p', null, msg)) :
           rooms.length ? rooms.map((r) => { const full = r.count >= r.max; return el('button.rum', { type: 'button', disabled: full || r.racing, on: () => { snd('klik'); call('onJoinRoom', r.id); } }, ic(icon('slaede')), el('span.rn', null, cleanName(r.name) || 'Slædehold'), el('span.ra', null, r.racing ? 'Kører nu' : full ? 'Fuldt' : `${+r.count || 0} af ${+r.max || 0}`)); }) :
           el('div.besked', null, ic(icon('hversin')), el('p', null, 'Ingen hold endnu. Start et, så kan de andre komme med.'))),
-        el('div.bund', null, ready ? btn('groen.stor', icon('plus'), 'Start et hold', () => call('onCreateRoom')) : st !== 'connecting' && btn('gul.stor', icon('sammen'), 'Sammen her', () => show('local'))));
+        el('div.bund', null, ready ? btn('groen.stor', icon('plus'), 'Start et hold', () => call('onCreateRoom')) : st !== 'connecting' && btn('gul.stor', icon('sammen'), SAME, () => show('local'))));
     },
     lobby() {
       const ps = data.players || [], h = !!data.isHost, cs = data.courses || lastCourses, c = data.cup ? 'cup' : data.course;
@@ -184,25 +185,38 @@ export function createUI(root, handlers = {}) {
         el('div.bakke', null,
           cs.length > 0 && el('div.minib', null, cs.map((x) => el('button.mb', { type: 'button', disabled: !h, 'aria-pressed': String(c === x.id), on: () => choose(x.id) }, ic(coursePic(x.theme)), el('span', null, x.name))),
             el('button.mb.pk', { type: 'button', disabled: !h, 'aria-pressed': String(c === 'cup'), on: () => choose('cup') }, ic(icon('pokal')), el('span', null, 'Pokalen'))),
-          optsRow(data.opts, !h),
+          optsRow(data.opts, !h, 'Hvor mange ekstra?'),
           h ? el('div.raekke', null, btn('groen.stor', icon('start'), 'Kør!', () => call('onLobbyStart'))) :
             el('div.vent', null, el('span', null, 'Vi venter på, at holdet kører'))));
     },
     results() {
       const rows = (data.rows || []).slice().sort((a, b) => (a.place || 99) - (b.place || 99)), cup = data.cup, final = !!data.final;
       const me = rows.find((r) => r.me), solo = rows.filter((r) => r.me).length === 1;
-      const head = final && cup ? 'Pokalen er kørt!' : solo && me && me.place === 1 ? 'Du vandt!' : solo && me ? `Du blev nummer ${me.place}` : 'I mål!';
+      const one = rows.length === 1, head = one && !cup ? (data.rekord === true ? 'Ny bedste tid!' : 'I mål!') : final && cup ? 'Pokalen er kørt!' : solo && me && me.place === 1 ? 'Du vandt!' : solo && me ? `Du blev nummer ${me.place}` : 'I mål!';
       const pts = (r) => (cup && r.total != null ? `${r.total} point` : fmtTime(r.time));
-      const pod = [1, 0, 2].map((k) => rows[k] && el('div.pod.p' + (k + 1) + (rows[k].me ? '.mig' : ''), { css: { '--pc': okColor(rows[k].color, k) } }, k === 0 && ic(icon(final && cup ? 'pokal' : 'krone'), 'top1'), face(rows[k].char), el('span.pn', null, cleanName(rows[k].name)), el('div.trin', null, el('b', null, String(k + 1)), el('small', null, pts(rows[k])))));
-      const next = data.canContinue && !final;
-      mount('results', el('div.top.c', null, sign(head), cup && el('div.lob', null, `Bane ${cup.race} af ${cup.of}`)),
-        el('div.podie', null, pod),
-        el('div.bakke', null, rows.length > 3 && el('div.liste.scroll', null, rows.slice(3).map((r, i) => el('div.rk' + (r.me ? '.mig' : ''), { css: { '--pc': okColor(r.color, i + 3) } }, el('b', null, String(r.place || i + 4)), face(r.char), el('span', null, cleanName(r.name)), el('small', null, pts(r))))),
-          data.waiting ? el('div.raekke', null, round(icon('hjem'), 'Til forsiden', () => call('onMenu')), el('div.vent', null, el('span', null, 'Venter på de andre'))) :
-          el('div.raekke', null, round(icon('hjem'), 'Til forsiden', () => call('onMenu')), next ? btn('groen.stor', icon('frem'), 'Næste bane', () => call('onNext')) : btn('groen.stor', icon('igen'), 'Kør igen', () => call('onAgain')))));
+      const pod = [1, 0, 2].map((k) => rows[k] && el('div.pod.p' + (k + 1) + (rows[k].me ? '.mig' : ''), { css: { '--pc': okColor(rows[k].color, k) } }, k === 0 && !one && ic(icon(final && cup ? 'pokal' : 'krone'), 'top1'), face(rows[k].char), el('span.pn', null, cleanName(rows[k].name)), el('div.trin', null, !one && el('b', null, String(k + 1)), el('small', null, pts(rows[k])))));
+      const next = data.canContinue && !final, guestWait = !data.waiting && cup && !final && !data.canContinue;
+      mount('results', el('div.top.c', null, sign(head), data.rekord === true && !(one && !cup) && el('div.lob.rek', null, 'Ny bedste tid!'), cup && el('div.lob', null, `Bane ${cup.race} af ${cup.of}`)),
+        el('div.podie' + (one ? '.ene' : ''), null, pod),
+        el('div.bakke' + (data.snemand ? '.medsne' : ''), null, snowman(data.snemand), rows.length > 3 && el('div.liste.scroll', null, rows.slice(3).map((r, i) => el('div.rk' + (r.me ? '.mig' : ''), { css: { '--pc': okColor(r.color, i + 3) } }, el('b', null, String(r.place || i + 4)), face(r.char), el('span', null, cleanName(r.name)), el('small', null, pts(r))))),
+          data.waiting || guestWait ? el('div.raekke', null, round(icon('hjem'), 'Til forsiden', () => call('onMenu')), el('div.vent', null, el('span', null, guestWait ? 'Værten starter næste bane' : 'Venter på de andre'))) :
+          el('div.raekke', null, round(icon('hjem'), 'Til forsiden', () => call('onMenu')), next ? btn('groen.stor', icon('frem'), 'Næste bane', () => call('onNext')) : btn('groen.stor', icon('igen'), 'Kør igen', () => call('onAgain')), !next && round(icon('bane'), 'Vælg en anden bane', () => call('onNext')))));
+      const mine = layer.querySelector('.rk.mig'); if (mine) mine.parentNode.scrollTop = mine.offsetTop - mine.parentNode.offsetTop - 48;
+    },
+    klar() {
+      mount('klar', el('div.top.c', null, sign('Nu kan du køre!')),
+        el('div.kan', null, ['styr', 'hop', 'duk', 'gave'].map((k) => el('div.kanp', null, ic(TOUCH ? lessonPic(k) : keyPic(k)), ic(icon('ok'), 'kf')))),
+        el('div.bund', null, btn('groen.stor', icon('hue'), 'Vælg din figur', () => call('onPracticeDone'))));
     },
     none() { if (layer) layer.remove(); layer = null; },
   };
+  // Familiens snemand: peberkagerne samles på tværs af løb
+  function snowman(o) {
+    if (!o || typeof o !== 'object') return null;
+    const n = (v) => Math.max(0, Math.round(+v || 0)), a = n(o.after), g = Math.max(1, n(o.goal)), pct = (v) => clamp((v / g) * 100, 0, 100) + '%', nyt = typeof o.nyt === 'string' && o.nyt;
+    const text = nyt ? `Ny del til familiens snemand: ${cleanName(nyt)}!` : `I alt ${a} ${a === 1 ? 'pebernød' : 'pebernødder'}.` + (o.name ? ` Næste: ${cleanName(o.name)}` : '');
+    return el('div.sne' + (nyt ? '.nyt' : ''), null, ic(charIcon('snemand')), el('div.snt', null, el('span', null, text), el('div.snb', null, el('div', { css: { '--fra': nyt ? '0%' : pct(n(o.before)), '--til': nyt ? '100%' : pct(a) } }))));
+  }
   let lastCourses = [];
   /** Telefonens egen delemenu, ellers kopieres linket */
   async function invite(url) {
@@ -213,7 +227,7 @@ export function createUI(root, handlers = {}) {
   const courseCard = (c, i, fn) => el('button.bane', { type: 'button', on: () => { snd('klik'); fn(); } }, el('span.bil', null, ic(coursePic(c.theme))), el('span.bn', null, c.name), c.tagline && el('span.bu', null, c.tagline));
 
   // Lister fra nettet kan komme mens et barn trykker: vent til fingeren er løftet, og spring ens data over
-  let pressing = false, queued = null, lastJson = '';
+  let prev = 'none', pressing = false, queued = null, lastJson = '';
   const LIVE = { online: 1, lobby: 1, results: 1 };
   listen(window, 'pointerdown', () => { pressing = true; }, true);
   for (const n of ['pointerup', 'pointercancel', 'blur']) listen(window, n, () => { pressing = false; later(() => { if (queued && !pressing) { const q = queued; queued = null; if (cur === q[0]) show(...q); } }, 60); }, true);
@@ -234,7 +248,7 @@ export function createUI(root, handlers = {}) {
     // bevar rulning når en liste opdateres
     const sc = cur === name && layer ? [...layer.querySelectorAll('.scroll')].map((s) => s.scrollTop) : null;
     data = d || {}; if (data.courses) lastCourses = data.courses;
-    const same = cur === name; cur = name; closeHelp();
+    const same = cur === name; prev = cur; cur = name; closeHelp();
     if (name !== 'none') clearHud();
     screens[name]();
     if (layer) { layer.classList.toggle('ro', same); if (sc) layer.querySelectorAll('.scroll').forEach((s, i) => { s.scrollTop = sc[i] || 0; }); }
@@ -245,7 +259,7 @@ export function createUI(root, handlers = {}) {
     if (helpEl) return;
     helpEl = el('div.ov.hjaelpen', { role: 'dialog', 'aria-label': 'Sådan gør du' }, el('div.ovi', null, sign('Sådan gør du'),
       el('div.trek', null, [['styr', 'Træk og styr'], ['op', 'Tryk og hop'], ['ned', 'Ned og duk']].map(([k, t]) => el('figure', null, ic(helpPic(k)), el('figcaption', null, t)))),
-      btn('groen.stor', icon('ok'), 'Forstået', closeHelp)));
+      el('div.raekke.hk', null, cur === 'title' && btn('blaa', icon('kor'), 'Prøv øvebakken', () => { closeHelp(); call('onPractice'); }), btn('groen.stor', icon('ok'), 'Forstået', closeHelp))));
     root.append(helpEl);
   }
   function closeHelp() { if (helpEl) { helpEl.remove(); helpEl = null; } }
@@ -260,7 +274,7 @@ export function createUI(root, handlers = {}) {
   }
 
   // ---------- HUD ----------
-  function clearHud() { for (const h of huds) h.root.remove(); huds = []; if (pauseBtn) { pauseBtn.remove(); pauseBtn = null; } if (paused) { paused.remove(); paused = null; } }
+  function clearHud() { lessons.forEach((x) => clearTimeout(x && x.t)); lessons = []; if (skipBtn) { skipBtn.remove(); skipBtn = null; } for (const h of huds) h.root.remove(); huds = []; if (pauseBtn) { pauseBtn.remove(); pauseBtn = null; } if (paused) { paused.remove(); paused = null; } }
   function sizeHud() {
     const W = root.clientWidth || innerWidth, H = root.clientHeight || innerHeight;
     for (const h of huds) {
@@ -276,7 +290,8 @@ export function createUI(root, handlers = {}) {
     const near = (a) => Math.abs(a - 0.5) < 0.01, L = near(r.x), R = near(r.x + r.w), T = near(r.y), B = near(r.y + r.h);
     const corner = many && (L || R) && (T || B) ? (v.rotated ? (T ? 'b' : 't') + (L ? 'r' : 'l') : (T ? 't' : 'b') + (L ? 'l' : 'r')) : '';
     h.v = { ...h.v, ...v }; for (const k in css) h.root.style.setProperty(k, css[k]);
-    h.root.className = 'hud' + (many ? ' delt' : '') + (v.rotated ? ' rot' : '') + (corner ? ' c-' + corner : '') + (mode === 'solo' ? ' solo' : '');
+    h.root.className = 'hud' + (many ? ' delt' : '') + (v.rotated ? ' rot' : '') + (corner ? ' c-' + corner : '') + (mode === 'solo' ? ' solo' : mode === 'ove' ? ' ove' : '');
+    if (h.itemOn) h.root.classList.add('har-gave'); if (h.lk) h.root.classList.add('l-' + h.lk);
     h.last.place = h.last.total = -1; h.last.fin = h.last.boost = null;
   }
   // Pauseknappen må aldrig ligge oven på en racer: midt på skærmen, eller på grænsen ved tre striber
@@ -292,13 +307,14 @@ export function createUI(root, handlers = {}) {
     huds = views.map((v, i) => {
       const h = { v, last: { place: -1, total: -1, cookies: -1, item: undefined, roll: null, pp: -1, sec: -1, boost: null, fin: null }, dots: [], msgNext: 0, hintK: null, msgT: 0, cdT: 0 };
       h.num = el('b', null, ''); h.of = el('small', null, ''); h.cookie = el('b', null, '0'); h.time = el('div.tid', null, '0:00');
-      h.itemI = ic(''); h.item = el('button.gst.tom', { type: 'button', 'data-item': String(v.index ?? i), 'aria-label': 'Brug genstand', tabindex: '-1' }, el('span.gi', null, h.itemI, el('span.rul', null, el('span', null, [...Object.keys(ITEMS), 'snebold'].map((k) => ic(icon(k)))))));
+      h.itemI = ic(''); h.item = el('button.gst.tom', { type: 'button', 'data-item': String(v.index ?? i), 'aria-label': 'Brug genstand', tabindex: '-1' }, el('span.gi', null, h.itemI, el('span.rul', null, el('span', null, [...Object.keys(ITEMS), 'snebold'].map((k) => ic(icon(k)))))), el('span.tryk', null, TOUCH ? 'Tryk' : many ? 'Tryk' : 'Mellemrum'));
       h.me = el('div.prik.jeg'); h.track = el('div.spor', null, ic(icon('maal'), 'mf'), h.me);
-      h.cd = el('div.taael'); h.msg = el('div.msg'); h.hint = el('div.pil');
-      h.root = el('div.hud', null, el('div.plads-nr', null, h.num, h.of), h.time, el('div.kager', null, ic(icon('kage')), h.cookie), h.track, h.hint, h.msg, h.cd, h.item);
+      h.cd = el('div.taael'); h.msg = el('div.msg'); h.hint = el('div.pil'); h.les = el('div.lek', { 'aria-live': 'polite' });
+      h.root = el('div.hud', null, el('div.plads-nr', null, h.num, h.of), h.time, el('div.kager', null, ic(icon('kage')), h.cookie), h.track, h.hint, h.msg, h.cd, h.les, h.item);
       placeHud(h, v, i, many); root.append(h.root); return h;
     });
     pauseBtn = round(icon('pause'), 'Pause', () => setPaused(true)); pauseBtn.classList.add('pk', many ? 'midt' : 'hj'); pauseBtn.tabIndex = -1; root.append(pauseBtn); placePause(views);
+    if (mode === 'ove') { skipBtn = btn('blaa.spring', null, 'Spring over', () => call('onPracticeSkip')); skipBtn.tabIndex = -1; root.append(skipBtn); }
     sizeHud();
   }
   const trackY = (h, p) => Math.round(clamp(p, 0, 1) * h.trackH * 2) / 2;
@@ -310,6 +326,8 @@ export function createUI(root, handlers = {}) {
     const roll = !!d.itemRolling, item = roll ? null : d.item || null;
     if (roll !== L.roll || item !== L.item) {
       L.roll = roll; if (item && item !== L.item) h.itemI.innerHTML = icon(item); L.item = item;
+      if (item && !h.itemOn2) h.item.classList.toggle('laer', itemTaught++ < 3); h.itemOn2 = !!item;
+      const on = roll || !!item; if (on !== h.itemOn) { h.itemOn = on; h.root.classList.toggle('har-gave', on); }
       h.item.classList.toggle('rul-nu', roll); h.item.classList.toggle('tom', !item && !roll); h.item.classList.toggle('har', !!item);
     }
     const y = trackY(h, d.progress || 0); if (y !== L.pp) { L.pp = y; h.me.style.transform = `translate3d(0,${y}px,0)`; }
@@ -337,10 +355,26 @@ export function createUI(root, handlers = {}) {
     const h = huds[i]; if (!h || h.hintK === (dir || null)) return; h.hintK = dir || null;
     if (dir) { h.hint.innerHTML = hintPic(dir); h.hint.className = 'pil vis ' + dir; } else h.hint.className = 'pil';
   }
+  // Øvebakken: vis én bevægelse ad gangen. Må kaldes hvert billede; DOM røres kun ved ændringer
+  const LESSON = { styr: ['Træk fingeren til siden', 'Styr med pilene'], hop: ['Tryk for at hoppe', 'Pil op for at hoppe'], duk: ['Stryg ned for at dukke', 'Pil ned for at dukke'], gave: ['Tryk på gaven', 'Tryk på mellemrum'] };
+  function lesson(i, o) {
+    const h = huds[i]; if (!h) return; const x = lessons[i] || (lessons[i] = { kind: '', step: 0, done: false, t: 0 });
+    if (!o || !LESSON[o.kind]) { if (x.kind) { clearTimeout(x.t); x.kind = ''; hideLesson(h); } return; }
+    const done = !!o.done; if (x.kind === o.kind && x.step === o.step && x.done === done) return;
+    const fresh = x.kind !== o.kind || x.step !== o.step; x.kind = o.kind; x.step = o.step; x.done = done; clearTimeout(x.t);
+    if (h.lk && h.lk !== o.kind) h.root.classList.remove('l-' + h.lk); h.lk = done ? '' : o.kind; h.root.classList.toggle('l-' + o.kind, !done);
+    if (fresh || !done) {
+      const of = clamp(o.of | 0 || 4, 1, 8), dots = []; for (let k = 1; k <= of; k++) dots.push(el('b' + (k < o.step ? '.nu' : k === o.step ? '.her' : '')));
+      h.les.replaceChildren(el('div.lekb', null, ic(TOUCH ? lessonPic(o.kind) : keyPic(o.kind), 'lekp'), ic(icon('ok'), 'lekf'), el('div.lekt', null, el('span', null, LESSON[o.kind][TOUCH ? 0 : 1]), el('div.lekd', null, dots))));
+    }
+    h.les.className = 'lek vis' + (TOUCH ? '' : ' taster') + (done ? ' klaret' : '');
+    if (done) { h.les.querySelector('.lekt span').textContent = 'Flot!'; x.t = later(() => hideLesson(h), 1000); }
+  }
+  function hideLesson(h) { h.les.className = 'lek'; if (h.lk) { h.root.classList.remove('l-' + h.lk); h.lk = ''; } }
   listen(window, 'resize', sizeHud); listen(window, 'orientationchange', () => later(sizeHud, 250));
 
   return {
-    show, hudInit, hudLayout, hud, countdown, message, hint, savedPlayers, savedOpts, setMuted: (b) => setMuted(b, true), get muted() { return muted; }, get screen() { return cur; }, get paused() { return !!paused; },
+    show, hudInit, hudLayout, hud, countdown, message, hint, lesson, savedPlayers, savedOpts, setMuted: (b) => setMuted(b, true), get muted() { return muted; }, get screen() { return cur; }, get paused() { return !!paused; },
     pause: (b) => setPaused(b, true), hudClear: clearHud, help: openHelp,
     dispose() { disposed = true; off.forEach((f) => f()); timers.forEach(clearTimeout); clearHud(); closeHelp(); if (layer) layer.remove(); },
   };

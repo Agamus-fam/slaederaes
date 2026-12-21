@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { Track } from './track.js';
 import { Sim, DT } from './sim.js';
 import { CHARACTERS, SLEDS, PLAYER_COLORS, ITEMS, clamp, damp, rng } from './defs.js';
-import { COURSES } from './courses.js';
+import { COURSES, ovebakke, OVE } from './courses.js';
+import { SNEMAND } from './snemand.js';
+import { makeLesson, makeGhost, ghostKey, loadGhost, saveGhost, snemandLevel, addCookies, cookieTotal } from './familie.js';
 import { createEntities, createItemViews } from './entities.js';
 import { createWorld, createMenuStage } from './world.js';
 import { createRacerView } from './racers.js';
@@ -28,10 +30,13 @@ const G = { mode: 'menu', kind: 'solo', players: [], setupN: 1, face: false, cou
   net: null, rooms: [], screen: '', lobbySet: null, room: null, tutorial: true, opts: { bots: 3, level: 0 } };
 try { G.tutorial = !(+localStorage.getItem('slaederaes.runs') >= 2); } catch {}
 
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem('slaederaes.' + k); localStorage.setItem('slaederaes.' + k, String(v)); } catch {} return null; };
+
 const input = createInput(document.getElementById('ui'));
 const ui = createUI(document.getElementById('ui'), {
   onTitle: toTitle, onMenu: toTitle,
-  onQuick() { G.kind = 'solo'; G.face = false; setup(1); },
+  onQuick() { G.kind = 'solo'; G.face = false; if (!store('ovet')) practice(); else setup(1); },
+  onPractice() { practice(); }, onPracticeSkip() { practiceDone(); }, onPracticeDone() { practiceDone(); },
   onLocal(n, face) { G.kind = 'local'; G.face = !!face; setup(n); },
   onOnline() { G.kind = 'online'; G.face = false; setup(1); },
   onSound(n) { audio.sfx(n); },
@@ -63,6 +68,7 @@ const menuCam = new THREE.PerspectiveCamera(45, 1, 0.1, 900);
 function ensureStage() {
   if (G.stage) return; const scene = new THREE.Scene(); const st = createMenuStage(scene, renderer);
   const fx = createFx(scene, quality); fx.setTheme?.('by');
+  st.snowman?.set(snemandLevel(cookieTotal(store)), false);
   G.stage = { scene, st, fx, views: [], look: new THREE.Vector3() };
   CHARACTERS.slice(0, Math.min(5, st.slots.length)).forEach((c, i) => stageRacer(i, { char: c.id, sled: SLEDS[i % SLEDS.length].id, color: PLAYER_COLORS[i] }));
 }
@@ -97,6 +103,12 @@ function startLocal(courseId) {
     list.push({ id: 'b' + i, kind: 'bot', name: BOTNAMES[i], char: (free[i % free.length] || CHARACTERS[i]).id, sled: SLEDS[(R() * SLEDS.length) | 0].id, color: cols[i % cols.length], skill: SKILL(i), seed: i * 77 + seed % 9999 });
   beginRace(list, seed, null, G.opts.level);
 }
+/** Øvebakken: første tur, alene, uden menuer. Se familie.js for trinene. */
+function practice() {
+  G.kind = 'solo'; G.face = false; G.cup = null; G.course = ovebakke; const p = G.players[0] || { name: '', char: CHARACTERS[0].id, sled: SLEDS[0].id, color: PLAYER_COLORS[0] };
+  if (!G.players.length) G.players = [p]; beginRace([{ ...p, id: 'p0', kind: 'local', helper: false, view: 0 }], 1, null, 0);
+}
+function practiceDone() { store('ovet', 1); endRace(); G.mode = 'menu'; G.kind = 'solo'; ensureStage(); input.setViews([]); audio.music('menu'); audio.slide(0, 0, false); setup(1); }
 function beginRace(list, seed, startAt, level) {
   loading.style.display = 'grid'; ui.show('none');
   setTimeout(() => {
@@ -106,7 +118,7 @@ function beginRace(list, seed, startAt, level) {
 }
 function buildRace(list, seed, startAt, level = 0) {
   killStage(); endRace();
-  const course = G.course, track = new Track(course), ents = course.entities(seed, level), scene = new THREE.Scene();
+  const course = G.course.til(list.length), track = new Track(course), ents = course.entities(seed, level), scene = new THREE.Scene();
   const q = list.filter((p) => p.kind === 'local').length > 2 ? 'low' : quality;
   const world = createWorld(scene, renderer, track, course, q), ev = createEntities(scene, track, ents, course.theme, q), iv = createItemViews(scene, track), fx = createFx(scene, q);
   fx.setTheme?.(course.theme);
@@ -118,23 +130,28 @@ function buildRace(list, seed, startAt, level = 0) {
   order.forEach((p, i) => {
     const w = track.halfWidth(8) - 1.4, x = n > 1 ? clamp(lanes[i] * 2.1 - (n % 2 ? 0 : 0.85), -w, w) : 0;
     const r = sim.add({ ...p, x, s: 7 - (Math.abs(lanes[i]) % 2) * 1.6 }); if (Q.has('auto')) r.auto = true;
-    r.hints = r.kind === 'local' && (r.helper || G.tutorial);
+    r.hints = !course.ovelse && r.kind === 'local' && (r.helper || G.tutorial);
     const v = createRacerView({ char: p.char, sled: p.sled, color: p.color, name: p.name || '', quality: q, label: p.kind !== 'local' || G.players.length > 1 });
     scene.add(v.group); R.views.set(r.id, { v, st: idleState(), pos: new THREE.Vector3(), dir: new THREE.Vector3(), rs: 0, rx: 0 });
   });
   R.locals = sim.racers.filter((r) => r.kind === 'local').sort((a, b) => a.view - b.view);
+  R.level = level; R.world.snowman?.set(snemandLevel(cookieTotal(store)), false);
+  if (course.ovelse) R.lesson = makeLesson(OVE, track, ui);
+  else if (!G.room && list.length === 1) { // helt alene: kør mod sit eget bedste løb
+    R.rec = []; const g = loadGhost(store, ghostKey(course.id, level)); if (g) R.ghost = makeGhost(scene, track, g, createRacerView, idleState, q);
+  }
   layout();
   for (const r of R.locals) { const c = new THREE.PerspectiveCamera(74, 1, 0.3, 900); c.userData = { s: r.s, x: r.x, y: r.y, sh: 0, fov: 74, orbit: 0 }; R.cams.push(c); R.focus.push(new THREE.Vector3()); }
   R.focusS = R.locals.map(() => 0); R.camPos = R.cams.map((c) => c.position); R.inputs = new Map(R.locals.map((r) => [r.id, { steer: 0, jump: false, duck: false, item: false }]));
-  R.hud = R.locals.map(() => ({ others: sim.racers.map((r) => ({ p: 0, color: r.color })) }));
+  R.hud = R.locals.map(() => ({ others: sim.racers.map((r) => ({ p: 0, color: r.color })).concat(R.ghost ? [{ p: 0, color: '#ffffff' }] : []) }));
   R.own = (r) => r.kind === 'local' || (r.kind === 'bot' && (!G.room || G.room.isHost));
-  resize(); G.mode = 'race'; ui.show('race'); ui.hudInit(G.views.map((v, i) => ({ ...v, index: i, color: R.locals[i].color, name: R.locals[i].name })), G.kind);
+  resize(); G.mode = 'race'; ui.show('race'); ui.hudInit(G.views.map((v, i) => ({ ...v, index: i, color: R.locals[i].color, name: R.locals[i].name })), course.ovelse ? 'ove' : G.kind);
   input.setViews(G.views); input.clear(); audio.music(null);
   for (let i = 0; i < R.cams.length; i++) camera(R, i, 1);
-  renderer.compile(scene, R.cams[0]); if (startAt == null) R.startAt = performance.now() + 4200;
+  renderer.compile(scene, R.cams[0]); if (startAt == null) R.startAt = performance.now() + (course.ovelse ? 1300 : 4200);
 }
 function endRace() {
-  const R = G.race; if (!R) return; G.race = null; for (const o of R.views.values()) o.v.dispose();
+  const R = G.race; if (!R) return; G.race = null; if (R.lesson) ui.lesson?.(0, null); R.ghost?.dispose(); for (const o of R.views.values()) o.v.dispose();
   R.iv.dispose(); R.ev.dispose(); R.fx.dispose(); R.world.dispose(); audio.intensity(0);
 }
 function layout() {
@@ -199,11 +216,12 @@ function camera(R, i, dt) {
 /** Slæden følger fingeren: en skærmbredde svarer til godt og vel vejens bredde. Slipper man, bliver man i sit spor. */
 function finger(R, i, a) {
   const r = R.locals[i], u = R.cams[i].userData, W = R.track.halfWidth(r.s) - 0.95; if (a.drag === null || a.drag === undefined) { u.dragId = 0; return null; }
-  if (u.dragId !== a.dragId) { u.dragId = a.dragId; u.base = r.x; } const g = u.base + a.drag * 24; const c = clamp(g, -W, W); u.base += c - g; return c;
+  if (u.dragId !== a.dragId) { u.dragId = a.dragId; u.base = r.x; } const g = u.base + a.drag * R.track.halfWidth(8) * 1.85; const c = clamp(g, -W, W); u.base += c - g; return c;
 }
 function raceFrame(dt, now) {
-  const R = G.race, sim = R.sim, prev = R.t; if (!G.paused) R.t = (now - R.startAt) / 1000; const t = R.t;
-  if (t < 0) { const n = Math.ceil(-t); if (n <= 3 && n < R.cd) { R.cd = n; ui.countdown(n); audio.sfx('taelle'); } }
+  const R = G.race, sim = R.sim, prev = R.t; if (R.lesson && !G.paused) R.startAt += dt * 1000 * (1 - R.lesson.speed(sim.racers[0], R.t, dt)); // tiden venter på den der lærer
+  if (!G.paused) R.t = (now - R.startAt) / 1000; const t = R.t;
+  if (t < 0) { const n = Math.ceil(-t); if (!R.lesson && n <= 3 && n < R.cd) { R.cd = n; ui.countdown(n); audio.sfx('taelle'); } }
   else if (R.cd > 0) { R.cd = 0; ui.countdown(0); audio.sfx('start'); audio.music(G.course.theme); for (const r of sim.racers) r.speed = 9; }
   for (let i = 0; i < R.locals.length; i++) { const a = input.read(i), q = R.inputs.get(R.locals[i].id); q.steer = a.steer; q.goal = finger(R, i, a); q.duck = a.duck; q.jump = q.jump || a.jump; q.item = q.item || a.item; }
   if (!G.paused && t > 0) {
@@ -232,8 +250,10 @@ function raceFrame(dt, now) {
     ui.hud(i, h); ui.hint(i, r.hints && !r.finished && t > 0 && (r.helper || r.s < 650) ? (r.hintKind === 'jump' && TOUCH ? 'tap' : r.hintKind) : null); if (r.s > L * 0.8 && !r.finished) last = true;
   }
   if (last !== R.intense) { R.intense = last; audio.intensity(last ? 1 : 0); }
+  if (R.rec) { const r = R.locals[0], n = R.rec.length; if (t > 0 && !r.finished && t * 10 >= n) R.rec.push([+r.s.toFixed(1), +r.x.toFixed(1), +r.y.toFixed(1)]); }
+  if (R.ghost) { R.ghost.update(sd, t, R.locals[0]); if (R.hud[0].others[sim.racers.length]) R.hud[0].others[sim.racers.length].p = clamp(R.ghost.s / L, 0, 1); }
   const m = R.locals[0]; audio.slide(m.grounded && !G.paused && t > 0 ? 0.35 + Math.abs(m.steer) * 0.5 : 0, clamp(m.speed / 34, 0, 1), m.slipT > 0);
-  if (!R.results && R.locals.every((r) => r.finished)) { R.over += dt; if (R.over > 3.2) showResults(R); } else if (R.results && G.room && !R.final && now - R.lastRes > 900) showResults(R);
+  if (!R.results && R.locals.every((r) => r.finished)) { R.over += dt; if (R.lesson) { if (R.over > 1.6 && !R.results) { R.results = true; store('ovet', 1); ui.lesson?.(0, null); ui.show('klar'); } } else if (R.over > 3.2) showResults(R); } else if (R.results && G.room && !R.final && now - R.lastRes > 900) showResults(R);
   render(R.scene, R.cams, G.views);
 }
 // racere der kører lige mellem kameraet og spilleren skjules i den spillers billede
@@ -261,16 +281,20 @@ function showResults(R) {
   rows.forEach((w, i) => { w.place = i + 1; w.points = G.cup ? POINTS[i] || 1 : 0; });
   if (G.cup && R.final && !R.scored) { R.scored = true; for (const w of rows) G.cup.pts.set(w.id, (G.cup.pts.get(w.id) || 0) + w.points); }
   if (G.cup) for (const w of rows) w.total = G.cup.pts.get(w.id) || 0;
-  if (!R.counted) { R.counted = true; try { localStorage.setItem('slaederaes.runs', String((+localStorage.getItem('slaederaes.runs') || 0) + 1)); } catch {} G.tutorial = false; }
+  if (!R.counted && R.final) { // familiens snemand: alle menneskers pebernødder lægges sammen
+    R.snow = addCookies(store, sim.racers.reduce((a, q) => a + (q.kind === 'bot' ? 0 : q.cookies), 0), SNEMAND); if (R.snow.nyt) { R.world.snowman?.set(snemandLevel(R.snow.after), true); G.stage?.st.snowman?.set(snemandLevel(R.snow.after), false); }
+    if (R.rec && sim.racers[0].finished) R.record = saveGhost(store, ghostKey(R.track.course.id, R.level), sim.racers[0].time, R.rec, sim.racers[0]);
+  }
+  if (!R.counted && R.final) { R.counted = true; try { localStorage.setItem('slaederaes.runs', String((+localStorage.getItem('slaederaes.runs') || 0) + 1)); } catch {} G.tutorial = false; }
   const final = !G.cup || G.cup.i >= COURSES.length - 1; if (G.cup && final && R.final) rows.sort((a, b) => b.total - a.total || a.time - b.time).forEach((w, i) => { w.place = i + 1; });
-  ui.show('results', { rows: rows.map(({ r, ...w }) => w), cup: G.cup ? { race: G.cup.i + 1, of: COURSES.length } : null, final, canContinue: !G.room || G.room.isHost, waiting: wait });
+  ui.show('results', { rows: rows.map(({ r, ...w }) => w), cup: G.cup ? { race: G.cup.i + 1, of: COURSES.length } : null, final, canContinue: !G.room || G.room.isHost, waiting: wait, snemand: R.snow, rekord: !!R.record });
 }
 function next() {
   if (G.cup && G.cup.i < COURSES.length - 1) { if (G.room) return startOnline(G.cup.i + 1); G.cup.i++; return startLocal(COURSES[G.cup.i].id); }
   if (G.room) { endRace(); if (G.room.isHost) G.room.endRace(); audio.music('menu'); return lobbyScreen(); }
   G.cup = null; endRace(); G.mode = 'menu'; audio.music('menu'); ui.show('course', { courses: COURSES, canCup: true, opts: G.opts });
 }
-function again() { if (G.room) return next(); if (G.cup) { G.cup = { i: 0, pts: new Map() }; return startLocal(COURSES[0].id); } startLocal(G.course.id); }
+function again() { if (G.race?.lesson) return practiceDone(); if (G.room) return next(); if (G.cup) { G.cup = { i: 0, pts: new Map() }; return startLocal(COURSES[0].id); } startLocal(G.course.id); }
 
 // ---------------------------------------------------------------- online (udfyldes af net-delen)
 //NET-START
@@ -349,6 +373,6 @@ try { Object.assign(G.opts, ui.savedOpts?.()); } catch {}
 window.__G = G; window.__R = renderer;
 if (Q.has('auto')) { // kun til afprøvning
   window.__start = (c, n = 1, o) => { if (o) G.opts = o; G.players = Array.from({ length: n }, (_, i) => ({ name: 'Test ' + (i + 1), char: CHARACTERS[i].id, sled: SLEDS[i].id, helper: false, color: PLAYER_COLORS[i] })); G.kind = n > 1 ? 'local' : 'solo'; startLocal(c); };
-  window.__skip = (sec) => { const R = G.race; if (!R || R.t < 0) return; for (let i = 0; i < sec * 60; i++) R.sim.step(R.inputs, R.own); R.startAt = performance.now() - R.sim.t * 1000; };
+  window.__ove = practice; window.__skip = (sec) => { const R = G.race; if (!R || R.t < 0) return; for (let i = 0; i < sec * 60; i++) R.sim.step(R.inputs, R.own); R.startAt = performance.now() - R.sim.t * 1000; };
 }
  toTitle(); requestAnimationFrame(frame);

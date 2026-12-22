@@ -207,7 +207,7 @@ export function createRacerView({ char = 'nisse', sled = 'klassisk', color = '#f
     geo.setDrawRange(0, froz > .02 || dz || goose > .02 ? Infinity : boost > .03 ? nFlame : nBase);
     mat.userData.u.uStar.value = star; mat.userData.u.uTime.value = t;
     // skygge og farvet ring bliver nede på sneen
-    const ay = Math.max(0, r.air ?? (grounded ? 0 : r.y || 0)), sk = 1 / (1 + ay * .13);
+    const ay = Math.max(0, r.air ?? (grounded ? 0 : r.y || 0)) / group.scale.y, sk = 1 / (1 + ay * .13);
     shadow.position.y = .045 - ay; const pu = 1 + Math.sin(t * 3) * .015; shadow.scale.set(2.5 * sk * pu, 1, 3 * sk * pu); shMat.opacity = .45 + .55 * sk;
     shield.visible = shd > .02; if (shield.visible) { const w = shd * (1.32 + Math.sin(t * 4) * .03); shield.scale.set(w, w * .98, w * 1.06); shield.rotation.y = t * .6; siMat.opacity = .8 * shd; }
   }

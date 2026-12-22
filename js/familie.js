@@ -29,7 +29,7 @@ export function saveGhost(store, key, time, p, r) {
   const old = loadGhost(store, key); if (old && old.time <= time) return false; store(key, JSON.stringify({ time, char: r.char, sled: r.sled, p })); return !!old;
 }
 export function makeGhost(scene, track, g, createView, idle, quality) {
-  const v = createView({ char: g.char, sled: g.sled, color: '#ffffff', name: 'Dit bedste', quality, label: true }), st = idle(); scene.add(v.group);
+  const v = createView({ char: g.char, sled: g.sled, color: '#ffffff', name: 'Dit bedste', quality, label: true }), st = idle(); v.group.scale.setScalar(1.28); scene.add(v.group);
   v.group.traverse((o) => { if (o.isSkinnedMesh) { o.material.transparent = true; o.material.opacity = 0.42; o.renderOrder = 4; } });
   const out = { s: 0, dispose() { scene.remove(v.group); v.dispose(); },
     update(dt, t, me) {

@@ -129,8 +129,8 @@ export class Sim {
   /** Computerne kører sammen med et menneske: foran og bagved på skift, så man altid har selskab, og det afgøres til sidst. */
   pack(r, t) {
     const H = this.racers.filter((o) => o.kind !== 'bot'); if (!H.length) return 1; const q = r.seed || 1, h = H[q % H.length]; if (h.finished || r.finished) return 1;
-    const i = this.racers.filter((o) => o.kind === 'bot').indexOf(r), base = [4, -5, 8, -9, 12, -13, 0][i % 7], w = 0.17 + (q % 5) * 0.03;
-    let want = base * 0.75 + Math.sin(t * w + i * 2.1 + (q % 7)) * (6 + (q % 3)); // bytter plads undervejs
+    const i = this.racers.filter((o) => o.kind === 'bot').indexOf(r), base = [4, -5, 7, -8, 11, -11, 0][i % 7], w = 0.17 + (q % 5) * 0.03;
+    let want = base * 0.75 + Math.sin(t * w + i * 2.1 + (q % 7)) * (4.5 + (q % 3)); // bytter plads undervejs
     // de sidste 300 m er elastikken næsten væk: nu er det kørslen, pebernødderne og modet der afgør det
     const d = r.s - h.s, k = clamp((300 - (this.track.finish - h.s)) / 90, 0, 1); want *= 1 - k * 0.6;
     const fri = 1.005 + (r.skill - 0.5) * 0.03 + [-0.03, 0, 0.018][this.level] - clamp(d / 170, -0.12, 0.06), bundet = 1 + clamp((want - d) / 34, -0.3, 0.26);
@@ -238,7 +238,7 @@ export class Sim {
     const R = this.racers;
     for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) {
       const a = R[i], b = R[j]; if (Math.abs(a.s - b.s) > 1.9 || Math.abs(a.y - b.y) > 1.1) continue;
-      const dx = b.x - a.x, ov = Math.min(0.24, 1.3 - Math.abs(dx)); if (ov <= 0) continue; const d = dx >= 0 ? 1 : -1;
+      const dx = b.x - a.x, ov = Math.min(0.24, 1.55 - Math.abs(dx)); if (ov <= 0) continue; const d = dx >= 0 ? 1 : -1;
       if (own(a)) { a.x -= d * ov * 0.5; a.vx -= d * 1.2; } if (own(b)) { b.x += d * ov * 0.5; b.vx += d * 1.2; }
       for (const [p, q] of [[a, b], [b, a]]) if (p.starT > 0 && q.starT <= 0 && q.invulnT <= 0 && !q.finished && own(q)) { const hv = q.shieldT > 0 ? 'skjoldvaek' : 'bump'; this.crash(q, 'crash'); this.emit('ramt', q, { by: p.id, hv, it: 'nordlys', id: '', s: q.s, x: q.x, y: q.y }); }
     }

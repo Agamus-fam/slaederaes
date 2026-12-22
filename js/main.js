@@ -131,6 +131,7 @@ function beginRace(list, seed, startAt, level) {
     requestAnimationFrame(() => requestAnimationFrame(() => { loading.style.display = 'none'; }));
   }, 40);
 }
+const STOR = 1.28; // slæderne tegnes lidt større, fordi kameraet er langt ude
 function buildRace(list, seed, startAt, level = 0) {
   killStage(); endRace();
   const course = G.course.til(list.length), track = new Track(course), ents = course.entities(seed, level), scene = new THREE.Scene();
@@ -147,7 +148,7 @@ function buildRace(list, seed, startAt, level = 0) {
     const r = sim.add({ ...p, x, s: 7 - (Math.abs(lanes[i]) % 2) * 1.6 }); if (Q.has('auto')) r.auto = true;
     r.hints = !course.ovelse && r.kind === 'local' && (r.helper || G.tutorial);
     const v = createRacerView({ char: p.char, sled: p.sled, color: p.color, name: p.name || '', quality: q, label: p.kind !== 'local' || G.players.length > 1 });
-    scene.add(v.group); R.views.set(r.id, { v, st: idleState(), pos: new THREE.Vector3(), dir: new THREE.Vector3(), rs: 0, rx: 0 });
+    v.group.scale.setScalar(STOR); scene.add(v.group); R.views.set(r.id, { v, st: idleState(), pos: new THREE.Vector3(), dir: new THREE.Vector3(), rs: 0, rx: 0 });
   });
   R.locals = sim.racers.filter((r) => r.kind === 'local').sort((a, b) => a.view - b.view);
   R.level = level; R.world.snowman?.set(snemandLevel(cookieTotal(store)), false);
@@ -245,14 +246,16 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function camera(R, i, dt) {
   const r = R.locals[i], c = R.cams[i], u = c.userData, v = G.views[i].rect, asp = (innerWidth * v.w) / (innerHeight * v.h), tall = clamp((1.1 - asp) / 0.65, 0, 1), wide = clamp((asp - 1.6) / 2, 0, 1);
   const T = R.track; u.x = damp(u.x, r.dx * (u.f ?? 0.6), 20, dt); u.y = damp(u.y, r.dy, r.dy < u.y ? 7 : 5, dt); u.boost = damp(u.boost || 0, r.boostT > 0 || r.starT > 0 || r.nitroT > 0 ? 1 : 0, 4, dt); u.nitro = damp(u.nitro || 0, r.nitroT > 0 ? 1 : 0, r.nitroT > 0 ? 7 : 2.5, dt);
-  const intro = R.t < 0 ? clamp(-R.t / 3.6, 0, 1) : 0, maal = 1 - (R.tempo ?? 1), back = 7.6 + tall * 1.7 - wide * 0.6 + u.boost * 0.9 - u.nitro * 2.6 + intro * 5 - maal * 1.6, up = 3.9 + tall * 0.95 - wide * 0.4 + intro * 3 - maal * 1.1;
+  const intro = R.t < 0 ? clamp(-R.t / 3.6, 0, 1) : 0, maal = 1 - (R.tempo ?? 1), back = 12.2 + tall * 2.3 - wide * 0.4 + u.boost * 0.9 - u.nitro * 2.6 + intro * 4 - maal * 4, up = 7 + tall * 1.9 - wide * 0.3 + intro * 2 - maal * 2.6; // langt nok ude til, at dem lige bag en også er med i billedet
   if (r.finished) { // hjemme: følg slæden ind, og kreds så roligt om bålet, hvor alle samles
     const F = R.world.home.fire, g = R.views.get(r.id).v.group.position; u.orbit = Math.min(u.orbit + dt, 40); const e = clamp((u.orbit - 1.1) / 2.8, 0, 1), k = e * e * (3 - 2 * e), a = (0.34 - tall * 0.3) * k + Math.sin(u.orbit * 0.25) * 0.1 * k, h = T.heading(F.s), d = 11.5 + tall * 4.5;
     if (!u.off) { u.off = c.position.clone().sub(g); u.at0 = T.toWorld(r.ds + 10, r.dx, r.dy + 1.5, new THREE.Vector3()).sub(g); u.to = new THREE.Vector3(); u.see = new THREE.Vector3(); }
     const mig = R.world.home.seats[R.views.get(r.id).seat % R.world.home.seats.length], mx = mig ? lerp(F.x, mig.x, 0.35 + tall * 0.25) : F.x; T.toWorld(F.s, mx, 0, tmp); u.to.set(tmp.x - Math.sin(h - a) * d, tmp.y + 5 + tall * 1.4, tmp.z + Math.cos(h - a) * d); tmp.y += 1.1; u.see.copy(g).add(u.at0); tmp.lerpVectors(u.see, tmp.clone(), k); u.see.copy(g).add(u.off); c.position.lerpVectors(u.see, u.to, k); }
-  else { T.toWorld(r.ds - back, u.x, u.y + up, c.position); T.toWorld(r.ds + 10, u.x, u.y * 0.8 + 0.7 + tall * 1.3, tmp);
+  else { // hvor vejen deler sig, bliver kameraet på ens egen side, også til det selv er forbi øen
+    const oe = Math.max(T.island(r.ds - back), T.island(r.ds - back + 5), T.island(r.ds)); if (T.island(r.ds) > 0 || !oe) u.side = r.dx < 0 ? -1 : 1; u.kx = damp(u.kx || 0, oe > 0 ? u.side * Math.max(u.side * u.x, oe + 0.8) - u.x : 0, 4.5, dt); const cx = u.x + u.kx;
+    T.toWorld(r.ds - back, cx, u.y + up, c.position); T.toWorld(r.ds + 9, cx, u.y * 0.8 + 0.4 + tall * 0.3, tmp);
     // hvor meget af vejen ses ved slæden? Kameraet følger kun så meget med, at yderkanten kan være der. Resten af flytningen ses på skærmen, lige under fingeren
-    u.vis = Math.tan(c.fov * Math.PI / 360) * Math.hypot(back, up) * asp; u.f = damp(u.f ?? 0.6, clamp(1 - (u.vis - 0.95) / Math.max(2, T.halfWidth(r.ds) - 0.95), 0.3, 0.8), 1.5, dt); }
+    u.vis = Math.tan(c.fov * Math.PI / 360) * Math.hypot(back, up) * asp; u.f = damp(u.f ?? 0.6, clamp(1 - (u.vis - 1.35) / Math.max(2, T.halfWidth(r.ds) - 0.95), 0.3, 0.86), 3, dt); }
   if (u.sh > 0 && !reduced) { u.sh = Math.max(0, u.sh - dt); c.position.x += Math.sin(R.t * 71) * u.sh * 0.5; c.position.y += Math.sin(R.t * 93) * u.sh * 0.4; }
   c.up.set(0, 1, 0); c.lookAt(tmp); if (!reduced) c.rotateZ(-r.steer * 0.018); if (G.views[i].rotated) c.rotateZ(Math.PI);
   const f = 64 + tall * 11 - wide * 8 + (reduced ? 0 : u.boost * 9 + u.nitro * 9 + (u.fart = damp(u.fart || 0, clamp((r.speed - 16) / 12, 0, 1), 2.5, dt)) * 7); if (Math.abs(f - c.fov) > 0.05 || c.aspect !== asp) { c.fov = f; c.aspect = asp; c.updateProjectionMatrix(); }
@@ -330,7 +333,7 @@ function clearView(R, i) {
 const hak = new THREE.Vector3();
 function behind(R, i) {
   const me = R.locals[i]; if (me.finished || R.t < 1) return null; let b = null, bd = 45;
-  for (const r of R.sim.racers) { const d = me.s - r.s; if (r === me || r.finished || r.away || d < 1 || d > bd) continue; const o = R.views.get(r.id); hak.copy(o.v.group.position).project(R.cams[i]); if (d < 14 && hak.z < 1 && hak.y > -1.02 && Math.abs(hak.x) < 1) continue; bd = d; b = r; }
+  for (const r of R.sim.racers) { const d = me.s - r.s; if (r === me || r.finished || r.away || d < 1 || d > bd) continue; const o = R.views.get(r.id); hak.copy(o.v.group.position); hak.y += 1.3; hak.project(R.cams[i]); if (d < 16 && hak.z < 1 && hak.y > -1.02 && Math.abs(hak.x) < 1) continue; bd = d; b = r; }
   if (!b) return null; const o = R.bag[i]; o.char = b.char; o.color = b.color; o.name = b.name; o.d = bd; o.x = clamp(0.5 + (b.x - me.x) * 0.03, 0.28, 0.42); return o;
 }
 function render(scene, cams, views) {

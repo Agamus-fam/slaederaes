@@ -46,7 +46,7 @@ const ui = createUI(document.getElementById('ui'), {
   onSound(n) { audio.sfx(n); },
   onSetupDone(ps) {
     G.players = ps.map((p, i) => ({ ...p, color: p.color || PLAYER_COLORS[i] }));
-    G.choosing = false; if (G.room) { G.room.setPlayer(netPlayer()); lobbyScreen(); } else if (G.kind === 'online') online(); else if (G.figur) { G.figur = false; toTitle(); } else ui.show('start');
+    G.choosing = false; if (G.room) { G.room.setPlayer(netPlayer()); lobbyScreen(); } else if (G.kind === 'online') online(); else if (G.figur) { G.figur = false; toTitle(); } else start(); // alle har valgt figur, så går det løs
   },
   async onCreateRoom() { try { joined(await G.net.create({ name: G.players[0].name, player: netPlayer() })); } catch (e) { console.warn('net', e); online(); } },
   async onJoinRoom(id) { try { joined(await G.net.join(id, netPlayer())); } catch (e) { console.warn('net', e); online(); } },
@@ -97,7 +97,7 @@ function preview(p) { if (!G.stage) return; clearTimeout(pvT); pvT = setTimeout(
 function killStage() {
   const S = G.stage; if (!S) return; for (const o of S.views) if (o) o.v.dispose(); S.fx.dispose(); S.st.dispose(); G.stage = null;
 }
-function toTitle() { G.figur = false; leaveRoom(); endRace(); G.cup = null; G.paused = false; G.mode = 'menu'; if (G.stage && G.stage.key !== familyKey()) killStage(); ensureStage(); input.setViews([]); audio.music('menu'); audio.slide(0, 0, false); ui.show('title', { muted: audio.muted, courses: COURSES }); }
+function toTitle() { G.figur = false; leaveRoom(); endRace(); G.cup = null; G.paused = false; G.mode = 'menu'; if (G.stage && G.stage.key !== familyKey()) killStage(); ensureStage(); input.setViews([]); audio.music('menu'); audio.slide(0, 0, false); ui.show('title', { muted: audio.muted, courses: COURSES, kendt: !!store('ovet'), kode: WEB }); }
 function setup(n) { G.setupN = n; const old = G.players;
   const ps = []; for (let i = 0; i < n; i++) ps.push(old[i] || { name: '', char: CHARACTERS[i].id, sled: SLEDS[i].id, helper: false, color: PLAYER_COLORS[i] });
   ui.show('setup', { players: ps, index: 0, max: n }); }
@@ -345,7 +345,7 @@ function render(scene, cams, views) {
 function menuFrame(dt, now) {
   ensureStage(); const S = G.stage; S.st.update(dt, now / 1000); const cs = S.st, a = innerWidth / innerHeight;
   menuCam.position.copy(cs.camPos); menuCam.position.x += Math.sin(now / 5200) * 0.35; menuCam.fov = cs.camFov || (a < 1 ? 52 : 40); menuCam.aspect = a; { // løft billedet, så figurerne står fri af fliser og bakker
-    const up = a < 1 ? { title: 0.15, start: 0.12, setup: 0.17, familie: 0.17, person: 0.2, lobby: 0.12 }[ui.screen] || 0 : { title: 0.1, start: 0.1 }[ui.screen] || 0; S.up = S.up === undefined ? up : damp(S.up, up, 7, dt); S.n = damp(S.n || 0, ui.screen === 'person' ? 1 : 0, 5, dt); menuCam.position.lerp(S.close ||= new THREE.Vector3(0, 2.4, 8.8), S.n); menuCam.setViewOffset(innerWidth, innerHeight, a < 1 ? 0 : innerWidth * 0.2 * S.n, innerHeight * S.up, innerWidth, innerHeight);
+    const up = a < 1 ? { title: 0.1, setup: 0.17, familie: 0.17, person: 0.2, lobby: 0.12 }[ui.screen] || 0 : { title: 0.13 }[ui.screen] || 0; S.up = S.up === undefined ? up : damp(S.up, up, 7, dt); S.n = damp(S.n || 0, ui.screen === 'person' ? 1 : 0, 5, dt); menuCam.position.lerp(S.close ||= new THREE.Vector3(0, 2.4, 8.8), S.n); menuCam.setViewOffset(innerWidth, innerHeight, a < 1 ? 0 : innerWidth * 0.2 * S.n, innerHeight * S.up, innerWidth, innerHeight);
   }
   menuCam.updateProjectionMatrix(); menuCam.lookAt(S.at.copy(cs.camLook).lerp(S.face, S.n));
   S.views.forEach((o, i) => { if (!o) return; const q = now / 1000 + i * 1.7; o.r.steer = Math.sin(q * 0.7) * 0.25; o.r.happy = Math.sin(q * 0.45) > 0.55 ? 1 : 0; o.v.update(dt, o.r); });
@@ -368,12 +368,12 @@ function showResults(R) {
   if (!R.counted && R.final) { R.counted = true; try { localStorage.setItem('slaederaes.runs', String((+localStorage.getItem('slaederaes.runs') || 0) + 1)); } catch {} G.tutorial = false; }
   if (R.final) G.sidst = { navn: rows[0].name, mig: rows[0].me };
   const final = !G.cup || G.cup.i >= COURSES.length - 1; if (G.cup && final && R.final) rows.sort((a, b) => b.total - a.total || a.time - b.time).forEach((w, i) => { w.place = i + 1; });
-  ui.show('results', { rows: rows.map(({ r, ...w }) => w), cup: G.cup ? { race: G.cup.i + 1, of: COURSES.length } : null, final, canContinue: !G.room || G.room.isHost, waiting: wait, snemand: R.snow, duel: R.sam.duel(rows), rekord: !!R.record });
+  ui.show('results', { rows: rows.map(({ r, ...w }) => w), cup: G.cup ? { race: G.cup.i + 1, of: COURSES.length } : null, final, canContinue: !G.room || G.room.isHost, waiting: wait, snemand: R.snow, hold: !!G.room, duel: R.sam.duel(rows), rekord: !!R.record });
 }
 function next() {
   if (G.cup && G.cup.i < COURSES.length - 1) { if (G.room) return startOnline(G.cup.i + 1); G.cup.i++; return startLocal(COURSES[G.cup.i].id); }
   if (G.room) { endRace(); if (G.room.isHost) G.room.endRace(); audio.music('menu'); return lobbyScreen(); }
-  G.cup = null; endRace(); G.mode = 'menu'; audio.music('menu'); if (G.kind === 'local') { ensureStage(); ui.show('start'); } else toTitle();
+  G.cup = null; endRace(); G.mode = 'menu'; audio.music('menu'); toTitle();
 }
 function again() { if (G.race?.lesson) return practiceDone(); if (G.room) return next(); if (G.cup) { G.cup = { i: 0, pts: new Map() }; return startLocal(COURSES[0].id); } startLocal(G.course.id); }
 

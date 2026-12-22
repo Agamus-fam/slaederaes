@@ -1,0 +1,9 @@
+// Trinene for test/start.cjs: hele vejen fra forsiden til løbet
+module.exports = async ({ p, shot, tryk, hvem }) => {
+  const loeb = async (navn) => { await p.waitForTimeout(3500); await shot(navn); console.log(navn, await p.evaluate(() => { const R = __G.race; return R ? [R.track.course.id, R.sim.racers.length + ' slæder', 'fart ' + R.level, R.locals.map((r) => r.name).join('+')].join(', ') : 'INTET LØB'; })); };
+  await shot('forside');
+  if (hvem === 'ny') { await tryk('text=Kør nu'); await loeb('oevelse'); await p.evaluate(() => { __G.race.locals[0].finished = true; }); await p.waitForTimeout(6000); await shot('klar'); await tryk('text=Lav dig selv'); await shot('person'); await tryk('text=Færdig'); await loeb('loeb'); await tryk('.b.pk'); await tryk('[aria-label="Stop løbet"]'); await shot('forside2'); return; }
+  await tryk('.mig'); await shot('hvemerdu'); await tryk('[aria-label="Bo"]'); await shot('forside2'); await tryk('[aria-label="Valg"]'); await shot('valg'); await tryk('.v4 .vb >> nth=2'); await tryk('.v5 .vb >> nth=1'); await tryk('text=Færdig');
+  await tryk('text=Kør nu'); await loeb('loeb'); await tryk('.b.pk'); await tryk('[aria-label="Stop løbet"]'); await tryk('text=Kør sammen'); await shot('sammen'); await tryk('text=/Samme (telefon|skærm)/'); await shot('antal'); await tryk('[aria-label="2 spillere"]'); await tryk('text=Ved siden af'); await tryk('.fk:not(.ny):not(.on) .fkb'); await tryk('.fk:not(.ny):not(.on) .fkb'); await shot('hvem'); await tryk('text=Kør!'); await loeb('loeb2');
+  await tryk('.b.pk'); await tryk('[aria-label="Stop løbet"]'); await tryk('text=Kør sammen'); await tryk('text=/Hver sin/'); await p.waitForTimeout(4500); await shot('hold'); await tryk('[aria-label="Valg"]'); await tryk('.v4 .vb >> nth=0'); await tryk('.v3 .vb >> nth=2'); await shot('holdvalg'); await tryk('text=Færdig'); await shot('hold2'); await tryk('text=Kør!'); await p.waitForTimeout(3000); await loeb('loeb3');
+};

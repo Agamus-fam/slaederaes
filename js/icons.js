@@ -10,6 +10,7 @@ const sledS = `<path d="M10 44H50Q58 44 57 36" fill="none" ${st(5)}/><path d="M1
 
 const I = {
   kor: `<g transform="rotate(14 32 34)">${sledS}<path d="M20 29Q19 16 30 16Q40 17 40 29Z" fill="${B}" ${st(4)}/>${head(31, 13, 7, R)}</g><path d="M3 20H11M2 30H7" stroke="${W}" stroke-width="4" stroke-linecap="round"/>`,
+  valg: `<g stroke-linecap="round"><path d="M11 18H53M11 33H53M11 48H53" stroke="${N}" stroke-width="11"/><path d="M11 18H53M11 33H53M11 48H53" stroke="${W}" stroke-width="5"/></g><g fill="${Y}" stroke="${N}" stroke-width="4"><circle cx="41" cy="18" r="7.5"/><circle cx="22" cy="33" r="7.5"/><circle cx="45" cy="48" r="7.5"/></g>`,
   sammen: `${phone(18, 18, 28, 44)}<path d="M20 40H44" stroke="${N}" stroke-width="3"/>${head(13, 17, 7.5, R)}${head(51, 17, 7.5, Y)}`,
   hversin: `<g transform="rotate(-9 17 40)">${phone(5, 20, 22, 38)}</g><g transform="rotate(9 47 40)">${phone(37, 20, 22, 38, '#ffd873')}</g><path d="M22 13Q32 3 42 13M27 19Q32 14 37 19" fill="none" stroke="${W}" stroke-width="4.5" stroke-linecap="round"/>`,
   lyd: `<path d="M8 25H18L32 12V52L18 39H8Z" fill="${W}" ${st()}/><path d="M41 23Q47 32 41 41M49 16Q59 32 49 48" fill="none" stroke="${W}" stroke-width="5" stroke-linecap="round"/>`,

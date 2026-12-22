@@ -243,3 +243,13 @@ html,body{position:fixed;inset:0;margin:0;overflow:hidden;overscroll-behavior:no
 @media (orientation:portrait) and (max-height:600px){.ov>.ovi{gap:12px}.arkv{gap:9px}.s-results .podie{transform:scale(.8);transform-origin:50% 100%;margin-top:-30px}.s-results .bakke{padding-left:8px;padding-right:8px}.s-results .stor .bt{font-size:21px}.s-lobby .skilt{font-size:18px}}
 .duel{position:relative;z-index:3}
 @media (max-width:340px){.s-lobby .skilt{font-size:16px}.s-lobby .skilt span{overflow-wrap:normal}.ui .s-results .stor .bt{font-size:18px}}
+
+/* Nitro: en rund tank nede i venstre side. Fuld = stor, blå og pulserende, og først da kan den trykkes */
+.nit{position:absolute;left:calc(var(--pl) + 6px);bottom:calc(var(--pb) + 10px);width:max(66px,calc(112px*var(--k)));aspect-ratio:1;pointer-events:none!important;touch-action:none!important;transform:scale(.7);transform-origin:20% 80%;transition:transform .3s cubic-bezier(.2,1.8,.4,1);--f:0}
+.nit.vaek,.faerdig .nit{display:none}.nir{position:absolute;inset:0;border-radius:50%;border:4px solid var(--n);background:conic-gradient(#39c6ff calc(var(--f)*360deg),#14306acc 0);display:block}
+.nib{position:absolute;inset:14%;border-radius:50%;border:3px solid var(--n);background:#2d579f;display:grid;place-items:center}.nib i{width:66%;height:66%;opacity:.55}
+.nit-t{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);padding:3px 9px 2px;border-radius:10px;border:3px solid var(--n);background:var(--r);color:var(--w);font:400 max(16px,calc(21px*var(--k)))/1 var(--disp);white-space:nowrap;visibility:hidden}
+.nit.klar{pointer-events:auto!important;transform:none}.nit.klar:after{content:"";position:absolute;inset:-12px;border-radius:50%}.klar .nir{box-shadow:0 6px 0 #0b5f96,0 6px 0 4px var(--n),0 0 26px 8px #39c6ffaa;animation:nip .45s ease-in-out infinite alternate}.klar .nib{background:#0f8fe0}.klar .nib i{opacity:1}.klar .nit-t{visibility:visible}
+.nit.klar:active .nir{transform:translateY(5px)}.nit.brug{transform:scale(.85)}.brug .nib i{opacity:1}.brug .nib{background:#0f8fe0}@keyframes nip{to{transform:scale(1.09)}}
+.c-bl .nit{left:calc(var(--pl) + 34px)}.msg.m-nitro span{background:#0f8fe0;font-size:calc(38px*var(--k));padding:calc(6px*var(--k)) calc(18px*var(--k))}
+@media (prefers-reduced-motion:reduce){.klar .nir{animation:none}}

@@ -1,26 +1,26 @@
 // Styring: berøring (flere fingre, flere spillere), tastatur og gamepad.
 const TAP_MS = 220, TAP_PX = 12, FLICK = 26, FLICK_MS = 130, DUCK_MS = 700, DUCK_MAX = 1700;
 const MULTI = [
-  { l: ['ArrowLeft'], r: ['ArrowRight'], u: ['ArrowUp'], d: ['ArrowDown'], i: ['Enter', 'ShiftRight'] },
-  { l: ['KeyA'], r: ['KeyD'], u: ['KeyW'], d: ['KeyS'], i: ['KeyQ', 'KeyE'] },
-  { l: ['KeyJ'], r: ['KeyL'], u: ['KeyI'], d: ['KeyK'], i: ['KeyU', 'KeyO'] },
-  { l: ['Numpad4'], r: ['Numpad6'], u: ['Numpad8'], d: ['Numpad5', 'Numpad2'], i: ['Numpad0', 'NumpadEnter', 'Numpad7', 'Numpad9'] },
+  { l: ['ArrowLeft'], r: ['ArrowRight'], u: ['ArrowUp'], d: ['ArrowDown'], i: ['Enter', 'ShiftRight'], n: ['Period', 'Minus', 'Slash'] },
+  { l: ['KeyA'], r: ['KeyD'], u: ['KeyW'], d: ['KeyS'], i: ['KeyQ', 'KeyE'], n: ['KeyF', 'ShiftLeft'] },
+  { l: ['KeyJ'], r: ['KeyL'], u: ['KeyI'], d: ['KeyK'], i: ['KeyU', 'KeyO'], n: ['KeyH'] },
+  { l: ['Numpad4'], r: ['Numpad6'], u: ['Numpad8'], d: ['Numpad5', 'Numpad2'], i: ['Numpad0', 'NumpadEnter', 'Numpad7', 'Numpad9'], n: ['NumpadAdd'] },
 ];
-const SOLO = [{ l: ['ArrowLeft', 'KeyA'], r: ['ArrowRight', 'KeyD'], u: ['ArrowUp', 'KeyW'], d: ['ArrowDown', 'KeyS'], i: ['Space', 'Enter', 'ShiftRight', 'KeyE'] }];
-const UI_HIT = 'button:not([data-item]),input,a,.scr,.ov';
+const SOLO = [{ l: ['ArrowLeft', 'KeyA'], r: ['ArrowRight', 'KeyD'], u: ['ArrowUp', 'KeyW'], d: ['ArrowDown', 'KeyS'], i: ['Space', 'Enter', 'KeyE'], n: ['KeyN', 'ShiftLeft', 'ShiftRight'] }];
+const UI_HIT = 'button:not([data-item]):not([data-nitro]),input,a,.scr,.ov';
 
 export function createInput(element) {
   let nextDrag = 1, views = [], map = {}, padSeen = false, padT = -1, pads = [];
   const P = [], fingers = new Map();
   const now = () => performance.now();
-  const blank = () => ({ jump: false, item: false, duckUntil: 0, duckStart: 0, duckFinger: null,
-    l: false, r: false, d: false, key: 0, last: 0, pj: false, pi: false, own: null, out: { steer: 0, jump: false, duck: false, item: false, drag: null, dragId: 0 } });
+  const blank = () => ({ jump: false, item: false, nitro: false, duckUntil: 0, duckStart: 0, duckFinger: null,
+    l: false, r: false, d: false, key: 0, last: 0, pj: false, pi: false, own: null, out: { steer: 0, jump: false, duck: false, item: false, nitro: false, drag: null, dragId: 0 } });
 
   function setViews(v) {
     views = v || []; P.length = 0; fingers.clear(); map = {};
     views.forEach(() => P.push(blank()));
     (views.length > 1 ? MULTI : SOLO).slice(0, views.length).forEach((m, i) => {
-      for (const k of 'lrudi') for (const c of m[k]) map[c] = [i, k];
+      for (const k of 'lrudin') for (const c of m[k]) map[c] = [i, k];
     });
   }
   function box() {
@@ -44,6 +44,7 @@ export function createInput(element) {
     if (!views.length || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const t = e.target, hit = t && t.closest ? t.closest('[data-item]') : null;
     if (hit) { const i = +hit.dataset.item; if (P[i]) P[i].item = true; e.preventDefault(); return; }
+    const ni = t && t.closest ? t.closest('[data-nitro]') : null; if (ni) { const i = +ni.dataset.nitro; if (P[i]) P[i].nitro = true; e.preventDefault(); return; }
     if (t && t.closest && t.closest(UI_HIT)) return;
     const i = viewAt(e.clientX, e.clientY); if (i < 0) return;
     const s = views[i].rotated ? -1 : 1, x = e.clientX * s, y = e.clientY * s;
@@ -78,7 +79,7 @@ export function createInput(element) {
   function move(e) {
     const f = fingers.get(e.pointerId); if (f) return step(f, e.pointerId, e.clientX * f.s, e.clientY * f.s);
     // fingeren lå der allerede, da løbet begyndte
-    if (e.buttons && e.pointerType === 'touch' && views.length && !(e.target.closest && e.target.closest('[data-item]'))) down(e, true);
+    if (e.buttons && e.pointerType === 'touch' && views.length && !(e.target.closest && e.target.closest('[data-item],[data-nitro]'))) down(e, true);
   }
   function up(e) {
     const f = fingers.get(e.pointerId); if (!f) return;
@@ -95,6 +96,7 @@ export function createInput(element) {
     if (on) e.preventDefault();
     if (k === 'u') { if (on && !e.repeat) p.jump = true; }
     else if (k === 'i') { if (on && !e.repeat) p.item = true; }
+    else if (k === 'n') { if (on && !e.repeat) p.nitro = true; }
     else p[k] = on;
     if (on && k === 'l') p.lastDir = -1; if (on && k === 'r') p.lastDir = 1;
   }
@@ -106,7 +108,7 @@ export function createInput(element) {
   }
   const btn = (g, i) => !!(g.buttons[i] && g.buttons[i].pressed);
 
-  const NONE = { steer: 0, jump: false, duck: false, item: false, drag: null, dragId: 0 };
+  const NONE = { steer: 0, jump: false, duck: false, item: false, nitro: false, drag: null, dragId: 0 };
   function read(i) {
     const p = P[i]; if (!p) return NONE;
     const t = now(), dt = Math.min(0.05, (t - p.last) / 1000), o = p.out; p.last = t;
@@ -121,18 +123,18 @@ export function createInput(element) {
       let a = g.axes[0] || 0; a = Math.abs(a) < 0.16 ? 0 : a;
       if (btn(g, 14)) a = -1; if (btn(g, 15)) a = 1;
       if (Math.abs(a) > Math.abs(steer)) steer = a;
-      const j = btn(g, 0) || btn(g, 12), it = btn(g, 2) || btn(g, 3) || btn(g, 5) || btn(g, 7);
-      if (j && !p.pj) p.jump = true; if (it && !p.pi) p.item = true; p.pj = j; p.pi = it;
+      const j = btn(g, 0) || btn(g, 12), it = btn(g, 2) || btn(g, 3), ni = btn(g, 5) || btn(g, 7);
+      if (j && !p.pj) p.jump = true; if (it && !p.pi) p.item = true; if (ni && !p.pn) p.nitro = true; p.pj = j; p.pi = it; p.pn = ni;
       if (btn(g, 1) || btn(g, 13) || (g.axes[1] || 0) > 0.65) duck = true;
     }
     const f = p.own; o.drag = f ? (f.x - f.ox) / f.w : null; o.dragId = f ? f.did : 0; { const v = views[i]?.rect, a = f && v && Math.abs(f.x - f.ox) > 20 ? (f.x * f.s - box().left) / box().width : 0.5; o.edge = !f || !v || Math.abs(f.x - f.ox) <= 20 ? 0 : a > v.x + v.w * 0.955 ? f.s : a < v.x + v.w * 0.045 ? -f.s : 0; if (o.edge && Math.sign(f.x - f.ox) !== o.edge) o.edge = 0; }
-    o.steer = f ? 0 : Math.max(-1, Math.min(1, steer)); o.jump = p.jump; o.item = p.item; o.duck = duck;
-    p.jump = p.item = false;
+    o.steer = f ? 0 : Math.max(-1, Math.min(1, steer)); o.jump = p.jump; o.item = p.item; o.nitro = p.nitro; o.duck = duck;
+    p.jump = p.item = p.nitro = false;
     return o;
   }
   function clear() {
     fingers.clear();
-    for (const p of P) { p.own = null; p.jump = p.item = p.l = p.r = p.d = false; p.key = 0; p.duckUntil = 0; p.duckFinger = null; }
+    for (const p of P) { p.own = null; p.jump = p.item = p.nitro = p.l = p.r = p.d = false; p.key = 0; p.duckUntil = 0; p.duckFinger = null; }
   }
   const padOn = () => { padSeen = true; }, hid = () => { if (document.hidden) clear(); };
   const L = [['pointerdown', down], ['pointermove', move], ['pointerup', up], ['pointercancel', up], ['keydown', key], ['keyup', key], ['blur', clear], ['gamepadconnected', padOn]];

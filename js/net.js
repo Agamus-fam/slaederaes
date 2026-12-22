@@ -62,7 +62,7 @@ import { okChar, CHARACTERS, SLEDS, ITEMS, PLAYER_COLORS } from './defs.js';
 const MAX = 8, DELAY = 0.12, EXTRA = 0.4, LEAD_MS = 4500, AWAY = 6000, DROP = 15000;
 const HOST_AWAY_RACE = 3500, HOST_AWAY_LOBBY = 12000, SEND_MS = 64, BEAT_MS = 250;
 const ID_RE = /^[a-z0-9][a-z0-9_.-]{0,47}$/, ITEM_IDS = Object.keys(ITEMS);
-const FLAGS = ['grounded', 'duck', 'frozen', 'boost', 'shield', 'star', 'goose', 'finished'];
+const FLAGS = ['grounded', 'duck', 'frozen', 'boost', 'shield', 'star', 'goose', 'finished', 'nitro'];
 const perf = () => performance.now();
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 const num = (v, a, b, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d);
@@ -114,7 +114,7 @@ function encode(r, t) {
     r2(num(r.vy, -99, 99)), r2(num(r.speed, -20, 120)), r2(num(r.steer, -1, 1)), r2(num(r.trick, 0, 1)), r2(num(r.stun, 0, 1)),
     f, Math.round(num(r.cookies, 0, 999)), ITEM_IDS.indexOf(r.item)];
 }
-const LO = [-60, -500, -50, -50, -99, -20, -1, 0, 0, 0, 0, -1], HI = [3600, 1e4, 50, 100, 99, 120, 1, 1, 1, 255, 999, ITEM_IDS.length - 1];
+const LO = [-60, -500, -50, -50, -99, -20, -1, 0, 0, 0, 0, -1], HI = [3600, 1e4, 50, 100, 99, 120, 1, 1, 1, 511, 999, ITEM_IDS.length - 1];
 class Track1 { // buffer og interpolation for én fjern racer
   constructor() {
     this.buf = Array.from({ length: 10 }, () => new Float64Array(N)); this.n = 0; this.at = 0; // n = antal modtaget i alt

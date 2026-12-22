@@ -149,6 +149,7 @@ export function createFx(scene, quality = 'high') {
     land(p, c) { const k = n(20); for (let i = 0; i < k; i++) { const a = (i + Math.random()) / k * 6.283, s = U(4, 7); P(T.PUF, 0, c || HVID, p.x + Math.cos(a) * 0.6, p.y + 0.15, p.z + Math.sin(a) * 0.6, Math.cos(a) * s, U(0.6, 2.2), Math.sin(a) * s, U(0.45, 0.8), 0.4, U(1, 1.7), 3.2, 2, R(2)); } pop(12, T.BLOED, 0, KLUMP, p, 5, 6, 0.7, 0.15, 0.08, 1, 15, 0, 0.1); },
     fryse(p, c) { P(T.BLOED, 1, ISB, p.x, p.y + 0.9, p.z, 0, 0, 0, 0.4, 1.5, 5, 1, 0); P(T.RING, 1, c || ISB, p.x, p.y + 0.9, p.z, 0, 0, 0, 0.5, 0.6, 5, 1, 0); pop(18, T.FNUG, 0, [HIMMEL, ISB, FEST[3]], p, 5.5, 5, 1.3, 0.55, 0.4, 2.2, 2.5, 4, 0.9); pop(16, T.PUF, 0, HVID, p, 4, 4, 0.9, 0.5, 1.6, 2.6, 2, 1.5, 0.6); },
     konfetti(p, c) { const cs = c ? [c, ...FEST] : FEST; pop(70, T.KONFETTI, 0, cs, p, 7, 15, 2.8, 0.3, 0.28, 1.7, 5.5, 5, 0.5); pop(18, T.BAAND, 0, cs, p, 6, 14, 2.8, 0.6, 0.55, 1.7, 5, 4, 0.5); pop(16, T.GNIST, 1, GULD, p, 6, 11, 1.4, 0.8, 0.3, 1.8, 3, 3, 0.8); },
+    nitro(p) { P(T.BLOED, 1, ISB, p.x, p.y + 0.6, p.z, 0, 0, 0, 0.35, 2, 6, 1, 0); P(T.RING, 1, ISB, p.x, p.y + 0.7, p.z, 0, 0, 0, 0.45, 1, 7, 1, 0); P(T.RING, 0, HVID, p.x, p.y + 0.7, p.z, 0, 0, 0, 0.6, 0.6, 5, 1, 0, 0, 0.1); pop(26, T.STRIBE, 1, [ISB, HIMMEL, FEST[4]], p, 12, 8, 0.6, 0.5, 0.15, 2, 3, 0, 0.5); pop(16, T.PUF, 0, HVID, p, 8, 3, 0.7, 0.5, 1.7, 3, 2, 2, 0.1); },
     boost(p, c) { P(T.BLOED, 1, c || ILD, p.x, p.y + 0.6, p.z, 0, 0, 0, 0.3, 1.5, 4, 1, 0); P(T.RING, 1, c || GULD, p.x, p.y + 0.7, p.z, 0, 0, 0, 0.4, 0.8, 5, 1, 0); pop(16, T.STRIBE, 1, [GULD, ILD], p, 9, 7, 0.5, 0.4, 0.15, 2, 3, 0, 0.5); pop(12, T.PUF, 0, HVID, p, 6, 2.5, 0.6, 0.4, 1.4, 3, 2, 2, 0.1); },
     stjerner(p, c) { pop(18, T.GNIST, 1, c ? [c, GULD, ILD] : [GULD, ILD, FEST[5], FEST[3]], p, 5, 7, 1.1, 0.85, 0.25, 2, 3, 3, 1); P(T.RING, 1, c || GULD, p.x, p.y + 1, p.z, 0, 0, 0, 0.4, 0.5, 4, 1, 0); },
   };
@@ -177,9 +178,9 @@ export function createFx(scene, quality = 'high') {
             P(chunk ? T.BLOED : T.PUF, 0, chunk ? KLUMP : HVID, px + (pos.x - px) * u + rx * w + dx * al, py + (pos.y - py) * u + 0.12, pz + (pos.z - pz) * u + rz * w + dz * al, dx * fw + rx * lat, up, dz * fw + rz * lat, U(0.4, 0.8), chunk ? 0.16 : 0.28, chunk ? 0.09 : U(0.9, 1.6), chunk ? 0.8 : 2, chunk ? 13 : 9, R(2)); }
         }
       }
-      if (o.boost) { s.c += dt * 70 * Q; while (s.c >= 1) { s.c--; const w = R(0.75), h = U(0.15, 1.3), fl = Math.random() < 0.45;
-        if (fl) P(T.BLOED, 1, Math.random() < 0.5 ? ILD : GULD, pos.x + rx * w * 0.6 - dx, pos.y + 0.35, pos.z + rz * w * 0.6 - dz, dx * sp * 0.55 + rx * R(1.2), U(0.2, 1.6), dz * sp * 0.55 + rz * R(1.2), U(0.22, 0.45), 1.15, 0.2, 2, 0);
-        else P(T.STRIBE, 1, Math.random() < 0.6 ? GULD : HIMMEL, pos.x + rx * w * 1.7 + dx * U(-1, 1.5), pos.y + h, pos.z + rz * w * 1.7 + dz * U(-1, 1.5), dx * sp * 0.45, 0, dz * sp * 0.45, U(0.2, 0.36), 0.32, 0.12, 0.5, 0); } } else s.c = 0;
+      if (o.boost) { const nit = o.nitro, F1 = nit ? ISB : ILD, F2 = nit ? FEST[4] : GULD; s.c += dt * (nit ? 120 : 70) * Q; while (s.c >= 1) { s.c--; const w = R(0.75), h = U(0.15, 1.3), fl = Math.random() < 0.45;
+        if (fl) P(T.BLOED, 1, Math.random() < 0.6 ? F1 : F2, pos.x + rx * w * 0.6 - dx, pos.y + 0.35, pos.z + rz * w * 0.6 - dz, dx * sp * 0.55 + rx * R(1.2), U(0.2, 1.6), dz * sp * 0.55 + rz * R(1.2), U(0.22, 0.45), 1.15, 0.2, 2, 0);
+        else P(T.STRIBE, 1, Math.random() < 0.6 ? F2 : HIMMEL, pos.x + rx * w * 1.7 + dx * U(-1, 1.5), pos.y + h, pos.z + rz * w * 1.7 + dz * U(-1, 1.5), dx * sp * 0.45, 0, dz * sp * 0.45, U(0.2, 0.36), 0.32, 0.12, 0.5, 0); } } else s.c = 0;
       if (o.star) { s.h += dt * 48 * Q; while (s.h >= 1) { s.h--; const a = Math.random() * 6.283, r = U(0.6, 1.2), c = REGN[((now * 14 | 0) + (Math.random() * 5 | 0)) % 24];
         P(Math.random() < 0.55 ? T.GNIST : T.BLOED, 1, c, pos.x + rx * Math.cos(a) * r - dx * 0.4, pos.y + 0.8 + Math.sin(a) * r * 0.7, pos.z + rz * Math.cos(a) * r - dz * 0.4, dx * sp * 0.5 + R(0.8), U(-0.3, 1.4), dz * sp * 0.5 + R(0.8), U(0.45, 0.9), 0.95, 0.25, 1.5, 0, R(4)); } }
     },

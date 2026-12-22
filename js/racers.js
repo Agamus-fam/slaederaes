@@ -93,6 +93,9 @@ export function createRacerView({ char = 'nisse', sled = 'klassisk', color = '#f
   const num = (v) => (Number.isFinite(v) ? v : 0), k = info.k || 1, hk = info.hk || 1;
   const S1 = (n, v) => { const q = b[n].scale; q.set(v, v, v); };
   const stiff = info.stiffHat ? .25 : 1;
+  // nitro: samme flammer, men blå
+  const fc = geo.attributes.color, fi = [...new Set(Array.from(geo.index.array.slice(nBase, nFlame)))], ild = fi.map((i) => [fc.getX(i), fc.getY(i), fc.getZ(i)]); let blaa = false, nit = 0;
+  function flamme(on) { blaa = on; fi.forEach((i, j) => { const [r, g, b] = ild[j]; on ? fc.setXYZ(i, g * g * .3, .06 + g * .7, 1) : fc.setXYZ(i, r, g, b); }); fc.needsUpdate = true; }
 
   function update(dt, r = {}) {
     dt = Math.min(dt || 0, .05); t += dt;
@@ -117,6 +120,7 @@ export function createRacerView({ char = 'nisse', sled = 'klassisk', color = '#f
     liftv += ((clamp(-(r.vy || 0) * .07, -.6, .9) - lift) * 70 - liftv * 9) * dt; lift += liftv * dt;
 
     const boing = happy * Math.abs(Math.sin(t * 7)), br = Math.sin(t * 2.3), live = 1 - froz;
+    if (!!r.nitro !== blaa) flamme(!!r.nitro); nit = damp(nit, r.nitro ? 1 : 0, 8, dt);
     const root = b.root;
     // sneen under mederne: små bump med egen rytme, som rytteren fjedrer imod
     const bump = grounded ? (Math.sin(t * 12.5) * .5 + Math.sin(t * 19.3 + 1) * .5) * Math.min(1, sp) * live * (1 - stunV) : 0, kick = Math.max(0, boost * (1 - Math.min(1, (r.boostAge ?? 9) / .5)));
@@ -197,7 +201,7 @@ export function createRacerView({ char = 'nisse', sled = 'klassisk', color = '#f
       S1('goose', goose * 1.12); b.goose.rotation.set(0, Math.sin(t * 1.7) * .3, -steer * .2); b.gneck.rotation.set(Math.sin(t * 6) * .16, Math.sin(t * 2.3) * .4, 0);
       const f = Math.sin(t * 19) * .75; b.gwL.rotation.z = f; b.gwR.rotation.z = -f;
     } else S1('goose', 1e-4);
-    if (boost > .03) b.flame.scale.set(boost * 1.5, boost * 1.5, boost * (1.9 + kick * 1.4 + Math.sin(t * 47) * .4 + Math.sin(t * 31) * .25)); else S1('flame', 1e-4);
+    if (boost > .03) b.flame.scale.set(boost * (1.5 + nit * .7), boost * (1.5 + nit * .7), boost * (1.9 + nit * 1.8 + kick * 1.4 + Math.sin(t * 47) * .4 + Math.sin(t * 31) * .25)); else S1('flame', 1e-4);
     geo.setDrawRange(0, froz > .02 || dz || goose > .02 ? Infinity : boost > .03 ? nFlame : nBase);
     mat.userData.u.uStar.value = star; mat.userData.u.uTime.value = t;
     // skygge og farvet ring bliver nede på sneen

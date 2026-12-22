@@ -203,6 +203,8 @@ function onSim(kind, r, d) {
     case 'glid': S('is'); break;
     case 'skjold': S('skjold'); B('stjerner'); break;
     case 'skjoldvaek': S('skjold'); B('fryse'); break;
+    case 'nitro': S('nitro'); B('nitro'); if (loc) { shake(r, 0.35); ui.message(r.view, 'NITRO!', 'nitro'); } break;
+    case 'nitroklar': if (loc && !R.lesson) audio.sfx('nitroklar'); break;
     case 'kakao': S('kakao'); B('boost'); break;
     case 'nordlys': S('nordlys'); B('stjerner'); if (loc) ui.message(r.view, 'Nordlys!', 'godt'); break;
     case 'gaasland': S('gaas'); if (loc) ui.message(r.view, 'Gås på hovedet!', 'av'); break;
@@ -224,8 +226,8 @@ const TOUCH = matchMedia('(pointer: coarse)').matches;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function camera(R, i, dt) {
   const r = R.locals[i], c = R.cams[i], u = c.userData, v = G.views[i].rect, asp = (innerWidth * v.w) / (innerHeight * v.h), tall = clamp((1.1 - asp) / 0.65, 0, 1), wide = clamp((asp - 1.6) / 2, 0, 1);
-  const T = R.track; u.x = damp(u.x, r.dx * (u.f ?? 0.6), 20, dt); u.y = damp(u.y, r.dy, r.dy < u.y ? 7 : 5, dt); u.boost = damp(u.boost || 0, r.boostT > 0 || r.starT > 0 ? 1 : 0, 4, dt);
-  const intro = R.t < 0 ? clamp(-R.t / 3.6, 0, 1) : 0, maal = 1 - (R.tempo ?? 1), back = 7.6 + tall * 1.7 - wide * 0.6 + u.boost * 0.9 + intro * 5 - maal * 1.6, up = 3.9 + tall * 0.95 - wide * 0.4 + intro * 3 - maal * 1.1;
+  const T = R.track; u.x = damp(u.x, r.dx * (u.f ?? 0.6), 20, dt); u.y = damp(u.y, r.dy, r.dy < u.y ? 7 : 5, dt); u.boost = damp(u.boost || 0, r.boostT > 0 || r.starT > 0 || r.nitroT > 0 ? 1 : 0, 4, dt); u.nitro = damp(u.nitro || 0, r.nitroT > 0 ? 1 : 0, r.nitroT > 0 ? 7 : 2.5, dt);
+  const intro = R.t < 0 ? clamp(-R.t / 3.6, 0, 1) : 0, maal = 1 - (R.tempo ?? 1), back = 7.6 + tall * 1.7 - wide * 0.6 + u.boost * 0.9 - u.nitro * 2.6 + intro * 5 - maal * 1.6, up = 3.9 + tall * 0.95 - wide * 0.4 + intro * 3 - maal * 1.1;
   if (r.finished) { // hjemme: følg slæden ind, og kreds så roligt om bålet, hvor alle samles
     const F = R.world.home.fire, g = R.views.get(r.id).v.group.position; u.orbit = Math.min(u.orbit + dt, 40); const e = clamp((u.orbit - 1.1) / 2.8, 0, 1), k = e * e * (3 - 2 * e), a = (0.34 - tall * 0.3) * k + Math.sin(u.orbit * 0.25) * 0.1 * k, h = T.heading(F.s), d = 11.5 + tall * 4.5;
     if (!u.off) { u.off = c.position.clone().sub(g); u.at0 = T.toWorld(r.ds + 10, r.dx, r.dy + 1.5, new THREE.Vector3()).sub(g); u.to = new THREE.Vector3(); u.see = new THREE.Vector3(); }
@@ -235,7 +237,7 @@ function camera(R, i, dt) {
     u.vis = Math.tan(c.fov * Math.PI / 360) * Math.hypot(back, up) * asp; u.f = damp(u.f ?? 0.6, clamp(1 - (u.vis - 0.95) / Math.max(2, T.halfWidth(r.ds) - 0.95), 0.3, 0.8), 1.5, dt); }
   if (u.sh > 0 && !reduced) { u.sh = Math.max(0, u.sh - dt); c.position.x += Math.sin(R.t * 71) * u.sh * 0.5; c.position.y += Math.sin(R.t * 93) * u.sh * 0.4; }
   c.up.set(0, 1, 0); c.lookAt(tmp); if (!reduced) c.rotateZ(-r.steer * 0.018); if (G.views[i].rotated) c.rotateZ(Math.PI);
-  const f = 64 + tall * 11 - wide * 8 + (reduced ? 0 : u.boost * 9 + (u.fart = damp(u.fart || 0, clamp((r.speed - 16) / 12, 0, 1), 2.5, dt)) * 7); if (Math.abs(f - c.fov) > 0.05 || c.aspect !== asp) { c.fov = f; c.aspect = asp; c.updateProjectionMatrix(); }
+  const f = 64 + tall * 11 - wide * 8 + (reduced ? 0 : u.boost * 9 + u.nitro * 9 + (u.fart = damp(u.fart || 0, clamp((r.speed - 16) / 12, 0, 1), 2.5, dt)) * 7); if (Math.abs(f - c.fov) > 0.05 || c.aspect !== asp) { c.fov = f; c.aspect = asp; c.updateProjectionMatrix(); }
   T.toWorld(r.ds + 6, r.dx, r.dy, R.focus[i]); R.focusS[i] = r.ds;
 }
 /** Efter målstregen glider alle hen på hver sin plads omkring bålet */
@@ -266,10 +268,10 @@ function raceFrame(dt, now) {
   if (t < 0) { const n = Math.ceil(-t); if (!R.lesson && n <= 3 && n < R.cd) { R.cd = n; ui.countdown(n); audio.sfx('taelle'); } }
   else if (R.cd > 0) { R.cd = 0; ui.countdown(0); audio.sfx('start'); audio.music(G.course.theme); for (const r of sim.racers) r.speed = 9; // tryk lige før START: et godt afsæt
     R.locals.forEach((r, i) => { if (R.cams[i].userData.tap > -0.55) { r.boostT = 1; ui.message(i, 'Flot start!', 'godt'); audio.sfx('boost'); } }); }
-  for (let i = 0; i < R.locals.length; i++) { const a = input.read(i), q = R.inputs.get(R.locals[i].id); q.steer = a.steer; q.goal = finger(R, i, a); q.duck = a.duck; q.jump = q.jump || a.jump; q.item = q.item || a.item; if (t < 0) { if (q.jump && !R.lesson) R.cams[i].userData.tap = t; q.jump = q.item = false; } }
+  for (let i = 0; i < R.locals.length; i++) { const a = input.read(i), q = R.inputs.get(R.locals[i].id); q.steer = a.steer; q.goal = finger(R, i, a); q.duck = a.duck; q.jump = q.jump || a.jump; q.item = q.item || a.item; q.nitro = q.nitro || a.nitro; if (t < 0) { if (q.jump && !R.lesson) R.cams[i].userData.tap = t; q.jump = q.item = q.nitro = false; } }
   if (!G.paused && t > 0) {
     if (t - sim.t > 0.35) { if (!G.room) { R.startAt += (t - sim.t - DT) * 1000; R.t = sim.t + DT; } else sim.t = t - DT * 4; }
-    let n = 0; while (sim.t + DT <= R.t && n++ < 24) { sim.step(R.inputs, R.own); for (const q of R.inputs.values()) q.jump = q.item = false; }
+    let n = 0; while (sim.t + DT <= R.t && n++ < 24) { sim.step(R.inputs, R.own); for (const q of R.inputs.values()) q.jump = q.item = q.nitro = false; }
     if (G.room) netFrame(R, now);
   }
   // tegn racere: glid mellem de to seneste regnetrin, så billedet er jævnt på alle skærme
@@ -280,7 +282,7 @@ function raceFrame(dt, now) {
     R.track.place(o.v.group, rs, r.dx, r.dy); if (r.finished) hjem(R, r, o, sd);
     if (r.air > 0.3) o.v.group.rotation.x *= 0.5; o.v.group.rotation.y -= r.steer * 0.16;
     s.speed = r.speed; s.steer = r.steer; s.y = r.y; s.air = r.air; s.vy = r.vy; s.grounded = r.grounded; s.duck = r.duck; s.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; s.stun = clamp(r.stunT / 1.05, 0, 1);
-    s.frozen = r.frozenT > 0; s.boost = r.boostT > 0; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished && o.k > 0.7 ? (r.place <= 3 ? 1 : 0) : 0; if (r.finished) { s.speed = r.speed * (1 - (o.k || 0)) ** 2; s.steer = 0; }
+    s.frozen = r.frozenT > 0; s.nitro = r.nitroT > 0; s.boost = r.boostT > 0 || s.nitro; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished && o.k > 0.7 ? (r.place <= 3 ? 1 : 0) : 0; if (r.finished) { s.speed = r.speed * (1 - (o.k || 0)) ** 2; s.steer = 0; }
     if (o.is && !s.frozen) { const p = tmp.copy(o.v.group.position); p.y += 0.7; R.fx.burst('fri', p); } o.is = s.frozen; // sneen ryger af, når man er fri igen
     o.v.update(sd, s);
     o.pos.copy(o.v.group.position); const h = R.track.heading(rs); o.dir.set(Math.sin(h), 0, -Math.cos(h)); s.grounded = r.grounded; R.fx.trail(r.id, o.pos, o.dir, s);
@@ -291,7 +293,7 @@ function raceFrame(dt, now) {
   const L = R.track.finish; let last = false;
   for (let i = 0; i < R.locals.length; i++) {
     const r = R.locals[i], h = R.hud[i]; for (let k = 0; k < sim.racers.length; k++) h.others[k].p = clamp(sim.racers[k].s / L, 0, 1);
-    { const u = R.cams[i].userData; if (r.place === u.vist || !u.vist || r.finished) { u.vist = r.place; u.ny = 0; } else if ((u.ny += dt) > 0.6) { if (r.place < u.vist && t > 4) audio.sfx('overhal'); u.vist = r.place; u.ny = 0; } h.place = u.vist; } h.total = sim.racers.length; h.progress = clamp(r.s / L, 0, 1); h.cookies = r.cookies; h.item = r.item; h.itemRolling = r.rollT > 0; h.speed = r.speed; h.boost = r.boostT > 0; h.wrongWay = false; h.time = r.finished ? r.time : Math.max(0, t); h.finished = r.finished; h.helper = r.helper;
+    { const u = R.cams[i].userData; if (r.place === u.vist || !u.vist || r.finished) { u.vist = r.place; u.ny = 0; } else if ((u.ny += dt) > 0.6) { if (r.place < u.vist && t > 4) audio.sfx('overhal'); u.vist = r.place; u.ny = 0; } h.place = u.vist; } h.total = sim.racers.length; h.progress = clamp(r.s / L, 0, 1); h.cookies = r.cookies; h.item = r.item; h.itemRolling = r.rollT > 0; h.speed = r.speed; h.boost = r.boostT > 0; h.tank = R.lesson ? -1 : r.tank; h.nitro = r.nitroT / 2.2; h.wrongWay = false; h.time = r.finished ? r.time : Math.max(0, t); h.finished = r.finished; h.helper = r.helper;
     ui.behind?.(i, behind(R, i)); ui.hud(i, h); ui.hint(i, sim.t - r.fare < 0.12 && !r.finished ? 'duck' : r.hints && !r.finished && t > 0 && (r.helper || r.s < 650) ? (r.hintKind === 'jump' && TOUCH ? 'tap' : r.hintKind) : null); if (r.s > L * 0.8 && !r.finished) last = true;
   }
   if (last !== R.intense) { R.intense = last; audio.intensity(last ? 1 : 0); }
@@ -310,7 +312,7 @@ const hak = new THREE.Vector3();
 function behind(R, i) {
   const me = R.locals[i]; if (me.finished || R.t < 1) return null; let b = null, bd = 45;
   for (const r of R.sim.racers) { const d = me.s - r.s; if (r === me || r.finished || r.away || d < 1 || d > bd) continue; const o = R.views.get(r.id); hak.copy(o.v.group.position).project(R.cams[i]); if (d < 14 && hak.z < 1 && hak.y > -1.02 && Math.abs(hak.x) < 1) continue; bd = d; b = r; }
-  if (!b) return null; const o = R.bag[i]; o.char = b.char; o.color = b.color; o.name = b.name; o.d = bd; o.x = clamp(0.5 + (b.x - me.x) * 0.05, 0.14, R.cams.length > 1 ? 0.3 : 0.56); return o;
+  if (!b) return null; const o = R.bag[i]; o.char = b.char; o.color = b.color; o.name = b.name; o.d = bd; o.x = clamp(0.5 + (b.x - me.x) * 0.03, 0.42, 0.58); return o;
 }
 function render(scene, cams, views) {
   const W = innerWidth, H = innerHeight; renderer.setScissorTest(views.length > 1);
@@ -398,13 +400,13 @@ function netStart(info) {
   beginRace(list, info.seed, info.startAt, info.seed % 4);
 }
 function takeBots() { const R = G.race; if (R && G.room?.isHost) for (const r of R.sim.racers) if (r.kind === 'bot') { r.ai.next = 0; r.vx = 0; r.done.clear(); } }
-const pack = (r, o = {}) => { o.t = G.race.sim.t; o.s = r.s; o.x = r.x; o.y = r.y; o.vy = r.vy; o.speed = r.speed; o.steer = r.steer; o.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; o.stun = clamp(r.stunT / 1.05, 0, 1); o.grounded = r.grounded; o.duck = r.duck; o.frozen = r.frozenT > 0; o.boost = r.boostT > 0; o.shield = r.shieldT > 0; o.star = r.starT > 0; o.goose = r.gooseT > 0; o.finished = r.finished; o.cookies = r.cookies; o.item = r.item; return o; };
+const pack = (r, o = {}) => { o.t = G.race.sim.t; o.s = r.s; o.x = r.x; o.y = r.y; o.vy = r.vy; o.speed = r.speed; o.steer = r.steer; o.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; o.stun = clamp(r.stunT / 1.05, 0, 1); o.grounded = r.grounded; o.duck = r.duck; o.frozen = r.frozenT > 0; o.boost = r.boostT > 0; o.nitro = r.nitroT > 0; o.shield = r.shieldT > 0; o.star = r.starT > 0; o.goose = r.gooseT > 0; o.finished = r.finished; o.cookies = r.cookies; o.item = r.item; return o; };
 function netFrame(R, now) {
   const room = G.room, sim = R.sim; R.startAt = room.startAt || R.startAt; R.pk = R.pk || {}; R.pb = R.pb || []; let k = 0; const res = room.results();
   for (const r of sim.racers) {
     if (R.own(r)) { if (r.kind === 'bot') { R.pb[+r.id.slice(3)] = pack(r, R.pb[+r.id.slice(3)]); if (r.finished && !r.sentFin) { r.sentFin = true; room.finish(r.time, r.id); } } else pack(r, R.pk); continue; }
     const q = room.remote(r.id, R.t); const f = res.finished.find((e) => e.id === r.id); r.away = !res.waitingFor.includes(r.id);
-    if (q) { r.s = q.s; r.x = q.x; r.y = q.y; r.vy = q.vy; r.vx = 0; r.speed = q.speed; r.steer = q.steer; r.grounded = q.grounded; r.duck = q.duck; r.trickT = q.trick > 0 ? (1 - q.trick) * 0.62 : 0; r.stunT = q.stun * 1.05; r.frozenT = q.frozen ? 0.3 : 0; r.boostT = q.boost ? 0.3 : 0; r.shieldT = q.shield ? 0.3 : 0; r.starT = q.star ? 0.3 : 0; r.gooseT = q.goose ? 0.3 : 0; r.cookies = q.cookies; r.air = Math.max(0, r.y - R.track.groundY(r.s, r.x, r.y)); }
+    if (q) { r.s = q.s; r.x = q.x; r.y = q.y; r.vy = q.vy; r.vx = 0; r.speed = q.speed; r.steer = q.steer; r.grounded = q.grounded; r.duck = q.duck; r.trickT = q.trick > 0 ? (1 - q.trick) * 0.62 : 0; r.stunT = q.stun * 1.05; r.frozenT = q.frozen ? 0.3 : 0; r.boostT = q.boost ? 0.3 : 0; if (q.nitro && r.nitroT <= 0) onSim('nitro', r); r.nitroT = q.nitro ? 0.3 : 0; r.shieldT = q.shield ? 0.3 : 0; r.starT = q.star ? 0.3 : 0; r.gooseT = q.goose ? 0.3 : 0; r.cookies = q.cookies; r.air = Math.max(0, r.y - R.track.groundY(r.s, r.x, r.y)); }
     if (f && !r.finished) { r.finished = true; r.time = f.time; }
   }
   room.sendState(R.pk, room.isHost ? R.pb : undefined);

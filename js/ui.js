@@ -383,9 +383,10 @@ export function createUI(root, handlers = {}) {
       const h = { v, last: { place: -1, total: -1, cookies: -1, item: undefined, roll: null, pp: -1, sec: -1, boost: null, fin: null }, dots: [], msgNext: 0, bobEnd: 0, hintK: null, msgT: 0, cdT: 0 };
       h.num = el('b', null, ''); h.of = el('small', null, ''); h.cookie = el('b', null, '0'); h.time = el('div.tid', null, '0:00');
       h.itemI = ic(''); h.item = el('button.gst.tom', { type: 'button', 'data-item': String(v.index ?? i), 'aria-label': 'Brug genstand', tabindex: '-1' }, el('span.gi', null, h.itemI, el('span.rul', null, el('span', null, [...Object.keys(ITEMS), 'snebold'].map((k) => ic(icon(k)))))), el('span.tryk', null, TOUCH ? 'Tryk' : many ? 'Tryk' : 'Mellemrum'));
+      h.nit = el('button.nit', { type: 'button', 'data-nitro': String(v.index ?? i), 'aria-label': 'Nitro', tabindex: '-1' }, el('span.nir', null, el('span.nib', null, ic(icon('nitro')))), el('span.nit-t', null, TOUCH || many ? 'NITRO' : 'NITRO: N'));
       h.me = el('div.prik.jeg'); h.track = el('div.spor', null, ic(icon('maal'), 'mf'), h.me);
       h.cd = el('div.taael'); h.msg = el('div.msg'); h.bob = el('div.bob'); h.bag = el('div.bagv', { 'aria-hidden': 'true' }); h.hint = el('div.pil'); h.les = el('div.lek', { 'aria-live': 'polite' });
-      h.root = el('div.hud', null, el('div.plads-nr', null, h.num, h.of), h.time, el('div.kager', null, ic(icon('kage')), h.cookie), h.track, h.hint, h.msg, h.bob, h.bag, h.cd, h.les, h.item);
+      h.root = el('div.hud', null, el('div.plads-nr', null, h.num, h.of), h.time, el('div.kager', null, ic(icon('kage')), h.cookie), h.track, h.hint, h.msg, h.bob, h.bag, h.cd, h.les, h.nit, h.item);
       placeHud(h, v, i, many); root.append(h.root); return h;
     });
     pauseBtn = round(icon('pause'), 'Pause', () => setPaused(true)); pauseBtn.classList.add('pk', many ? 'midt' : 'hj'); pauseBtn.tabIndex = -1; root.append(pauseBtn); placePause(views);
@@ -405,6 +406,7 @@ export function createUI(root, handlers = {}) {
       const on = roll || !!item; if (on !== h.itemOn) { h.itemOn = on; h.root.classList.toggle('har-gave', on); }
       h.item.classList.toggle('rul-nu', roll); h.item.classList.toggle('tom', !item && !roll); h.item.classList.toggle('har', !!item);
     }
+    { const v = d.tank ?? -1, q = v < 0 ? -1 : Math.round((d.nitro > 0 ? d.nitro : v) * 50) / 50, st = v < 0 ? 'vaek' : d.nitro > 0 ? 'brug' : v >= 1 ? 'klar' : ''; if (q !== L.tank) { L.tank = q; h.nit.style.setProperty('--f', Math.max(0, q)); } if (st !== L.nst) { L.nst = st; h.nit.className = 'nit ' + st; } }
     const y = trackY(h, d.progress || 0); if (y !== L.pp) { L.pp = y; h.me.style.transform = `translate3d(0,${y}px,0)`; }
     const o = d.others; if (o) {
       while (h.dots.length < o.length) { const e = el('div.prik'); h.track.insertBefore(e, h.me); h.dots.push({ e, y: -1, c: '' }); }

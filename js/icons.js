@@ -43,6 +43,7 @@ const I = {
   ansigt: `<g fill="${W}" ${st(5)}><circle cx="18" cy="32" r="12"/><circle cx="46" cy="32" r="12"/></g><path d="M30 31Q32 28 34 31M6 29L2 24M58 29L62 24" fill="none" ${st(5)}/><path d="M22 52Q32 60 42 52" fill="none" ${st(5)}/>`,
   kvast: `<path d="M11 42Q10 14 32 14Q54 14 53 42Z" fill="${B}" ${st()}/><rect x="6" y="38" width="52" height="15" rx="7" fill="${W}" ${st()}/><circle cx="32" cy="12" r="7" fill="${W}" ${st()}/>`,
   slet: `<path d="M14 20H50L46 57H18Z" fill="${W}" ${st()}/><path d="M9 19H55M25 18V9H39V18" fill="none" ${st(6)}/><path d="M27 29V48M37 29V48" ${st()}/>`,
+  nitro: `<path d="M37 3L11 36H28L22 61L53 25H35Z" fill="${Y}" ${st()}/><path d="M34 13L21 31" fill="none" stroke="${W}" stroke-width="4" stroke-linecap="round"/>`,
   // genstande
   snebold: `<circle cx="36" cy="32" r="21" fill="${W}" ${st()}/><path d="M22 41Q36 53 51 39" fill="none" stroke="#a9cdea" stroke-width="6" stroke-linecap="round"/><path d="M4 22H12M2 33H9M5 44H13" stroke="${W}" stroke-width="5" stroke-linecap="round"/><circle cx="30" cy="24" r="3" fill="#cfe5f5"/><circle cx="42" cy="27" r="2.4" fill="#cfe5f5"/>`,
   kakao: `<path d="M44 29H52Q59 29 58 38Q57 47 45 46" fill="none" ${st(9)}/><path d="M44 29H52Q59 29 58 38Q57 47 45 46" fill="none" stroke="${R}" stroke-width="3"/><path d="M9 23H47V46Q47 57 36 57H20Q9 57 9 46Z" fill="${R}" ${st()}/><path d="M8 23Q9 12 19 15Q25 6 34 14Q46 11 48 23Q28 31 8 23Z" fill="${W}" ${st()}/><path d="M17 36L28 44L39 36" fill="none" stroke="${W}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`,

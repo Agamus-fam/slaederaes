@@ -3,13 +3,13 @@ import { OB, ITEMS, entityX, clamp, lerp, rng } from './defs.js';
 
 export const DT = 1 / 60;
 const G = 24, JUMP = 8.9, BASE = 22;
-const TRICK = 0.62, STUN = 1.05, FROZEN = 1.4;
+const NITRO = 2.2, TRICK = 0.62, STUN = 1.05, FROZEN = 1.4;
 
 const wid = (e, o, tr) => (e.type === 'snor' ? tr.halfWidth(e.s) * 2 : e.w || o.w); // tøjsnoren går altid helt over vejen
 export function makeRacer(o) {
   return { id: '', name: '', char: 'nisse', sled: 'klassisk', color: '#fff', kind: 'bot', helper: false, skill: 0.5,
     s: 5, x: 0, y: 0, speed: 0, vx: 0, vy: 0, steer: 0, grounded: true, duck: false, duckT: 0, jumpBuf: 0, coyote: 0, air: 0,
-    stunT: 0, frozenT: 0, boostT: 0, shieldT: 0, starT: 0, gooseT: 0, slipT: 0, invulnT: 0, trickT: 0, tricks: 0, flying: false,
+    stunT: 0, frozenT: 0, boostT: 0, nitroT: 0, nitroBuf: 0, tank: 0.4, shieldT: 0, starT: 0, gooseT: 0, slipT: 0, invulnT: 0, trickT: 0, tricks: 0, flying: false,
     item: null, rollT: 0, cookies: 0, finished: false, time: 0, place: 1, ptr: 0, hit: null, fare: -9, done: new Map(), hintKind: null,
     ai: { x: 0, next: 0, jump: false, duck: 0, itemAt: 0 }, ...o };
 }
@@ -37,7 +37,7 @@ export class Sim {
   stepRacer(r, inp, dt, t) {
     const tr = this.track;
     if (r.stunT > 0 && r.stunT <= dt && !r.finished) r.boostT = Math.max(r.boostT, 0.7); // et lille puf i ryggen efter et styrt
-    for (const k of ['stunT', 'frozenT', 'boostT', 'shieldT', 'starT', 'gooseT', 'slipT', 'invulnT', 'jumpBuf', 'coyote', 'duckT']) if (r[k] > 0) r[k] = Math.max(0, r[k] - dt);
+    for (const k of ['stunT', 'frozenT', 'boostT', 'nitroT', 'shieldT', 'starT', 'gooseT', 'slipT', 'invulnT', 'jumpBuf', 'coyote', 'duckT']) if (r[k] > 0) r[k] = Math.max(0, r[k] - dt);
     if (r.rollT > 0) { r.rollT -= dt; if (r.rollT <= 0) { r.rollT = 0; r.item = r.next || this.pickItem(r); r.next = null; } }
     const ctl = this.control(r, inp, t);
     const out = r.stunT > 0 || r.frozenT > 0;
@@ -56,7 +56,7 @@ export class Sim {
     if (this.slip(r)) target += 1.2;
     if (r.gooseT > 0) target *= 0.88;
     target *= this.pace; let k = 1.1;
-    if (r.boostT > 0) { target += 9 * this.pace; k = 4.5; }
+    if (r.nitroT > 0) { target += 14 * this.pace; k = 6.5; } else if (r.boostT > 0) { target += 9 * this.pace; k = 4.5; }
     if (star) { target = 36 * this.pace; k = 5; }
     if (r.stunT > 0) { target = 7; k = 3; }
     if (r.frozenT > 0) { target = 6; k = 4; }
@@ -102,7 +102,7 @@ export class Sim {
     if (r.jumpBuf > 0 && (r.grounded || r.coyote > 0) && r.vy <= 0.01) {
       r.vy = JUMP; r.grounded = false; r.jumpBuf = 0; r.coyote = 0; r.duckT = 0; this.emit('hop', r);
     } else if (r.jumpBuf > 0 && !r.grounded && r.flying && r.trickT <= 0 && r.vy > -9) {
-      r.trickT = TRICK; r.tricks++; r.jumpBuf = 0; this.emit('trick', r);
+      r.trickT = TRICK; r.tricks++; r.jumpBuf = 0; this.fyld(r, 0.2); this.emit('trick', r);
     }
     if (!r.grounded) {
       r.vy -= G * dt; r.y += r.vy * dt;
@@ -120,7 +120,8 @@ export class Sim {
 
     this.collide(r, t);
     if (ctl.item && r.item && !out && !r.finished) this.useItem(r);
-    if (!r.finished && r.s >= tr.finish) { r.finished = true; r.time = t - (r.s - tr.finish) / Math.max(5, r.speed); r.starT = r.boostT = 0; this.rank(); this.emit('maal', r); }
+    this.fyld(r, dt / 60); if (ctl.nitro && r.tank >= 1) r.nitroBuf = 1.6; if (r.nitroBuf > 0) { r.nitroBuf -= dt; if (this.nitro(r)) r.nitroBuf = 0; } // trykker man, mens man ligger ned, kommer nitroen, så snart man er oppe
+    if (!r.finished && r.s >= tr.finish) { r.finished = true; r.time = t - (r.s - tr.finish) / Math.max(5, r.speed); r.starT = r.boostT = r.nitroT = 0; this.rank(); this.emit('maal', r); }
   }
 
   slip(r) { for (const o of this.racers) if (o !== r) { const d = o.s - r.s; if (d > 2.5 && d < 9 && Math.abs(o.x - r.x) < 1.2) return true; } return false; }
@@ -150,7 +151,7 @@ export class Sim {
       if (need && !r.grounded && !(o.effect === 'bounce' && r.vy < 0)) continue;
       r.done.set(e.id, t);
       switch (o.effect) {
-        case 'cookie': r.cookies++; this.emit('kage', r, { e }); break;
+        case 'cookie': r.cookies++; this.fyld(r, 1 / 28); this.emit('kage', r, { e }); break;
         case 'gift': if (!r.item && r.rollT <= 0) r.rollT = 0.9; this.emit('gave', r, { e }); break;
         case 'boost': r.boostT = Math.max(r.boostT, 1.15); this.emit('fart', r); break;
         case 'ramp': this.launch(r, 12.6, 'rampe'); r.boostT = Math.max(r.boostT, 0.35); break;
@@ -168,11 +169,11 @@ export class Sim {
     if (r.invulnT > 0 || r.starT > 0) return;
     if (r.shieldT > 0) { r.shieldT = 0; r.invulnT = 1; this.emit('skjoldvaek', r, { e }); return; }
     const f = r.helper ? 0.6 : 1;
-    r.stunT = STUN * f; r.invulnT = 2.4; r.speed *= r.helper ? 0.55 : 0.35; r.boostT = 0; r.trickT = 0; r.tricks = 0; this.emit(kind, r, { e });
+    r.stunT = STUN * f; r.invulnT = 2.4; r.speed *= r.helper ? 0.55 : 0.35; r.boostT = r.nitroT = 0; r.trickT = 0; r.tricks = 0; this.emit(kind, r, { e });
   }
   freeze(r) {
     if (r.starT > 0 || r.invulnT > 0 || r.finished) return; if (r.shieldT > 0) { r.shieldT = 0; r.invulnT = 1; this.emit('skjoldvaek', r); return; }
-    r.frozenT = r.helper ? FROZEN * 0.6 : FROZEN; r.invulnT = 3; r.boostT = 0; this.emit('fryse', r);
+    r.frozenT = r.helper ? FROZEN * 0.6 : FROZEN; r.invulnT = 3; r.boostT = r.nitroT = 0; this.emit('fryse', r);
   }
 
   // ---- genstande
@@ -183,6 +184,9 @@ export class Sim {
     if (p < 0.6) return q < 0.34 ? 'snebold' : q < 0.62 ? 'kakao' : q < 0.78 ? 'troje' : q < 0.92 ? 'is' : 'gaas';
     return q < 0.3 ? 'nordlys' : q < 0.55 ? 'kakao' : q < 0.8 ? 'snebold' : 'gaas';
   }
+  /** Nitrotanken fyldes af pebernødder og tricks, og ganske langsomt af sig selv, så alle når at bruge den */
+  fyld(r, v) { if (r.finished || r.nitroT > 0 || r.tank >= 1) return; r.tank = Math.min(1, r.tank + v); if (r.tank >= 1) this.emit('nitroklar', r); }
+  nitro(r) { if (r.tank < 1 || r.finished || r.stunT > 0 || r.frozenT > 0 || r.starT > 0) return false; r.tank = 0; r.nitroT = NITRO; this.emit('nitro', r); return true; }
   useItem(r) {
     let k = r.item; r.item = null; let ev = null; const id = `${this.idTag}-${this.nextItem++}`;
     if (k === 'gaas') { const l = this.order.find((o) => !o.finished && o !== r && o.s > r.s); if (!l) k = 'troje'; else ev = { k, id, by: r.id, to: l.id, s: r.s, x: r.x, y: r.y }; }
@@ -239,7 +243,7 @@ export class Sim {
   // ---- styring: spiller, hjælper eller computer
   control(r, inp, t) {
     const o = this._c || (this._c = { steer: 0, jump: false, duck: false, item: false });
-    o.steer = inp ? inp.steer : 0; o.jump = inp ? inp.jump : false; o.duck = inp ? inp.duck : false; o.item = inp ? inp.item : false;
+    o.steer = inp ? inp.steer : 0; o.jump = inp ? inp.jump : false; o.duck = inp ? inp.duck : false; o.item = inp ? inp.item : false; o.nitro = !!(inp && inp.nitro);
     // fingeren peger på en plads på vejen, og slæden kører derhen og bliver der
     if (inp && inp.goal !== null && inp.goal !== undefined) o.steer = clamp(r.vx / 11 + (inp.goal - r.x) * 0.2, -1, 1); // slæden drejer og læner sig, som den faktisk bevæger sig
     const auto = r.kind === 'bot' || r.auto, holds = inp && inp.goal !== null && inp.goal !== undefined; // en finger på skærmen bestemmer altid selv sporet
@@ -248,6 +252,7 @@ export class Sim {
     if (auto) {
       o.steer = as;
       o.jump = o.jump || a.jump; o.duck = o.duck || a.duck > t;
+      if (r.kind === 'bot' && r.tank >= 1) { if (!a.nitroAt) a.nitroAt = t + 1 + this.rand() * 6; if (t > a.nitroAt && r.grounded) { o.nitro = true; a.nitroAt = 0; } }
       if ((r.kind === 'bot' || r.auto) && r.item) { if (!a.itemAt) a.itemAt = t + 1 + this.rand() * 4; if (t > a.itemAt) { o.item = true; a.itemAt = 0; } }
       if ((r.kind === 'bot' || r.auto) && r.flying && r.trickT <= 0 && r.tricks < 1 && r.vy > 0 && r.vy < 5 && r.skill > 0.45) o.jump = true;
     } else {

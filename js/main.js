@@ -198,7 +198,7 @@ function onSim(kind, r, d) {
     case 'kage': if (loc) { S('kage'); B('kage'); R.ev.hit(d.e.id, 'kage'); } break;
     case 'gave': if (loc) { S('gave'); B('gave'); R.ev.hit(d.e.id, 'gave'); } break;
     case 'smash': S('smash'); B('sne'); R.ev.hit(d.e.id, 'smash'); break;
-    case 'crash': S('crash'); B('crash'); if (loc) shake(r, 0.5); break;
+    case 'crash': S('crash'); B('crash'); if (loc) { shake(r, 0.5); audio.dyk(); } break;
     case 'fryse': S('fryse'); B('fryse'); if (loc) ui.message(r.view, 'Du er en snemand!', 'av'); break;
     case 'glid': S('is'); break;
     case 'skjold': S('skjold'); B('stjerner'); break;
@@ -232,7 +232,7 @@ function camera(R, i, dt) {
   else { T.toWorld(r.ds - back, u.x, u.y + up, c.position); T.toWorld(r.ds + 10, u.x * 0.8 + r.dx * 0.12, u.y * 0.8 + 0.7 + tall * 1.3, tmp); }
   if (u.sh > 0 && !reduced) { u.sh = Math.max(0, u.sh - dt); c.position.x += Math.sin(R.t * 71) * u.sh * 0.5; c.position.y += Math.sin(R.t * 93) * u.sh * 0.4; }
   c.up.set(0, 1, 0); c.lookAt(tmp); if (!reduced) c.rotateZ(-r.steer * 0.018); if (G.views[i].rotated) c.rotateZ(Math.PI);
-  const f = 64 + tall * 11 - wide * 8 + (reduced ? 0 : u.boost * 11); if (Math.abs(f - c.fov) > 0.05 || c.aspect !== asp) { c.fov = f; c.aspect = asp; c.updateProjectionMatrix(); }
+  const f = 64 + tall * 11 - wide * 8 + (reduced ? 0 : u.boost * 9 + (u.fart = damp(u.fart || 0, clamp((r.speed - 16) / 12, 0, 1), 2.5, dt)) * 7); if (Math.abs(f - c.fov) > 0.05 || c.aspect !== asp) { c.fov = f; c.aspect = asp; c.updateProjectionMatrix(); }
   T.toWorld(r.ds + 6, r.dx, r.dy, R.focus[i]); R.focusS[i] = r.ds;
 }
 /** Efter målstregen glider alle hen på hver sin plads omkring bålet */
@@ -411,11 +411,15 @@ function resize() {
   if (G.race) { layout(); if (G.mode === 'race' && ui.hudLayout) ui.hudLayout(G.views); input.setViews(G.views); }
 }
 addEventListener('resize', resize); resize();
-let lastT = performance.now(), slow = 0, fast = 0;
+const skarp = () => { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); };
+let lastT = performance.now(), slow = 0, avg = 1 / 60, proeve = null, grov = false;
 function frame(now) {
   requestAnimationFrame(frame); { const p = performance.now(); if (!(Math.abs(p - now) < 60)) now = p; } // skærmens eget ur er jævnt; performance.now() er det ikke
   const raw = (now - lastT) / 1000, dt = Math.min(raw, 0.05); lastT = now;
-  if (G.mode === 'race' && raw < 0.2 && !Q.has('fixed')) { slow = raw > 0.022 ? slow + raw : Math.max(0, slow - raw * 1.5); if (slow > 1.6 && pr > 0.9) { pr = Math.max(0.9, pr * 0.82); slow = 0; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); } }
+  if (G.mode === 'race' && raw < 0.2 && !Q.has('fixed')) { // for langsomt: tegn lidt grovere. Hjælper det ikke (telefon i strømsparetilstand), får billedet sin skarphed tilbage
+    avg += (raw - avg) * 0.03; if (proeve) { if ((proeve.t += raw) > 3) { if (avg > proeve.avg * 0.88) { pr = proeve.pr; grov = true; skarp(); } proeve = null; slow = 0; } }
+    else if (!grov) { slow = raw > 0.022 ? slow + raw : Math.max(0, slow - raw * 1.5); if (slow > 1.6 && pr > 0.9) { proeve = { pr, avg, t: 0 }; pr = Math.max(0.9, pr * 0.82); slow = 0; skarp(); } }
+  }
   if (G.mode === 'race' && G.race) raceFrame(dt, now); else if (G.mode === 'menu') menuFrame(dt, now);
 }
 if (GUEST) setTimeout(() => { if (G.mode === 'menu' && !G.players.length) { G.kind = 'online'; let d = false; try { d = sessionStorage.getItem('slaederaes.direkte'); sessionStorage.removeItem('slaederaes.direkte'); } catch {} if (d) { G.players = ui.savedPlayers(1); online(); } else { G.players = ui.savedPlayers(1); G.choosing = true; G.screen = 'setup'; webJoin(); setup(1); } } }, 0); // kom via et link: vælg figur og kør med

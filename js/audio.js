@@ -82,6 +82,16 @@ const INST = {
   klarinet: { base: 69, loop: 1, rel: 0.06, make: organLoop([[440, 1], [1320, 0.36], [2200, 0.16], [880, 0.08], [3080, 0.06], [441, 0.25]], 0.04) },
   horn: { base: 69, loop: 1, rel: 0.07, make: organLoop(harm(440, [1, 0.75, 0.55, 0.34, 0.2, 0.1], 1), 0.02) },
   pad: { base: 57, loop: 1, rel: 0.3, att: 0.18, make: organLoop(harm(220, [1, 0.3, 0.16, 0.06], 1), 0.05) },
+  // løbets orkester: bred synth, bidende bas, korte strygere og store trommer
+  sav: { base: 69, loop: 1, rel: 0.06, att: 0.008, make: organLoop([...harm(438, [0.7, 0.42, 0.3, 0.22, 0.16, 0.11, 0.08]), ...harm(440, [1, 0.6, 0.42, 0.3, 0.22, 0.16, 0.12, 0.08]), ...harm(443, [0.7, 0.42, 0.3, 0.22, 0.16, 0.11, 0.08])]) },
+  knurr: { base: 40, make: () => new Pad(0.42).tone({ dur: 0.4, f: mtof(40), amp: 0.8, dec: 0.17, att: 0.003, shape: 2 }).tone({ dur: 0.4, f: mtof(40) * 1.006, amp: 0.6, dec: 0.15, att: 0.003, shape: 2 }).tone({ dur: 0.16, f: mtof(52), amp: 0.5, dec: 0.045, att: 0.002, shape: 3 }).done(0.85) },
+  stryg: { base: 69, make: () => { const p = new Pad(0.26), f = mtof(69); for (const k of [0.996, 1, 1.005]) { p.tone({ dur: 0.24, f: f * k, amp: 0.4, dec: 0.075, att: 0.007, shape: 2 }); p.tone({ dur: 0.12, f: f * k * 3, amp: 0.12, dec: 0.03, att: 0.005, shape: 2 }); } return p.noise({ dur: 0.03, f: 3000, amp: 0.15, dec: 0.01 }).done(0.7); } },
+  spark: { make: () => new Pad(0.34).tone({ dur: 0.32, f: 210, f2: 47, amp: 1, dec: 0.1, curve: 0.32, att: 0.001 }).noise({ dur: 0.015, f: 3200, amp: 0.5, dec: 0.004 }).done(0.95) },
+  smaek: { make: () => new Pad(0.34).noise({ dur: 0.32, f: 1900, q: 0.6, amp: 0.8, dec: 0.075, att: 0.001 }).noise({ dur: 0.2, f: 5200, mode: 'hp', amp: 0.3, dec: 0.05 }).tone({ dur: 0.12, f: 260, f2: 180, amp: 0.7, dec: 0.035, att: 0.001 }).done(0.8) },
+  aaben: { make: () => new Pad(0.2).noise({ dur: 0.19, f: 6200, mode: 'hp', amp: 0.5, dec: 0.055 }).done(0.4) },
+  tam: { base: 48, make: () => new Pad(0.4).tone({ dur: 0.38, f: mtof(48) * 1.5, f2: mtof(48), amp: 1, dec: 0.11, curve: 0.4, att: 0.002 }).noise({ dur: 0.03, f: 1800, amp: 0.3, dec: 0.008 }).done(0.85) },
+  baekken: { make: () => { const p = new Pad(2); p.noise({ dur: 1.9, f: 5200, mode: 'hp', amp: 0.5, dec: 0.45, att: 0.002 }); return p.noise({ dur: 1.2, f: 3400, q: 1.2, amp: 0.4, dec: 0.25, att: 0.002 }).done(0.6); } },
+  sug: { make: () => new Pad(2.6).noise({ dur: 2.6, f: 400, f2: 6500, q: 1.6, amp: 0.7, att: 2.4, dec: 99 }).tone({ dur: 2.6, f: 165, f2: 660, amp: 0.22, att: 2.4, dec: 99, shape: 2, vib: 0.01, vr: 9 }).done(0.6) },
   tromme: { make: () => new Pad(0.3).tone({ dur: 0.28, f: 120, f2: 46, amp: 1, dec: 0.08, curve: 0.5, att: 0.002 }).noise({ dur: 0.02, f: 1500, amp: 0.2, dec: 0.005 }).done(0.85) },
   lille: { make: () => new Pad(0.2).noise({ dur: 0.18, f: 2400, q: 0.7, amp: 0.6, dec: 0.045 }).tone({ dur: 0.08, f: 210, f2: 170, amp: 0.35, dec: 0.025 }).done(0.6) },
   hat: { make: () => new Pad(0.07).noise({ dur: 0.06, f: 6500, mode: 'hp', amp: 0.5, dec: 0.014 }).done(0.4) },
@@ -97,31 +107,30 @@ const INST = {
 
 /* ---------- Melodier (egne) ---------- "tone:længde i ottendedele" */
 export const SONGS = {
-  menu: { bpm: 126, div: 2, bar: 6, groove: 'vals', key: 'F', acc: [], form: [
-      ['A', 'boks', 0], ['A2', 'boks', 1], ['B', 'klarinet', 2], ['A2', 'glock', 2], ['C', 'boks', 1], ['B', 'marimba', 2], ['A', 'klarinet', 2], ['A2', 'glock', 3]],
+  menu: { bpm: 138, div: 2, bar: 8, groove: 'jagt', key: 'G', acc: ['D#'], af: 'by', form: [ // samme tema som løbet, bare lettere: så sidder det fast
+      ['A', 'marimba', 1], ['A', 'glock', 1], ['B', 'klarinet', 1], ['A', 'boks', 1], ['B', 'glock', 1]] },
+  // finale: [afsnit, stemme, energi, halvtoner op] - musikken springer hertil, når den forreste spiller nærmer sig mål
+  by: { bpm: 164, div: 2, bar: 8, groove: 'jagt', key: 'G', acc: ['D#'], form: [
+      ['A', 'sav', 2], ['A', 'sav', 3], ['B', 'horn', 3], ['C', 'glock', 0], ['B', 'sav', 3], ['A', 'horn', 2], ['C', 'marimba', 0]],
+    finale: [['B', 'sav', 4, 2], ['A', 'sav', 4, 2]],
     sec: {
-      A: ['F|Dm|Bb|C|F|Bb|Gm|C', 'A4:3 C5:1 F5:2|E5:1 F5:1 D5:4|D5:3 Bb4:1 D5:2|C5:4 G4:2|A4:3 C5:1 F5:2|G5:1 F5:1 D5:4|Bb4:2 D5:2 G5:2|E5:4 r:2'],
-      A2: ['F|Dm|Bb|F|Gm|C|F|F', 'A4:3 C5:1 F5:2|E5:1 F5:1 D5:4|F5:3 D5:1 Bb4:2|C5:2 A4:4|D5:3 Bb4:1 G4:2|C5:2 E5:2 G5:2|F5:5 r:1|r:6'],
-      B: ['Dm|Am|Bb|F|Gm|C|F|C', 'F5:2 E5:2 D5:2|C5:4 A4:2|D5:2 C5:2 Bb4:2|A4:4 C5:2|Bb4:2 D5:2 G5:2|E5:3 D5:1 C5:2|A5:3 G5:1 F5:2|G5:5 r:1'],
-      C: ['Bb|C|Am|Dm|Gm|C|F|C', 'D5:4 F5:2|E5:4 G5:2|C5:4 E5:2|D5:2 F5:2 A5:2|G5:4 D5:2|C5:2 D5:2 E5:2|F5:2 A5:2 C6:2|G5:4 r:2'] } },
-  by: { bpm: 150, div: 2, bar: 8, groove: 'galop', key: 'G', acc: ['C#'], form: [
-      ['A', 'glock', 1], ['A', 'marimba', 2], ['B', 'klarinet', 2], ['A', 'glock', 2], ['C', 'marimba', 2], ['C', 'glock', 3], ['B', 'klarinet', 3], ['A', 'glock', 3]],
+      A: ['Em|C|G|D|Em|C|B|Em', 'B4:1.5 E5:1.5 G5:1 F#5:1 E5:1 F#5:1 G5:1|E5:3 C5:1 E5:2 G5:2|B4:1.5 D5:1.5 G5:1 A5:1 G5:1 A5:1 B5:1|A5:3 F#5:1 D5:4|B5:1.5 B5:1.5 A5:1 G5:1 F#5:1 G5:1 E5:1|G5:1.5 G5:1.5 F#5:1 E5:2 C5:2|F#5:1.5 B5:1.5 A5:1 F#5:1 A5:1 F#5:1 D#5:1|E5:4 r:2 E5:.5 F#5:.5 G5:.5 A5:.5'],
+      B: ['C|D|Bm|Em|C|D|G|B', 'G5:3 E5:1 G5:2 C6:2|A5:3 F#5:1 A5:2 D6:2|B5:1.5 A5:1.5 F#5:1 D5:2 F#5:2|G5:1.5 F#5:1.5 E5:1 B4:2 r:1 B4:1|E5:1 G5:1 C6:2 B5:1 G5:1 E5:2|F#5:1 A5:1 D6:2 C6:1 A5:1 F#5:2|B5:1.5 D6:1.5 B5:1 G5:2 B5:2|A5:1 B5:1 F#5:1 A5:1 D#5:2 B4:2'],
+      C: ['Am|Em|C|B', 'E5:2 C5:2 A4:2 C5:2|G4:2 B4:2 E5:4|G5:2 E5:2 C5:2 E5:2|F#5:1 A5:1 F#5:1 A5:1 B5:.5 B5:.5 B5:.5 B5:.5 B5:.5 B5:.5 B5:.5 B5:.5'] } },
+  havn: { bpm: 152, div: 3, bar: 6, groove: 'storm', key: 'C', acc: ['G#'], form: [
+      ['A', 'harmonika', 2], ['A', 'sav', 3], ['B', 'horn', 3], ['B', 'harmonika', 3], ['C', 'marimba', 0], ['A', 'harmonika', 2], ['A', 'sav', 3], ['B', 'sav', 3], ['C', 'glock', 0], ['B', 'horn', 3], ['A', 'sav', 3]],
+    finale: [['B', 'sav', 4, 2], ['B', 'sav', 4, 2], ['A', 'sav', 4, 2]],
     sec: {
-      A: ['G|G|C|D|G|Em|Am D|G', 'B4:1 D5:.5 D5:.5 G5:1 D5:1 E5:1 D5:1 B4:2|B4:1 D5:.5 D5:.5 G5:1 B5:1 A5:1 G5:1 D5:2|E5:1 G5:.5 G5:.5 C6:1 B5:1 A5:1 G5:1 E5:2|F#5:1 A5:.5 G5:.5 F#5:1 E5:1 D5:4|B4:1 D5:.5 D5:.5 G5:1 D5:1 E5:1 D5:1 B4:2|E5:1 G5:.5 G5:.5 B5:1 G5:1 E5:1 F#5:1 G5:2|A5:1 C6:.5 B5:.5 A5:1 E5:1 F#5:1 E5:1 D5:1 F#5:1|G5:2 B4:1 D5:1 G5:2 r:2'],
-      B: ['Em|Bm|C|G|Am|Em|A|D', 'G5:3 E5:1 B4:2 E5:2|F#5:3 D5:1 B4:4|E5:3 C5:1 G4:2 C5:2|D5:6 r:1 D5:1|E5:1 A5:1 A5:2 C6:1 B5:1 A5:2|G5:1 B5:1 B5:2 E5:1 F#5:1 G5:2|A5:2 C#5:1 E5:1 A5:1 G5:1 E5:2|F#5:1 A5:1 D5:1 F#5:1 A5:4'],
-      C: ['C|D|Bm|Em|C|D|G|G D', 'G5:1.5 E5:1.5 C5:1 r:1 E5:1 G5:2|A5:1.5 F#5:1.5 D5:1 r:1 F#5:1 A5:2|B5:1.5 F#5:1.5 D5:1 r:1 D5:1 F#5:2|G5:2 F#5:1 E5:1 B4:4|C5:1 E5:1 G5:1 E5:1 C6:2 G5:2|D5:1 F#5:1 A5:1 F#5:1 C6:2 A5:2|B5:1 A5:.5 G5:.5 D5:1 G5:1 B5:1 A5:.5 G5:.5 D5:2|G5:2 D5:1 B4:1 F#5:1 E5:1 D5:2'] } },
-  havn: { bpm: 114, div: 3, bar: 6, groove: 'skanty', key: 'G', acc: [], form: [
-      ['A', 'harmonika', 1], ['A', 'harmonika', 2], ['B', 'klarinet', 2], ['A', 'glock', 2], ['C', 'harmonika', 2], ['B', 'harmonika', 3], ['C', 'marimba', 3], ['A', 'harmonika', 3]],
+      A: ['Am|Am|G|G|F|C|E|Am', 'A4:2 C5:1 E5:2 D5:1|C5:1 D5:1 C5:1 A4:3|B4:2 D5:1 G5:2 F5:1|D5:1 E5:1 D5:1 B4:3|A5:2 A5:1 G5:2 F5:1|E5:2 G5:1 C5:3|B4:2 E5:1 G#5:2 B5:1|A5:4 r:2'],
+      B: ['F|G|Am|C|F|G|E|Am', 'A5:3 C6:2 A5:1|B5:3 D6:2 B5:1|C6:2 B5:1 A5:2 E5:1|G5:4 r:1 G5:1|A5:1 A5:1 A5:1 C6:2 A5:1|B5:1 B5:1 B5:1 D6:2 B5:1|E5:1 G#5:1 B5:1 E6:2 B5:1|A5:5 r:1'],
+      C: ['Dm|Am|F|G|Dm|Am|E|E', 'F5:3 A5:3|E5:3 C5:3|A5:3 F5:3|G5:3 D5:3|F5:2 A5:1 D6:3|C6:3 A5:3|G#5:3 B5:3|E5:1 E5:1 E5:1 G#5:1 G#5:1 B5:1'] } },
+  tivoli: { bpm: 170, div: 2, bar: 8, groove: 'jagt', key: 'C', acc: ['G#'], form: [
+      ['A', 'orgel', 2], ['A', 'sav', 3], ['B', 'horn', 3], ['C', 'glock', 0], ['A', 'orgel', 3], ['B', 'sav', 3], ['C', 'marimba', 0]],
+    finale: [['B', 'sav', 4, 2], ['A', 'sav', 4, 2]],
     sec: {
-      A: ['Em|D|Em|Bm|C|D|Em|Em', 'E5:2 G5:1 B5:2 A5:1|F#5:2 A5:1 F#5:2 D5:1|E5:2 G5:1 B5:1 A5:1 G5:1|F#5:3 B4:3|E5:2 G5:1 C6:2 B5:1|A5:2 F#5:1 D5:2 F#5:1|G5:1 F#5:1 E5:1 B4:2 D5:1|E5:5 r:1'],
-      B: ['G|D|C|G|Am|Em|D|Bm', 'B5:3 G5:2 D5:1|A5:3 F#5:2 D5:1|G5:3 E5:2 C5:1|D5:2 G5:1 B5:3|C6:2 B5:1 A5:2 E5:1|B5:2 A5:1 G5:2 E5:1|A5:1 B5:1 A5:1 F#5:2 D5:1|F#5:3 B5:2 r:1'],
-      C: ['C|G|D|Em|C|G|Bm|Em', 'E5:5 r:1|D5:3 G5:3|F#5:3 A5:3|G5:5 r:1|C6:3 G5:3|B5:3 D5:3|F#5:2 E5:1 D5:2 F#5:1|E5:5 r:1'] } },
-  tivoli: { bpm: 142, div: 2, bar: 8, groove: 'polka', key: 'C', acc: ['F#', 'D#', 'G#', 'Bb'], form: [
-      ['A', 'orgel', 1], ['A', 'orgel', 2], ['B', 'orgel', 2], ['A', 'glock', 2], ['C', 'klarinet', 2], ['C', 'orgel', 3], ['B', 'marimba', 3], ['A', 'orgel', 3]],
-    sec: {
-      A: ['C|C|F|C|D|G|C|C', 'G5:1 E5:1 F5:.5 F#5:.5 G5:1 C6:2 G5:2|E5:1 G5:1 C6:1 G5:1 E5:1 D#5:1 E5:2|A5:1 F5:1 G5:.5 G#5:.5 A5:1 C6:2 A5:2|G5:1 F#5:1 G5:1 E5:1 C5:4|F#5:1 A5:1 D6:1 A5:1 F#5:1 E5:1 D5:2|G5:1 B5:1 D6:1 B5:1 A5:1 G5:1 F5:2|E5:1 F5:.5 F#5:.5 G5:1 A5:1 G5:1 E5:1 D5:1 E5:1|C5:1 G5:1 E5:1 G5:1 C6:2 r:2'],
-      B: ['Am|E|Am|E|F|C|D|G', 'A5:2 A5:.5 B5:.5 C6:1 B5:1 A5:1 E5:2|G#5:2 G#5:.5 A5:.5 B5:1 G#5:1 E5:1 B4:2|C5:1 E5:1 A5:1 C6:1 B5:1 C6:1 A5:2|B5:2 G#5:2 E5:4|A5:1.5 C6:.5 A5:1 F5:1 A5:2 F5:2|G5:1.5 C6:.5 G5:1 E5:1 G5:2 E5:2|F#5:1 A5:1 F#5:1 D5:1 A5:2 C6:2|B5:1 D6:1 B5:1 G5:1 D5:1 F5:1 G5:2'],
-      C: ['F|F|Bb|F|Gm|C|F|G', 'A5:3 C5:1 F5:2 A5:2|C6:3 A5:1 F5:4|Bb5:3 D5:1 F5:2 Bb5:2|A5:6 G5:1 F5:1|G5:3 D5:1 G5:2 Bb5:2|E5:1 G5:1 C6:1 Bb5:1 G5:2 E5:2|F5:1 A5:1 C6:1 A5:1 F5:2 C5:2|B4:2 D5:1 F5:1 G5:2 F5:1 D5:1'] } },
+      A: ['Am|Am|E|E|Dm|Am|E|Am', 'A5:1 G#5:.5 A5:.5 E5:1 A5:1 C6:1 B5:1 A5:2|A5:1 G#5:.5 A5:.5 E5:1 C5:1 D5:1 E5:1 A4:2|B5:1 A5:.5 B5:.5 G#5:1 B5:1 D6:1 C6:1 B5:2|B5:1 A5:.5 B5:.5 G#5:1 E5:1 F5:1 G#5:1 E5:2|D6:1.5 C6:.5 A5:1 F5:1 A5:1 D6:1 A5:2|C6:1.5 B5:.5 A5:1 E5:1 A5:1 C6:1 A5:2|B5:1 D6:1 C6:1 B5:1 A5:1 G#5:1 F5:1 G#5:1|A5:2 E5:1 C5:1 A5:2 r:2'],
+      B: ['F|G|C|Am|F|G|E|E', 'A5:1.5 C6:1.5 A5:1 F5:2 A5:2|B5:1.5 D6:1.5 B5:1 G5:2 B5:2|C6:1.5 G5:1.5 E5:1 G5:2 C6:2|C6:1 B5:1 A5:1 E5:1 A5:4|A5:1 C6:1 A5:1 C6:1 F5:2 A5:2|B5:1 D6:1 B5:1 D6:1 G5:2 B5:2|E5:1 G#5:1 B5:1 G#5:1 E5:1 G#5:1 B5:1 D6:1|B5:2 G#5:2 E5:2 r:2'],
+      C: ['Dm|Am|F|E', 'F5:2 A5:2 D6:2 A5:2|E5:2 A5:2 C6:4|A5:2 F5:2 C5:2 F5:2|G#5:1 B5:1 G#5:1 B5:1 E5:.5 E5:.5 E5:.5 E5:.5 G#5:.5 G#5:.5 B5:.5 B5:.5'] } },
   sejr: { bpm: 132, div: 2, bar: 8, groove: 'pop', key: 'D', acc: ['G#'], loopFrom: 1, form: [
       ['I', 'horn', 3], ['A', 'glock', 1], ['A', 'marimba', 2], ['B', 'horn', 2], ['A', 'glock', 3], ['B', 'klarinet', 2], ['A', 'horn', 3]],
     sec: {
@@ -131,18 +140,68 @@ export const SONGS = {
 };
 const chordTones = (name) => { const r = noteNum(name.replace('m', '') + '3'), m = name.endsWith('m'); return [r, r + (m ? 3 : 4), r + 7]; };
 const GROOVE = { // [ottendedel, styrke]; lag: 0 altid, 1.. = sektionens energi, 'i' = kun ved høj intensitet
-  vals: { bas: [[0, 0]], ak: [2, 4], bj: [0, 2, 4], dr: [['tromme', 0, 0.5, 2], ['hat', 2, 0.5, 2], ['hat', 4, 0.5, 2], ['lille', 4, 0.25, 3]] },
-  galop: { bas: [[0, 0], [2, 2], [4, 0], [6, 2]], ak: [1, 3, 5, 7], bj: [0, 2, 4, 6], dr: [['tromme', 0, 0.9, 1], ['tromme', 4, 0.8, 1], ['lille', 2, 0.45, 2], ['lille', 6, 0.5, 2],
-    ...[0, 1, 1.5, 2, 3, 3.5, 4, 5, 5.5, 6, 7, 7.5].map((t) => ['blok', t, t % 2 ? 0.28 : 0.45, 2])] },
-  skanty: { bas: [[0, 0], [3, 2]], ak: [2, 5], bj: [0, 3], dr: [['tromme', 0, 1, 1], ['tromme', 3, 0.75, 1], ['lille', 3, 0.55, 2], ['hat', 0, 0.4, 2], ['hat', 2, 0.5, 2], ['hat', 5, 0.5, 2], ['blok', 5, 0.3, 3]] },
-  polka: { bas: [[0, 0], [2, 2], [4, 0], [6, 2]], ak: [1, 3, 5, 7], bj: [0, 4], dr: [['tromme', 0, 0.9, 1], ['tromme', 4, 0.9, 1], ['lille', 2, 0.4, 2], ['lille', 6, 0.4, 2], ['hat', 1, 0.6, 1], ['hat', 3, 0.6, 1], ['hat', 5, 0.6, 1], ['hat', 7, 0.6, 1]] },
+  // løbsrytmer. n: mindste skridt, bas: galoperende grundtone, o: hop en oktav op, stoed: hele orkestret slår til
+  jagt: { ny: 1, n: 0.5, bas: [0, 1, 1.5, 2, 3, 3.5, 4, 5, 5.5, 6, 7, 7.5], o: [3, 7], stoed: [0, 3, 6], kick: [0, 2, 4, 6], ekstra: [3.5], smaek: [2, 6], aaben: [1, 3, 5, 7] },
+  storm: { ny: 1, n: 1, bas: [0, 2, 3, 5], o: [5], stoed: [0, 3], kick: [0, 3], ekstra: [2], smaek: [3], aaben: [2, 5] },
   pop: { bas: [[0, 0], [3, 0], [4, 2], [6, 1]], ak: [2, 3, 6, 7], bj: [0, 2, 4, 6], dr: [['tromme', 0, 1, 1], ['tromme', 4, 1, 1], ['tromme', 3, 0.5, 2], ['lille', 2, 0.7, 1], ['lille', 6, 0.7, 1], ['hat', 1, 0.5, 2], ['hat', 3, 0.5, 2], ['hat', 5, 0.5, 2], ['hat', 7, 0.5, 2]] },
 };
-const VOL = { glock: 0.36, boks: 0.4, marimba: 0.62, klarinet: 0.27, harmonika: 0.24, orgel: 0.25, horn: 0.24, bas: 0.62, pluk: 0.2, pad: 0.1, tromme: 0.55, lille: 0.3, hat: 0.2, blok: 0.2, bjaelde: 0.2, hej: 0.2 };
+const VOL = { glock: 0.36, boks: 0.4, marimba: 0.62, klarinet: 0.27, harmonika: 0.32, orgel: 0.33, horn: 0.29, bas: 0.62, pluk: 0.2, pad: 0.1, tromme: 0.55, lille: 0.3, hat: 0.2, blok: 0.2, bjaelde: 0.2, hej: 0.3, sav: 0.33, knurr: 0.42, stryg: 0.5, spark: 0.56, smaek: 0.5, aaben: 0.24, tam: 0.6, baekken: 0.4, sug: 0.42 };
+const PAN = { stryg: 1, marimba: 1, hat: 2, aaben: 2, glock: 2, pluk: 1 }; // 1 venstre, 2 højre
 const compiled = {};
+/* Løbsmusik. Energi 0 = pusterum der bygger op, 1 = menu, 2 = vers, 3 = omkvæd, 4 = finale (alt på, og en hel tone op). */
+function compileNy(S) {
+  const G = GROOVE[S.groove], secs = S.sec || SONGS[S.af].sec, ev = [], B = S.bar, form = [...S.form, ...(S.finale || [])]; let t0 = 0, finT = 0;
+  form.forEach(([sec, lead, e, up = 0], fi) => {
+    if (fi === S.form.length) finT = t0;
+    const [ch, mel] = secs[sec], chords = ch.split('|'), bars = mel.split('|'), N = chords.length;
+    const add = (t, inst, m, dur, v) => ev.push({ t: t0 + t, inst, m: m && m + up, dur, v: v * VOL[inst], lag: 0, up });
+    chords.forEach((c, b) => {
+      const cs = chordTones(c), b0 = b * B, last = b === N - 1; let t = 0;
+      for (const tok of bars[b].trim().split(/\s+/)) { // melodien, altid tydelig øverst
+        const [n, l] = tok.split(':'), len = +l;
+        if (n !== 'r') {
+          const m = noteNum(n), v = t === 0 || len > 1 ? 1 : 0.86, loop = INST[lead].loop, up8 = m < 80 ? 12 : 0;
+          add(b0 + t, lead, m, loop ? len * 0.86 : len, v);
+          if (e >= 3) { // omkvæd: understemme, oktav over og klokker
+            let h = -99; for (const x of cs) for (let o = 0; o < 4; o++) { const y = x + 12 * o; if (y <= m - 3 && y > h) h = y; }
+            add(b0 + t, loop ? lead : 'horn', h, len * 0.82, 0.5); add(b0 + t, 'glock', m + up8, len, 0.55);
+            if (e === 4) add(b0 + t, 'horn', m - 12, len * 0.86, 0.6);
+          } else if (len >= 1 && lead !== 'glock') add(b0 + t, 'glock', m + up8, len, 0.35);
+        }
+        t += len;
+      }
+      let r = cs[0] - 12; if (r > 47) r -= 12; if (r < 33) r += 12;
+      if (e === 0) { add(b0, 'knurr', r, 4, 0.9); add(b0 + B / 2, 'knurr', r, 4, 0.6); }
+      else if (e === 1) for (const q of G.kick) { add(b0 + q, 'bas', r, 1.6, q ? 0.75 : 1); for (const x of cs) add(b0 + q + 1, 'pluk', x + (x < 55 ? 12 : 0), 1, 0.9); }
+      else for (const q of G.bas) add(b0 + q, 'knurr', r + (G.o.includes(q) ? 12 : 0), 1, q % (B / 4) === 0 ? 0.9 : 0.75);
+      if (e !== 1) { // strygernes løb: driver hele tiden frem, stiger i pusterummet
+        const seq = [cs[0], cs[1], cs[2], cs[0] + 12, cs[2], cs[1]]; let i = 0;
+        for (let q = 0; q < B; q += G.n, i++) { const on = Number.isInteger(q) && q % 2 === 0; add(b0 + q, 'stryg', seq[i % 6] + 12, 0.5, (e === 0 ? 0.4 + 0.6 * (b * B + q) / (N * B) : 0.85) * (on ? 0.7 : 1)); }
+      }
+      if (e >= 3) for (const q of G.stoed) for (const x of cs) add(b0 + q, 'sav', x, 0.7, 0.34);
+      if (e === 0 || e >= 3) for (const x of cs) add(b0, 'pad', x + (x < 55 ? 12 : 0), B * 0.96, 1.2);
+      // trommer
+      if (e === 0) { add(b0, 'spark', 0, 1, 0.8); if (b >= N / 2) add(b0 + B / 2, 'spark', 0, 1, 0.8); }
+      else for (const q of G.kick) add(b0 + q, 'spark', 0, 1, e === 1 ? (q % 4 ? 0 : 0.6) : 1);
+      if (e >= 2) { for (const q of G.smaek) add(b0 + q, 'smaek', 0, 1, 1); if (e > 2 || b % 2) for (const q of G.ekstra) add(b0 + q, 'spark', 0, 1, 0.65); }
+      if (e >= 1) for (const q of G.aaben) add(b0 + q, e === 1 ? 'hat' : 'aaben', 0, 1, 0.9);
+      if (e >= 2) for (let q = 0; q < B; q += G.n) if (!G.aaben.includes(q)) add(b0 + q, 'hat', 0, 1, Number.isInteger(q) ? 0.7 : 0.45);
+      if (e !== 2) for (const q of G.kick) add(b0 + q, 'bjaelde', 0, 1, q ? 0.6 : 1); // slædens klokker
+      if (e >= 2 && b === 0) add(b0, 'baekken', 0, 1, 1); else if (e >= 3 && b === N / 2) add(b0, 'baekken', 0, 1, 0.7);
+      if (e >= 3 && b % 2) add(b0 + B * 0.75, 'hej', 0, 1, 1);
+      if (last && e === 0) { for (let q = 0; q < B; q += G.n) add(b0 + q, 'smaek', 0, 1, 0.2 + 0.7 * q / B); }
+      else if (last && e >= 2) [55, 52, 48, 43].forEach((m, i) => { const w = B / 16; add(b0 + B * 0.75 + i * w, 'tam', m - up, 1, 0.8 + i * 0.07); });
+      if (last && e === 0) add(b0 + B - Math.min(B * 2, 2.55 * S.bpm * S.div / 60), 'sug', 0, 1, 1);
+    });
+    t0 += N * B;
+  });
+  ev.sort((a, b) => a.t - b.t);
+  return { ev, len: t0, loopT: 0, finT, bar: B, sec8: 60 / (S.bpm * S.div) };
+}
 export function compile(name) { // sang -> sorteret liste af {t,inst,m,dur,v,lag}
   if (compiled[name]) return compiled[name];
-  const S = SONGS[name], G = GROOVE[S.groove], ev = []; let t0 = 0, loopT = 0;
+  const S = SONGS[name]; if (GROOVE[S.groove].ny) return (compiled[name] = compileNy(S));
+  const G = GROOVE[S.groove], ev = []; let t0 = 0, loopT = 0;
   S.form.forEach(([sec, lead, energy], fi) => {
     if (fi === (S.loopFrom || 0)) loopT = t0;
     const [ch, mel] = S.sec[sec]; const chords = ch.split('|'), bars = mel.split('|');
@@ -218,15 +277,16 @@ function rawOf(kind, name) {
   if (kind === 'i') return (raw[k] = INST[name].make());
   const [peak, dur, fn] = SFX[name]; return (raw[k] = fn(new Pad(dur)).done(peak));
 }
+const MUS = 0.34; // musikkens styrke
 export class Engine { // bruges også med OfflineAudioContext i testen
   constructor(ctx) {
     this.ctx = ctx; this.bufs = {}; this.voices = []; this.last = {}; this.song = null; this.int = 0; this.slideAt = 0;
     const G = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
     const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -7; lim.knee.value = 5; lim.ratio.value = 14; lim.attack.value = 0.003; lim.release.value = 0.16;
     this.trim = G(0.8, ctx.destination); lim.connect(this.trim);
-    this.master = G(1, lim); this.sfxBus = G(0.95, this.master); this.musBus = G(0.19, this.master); this.slBus = G(1, this.master);
+    this.master = G(1, lim); this.sfxBus = G(0.95, this.master); this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 18000; this.lp.connect(this.master); this.musBus = G(MUS, this.lp); this.slBus = G(1, this.master);
     // let rumklang: to filtrerede ekkoer (meget billigere end en convolver)
-    this.send = G(0.22);
+    this.send = G(0.22); this.hp = ctx.createBiquadFilter(); this.hp.type = 'highpass'; this.hp.frequency.value = 600; this.hp.connect(this.send); // bas og stortromme holdes tørre
     for (const [dt, fb] of [[0.113, 0.42], [0.171, 0.36]]) {
       const d = ctx.createDelay(0.5), lp = ctx.createBiquadFilter(), g = G(fb); d.delayTime.value = dt; lp.type = 'lowpass'; lp.frequency.value = 3200;
       this.send.connect(d); d.connect(lp); lp.connect(g); g.connect(d); lp.connect(this.musBus);
@@ -246,24 +306,31 @@ export class Engine { // bruges også med OfflineAudioContext i testen
       const at = I.att || 0.018, end = t + Math.max(at + 0.02, e.dur * s8), rel = I.rel; s.loop = true;
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + at); g.gain.setValueAtTime(v, end); g.gain.linearRampToValueAtTime(0, end + rel); stop = end + rel + 0.02;
     } else g.gain.value = v;
-    s.connect(g); g.connect(this.songBus); s.start(t); if (stop) s.stop(stop); s.onended = () => { try { g.disconnect(); } catch { /**/ } };
+    s.connect(g); g.connect(this.pans[PAN[e.inst] || 0]); s.start(t); if (stop) s.stop(stop); s.onended = () => { try { g.disconnect(); } catch { /**/ } };
   }
   play(name) {
     const c = this.ctx, now = c.currentTime;
     if (this.songBus) { const o = this.songBus; o.gain.cancelScheduledValues(now); o.gain.setTargetAtTime(0, now, 0.12); setTimeout(() => { try { o.disconnect(); } catch { /**/ } }, 1200); }
     this.song = null; this.songBus = null; if (!name || !SONGS[name]) return;
-    this.songBus = c.createGain(); this.songBus.connect(this.musBus); this.songBus.connect(this.send);
+    this.songBus = c.createGain(); this.pans = [this.songBus, this.songBus, this.songBus];
+    if (c.createStereoPanner) for (const [i, v] of [[1, -0.4], [2, 0.35]]) { const p = c.createStereoPanner(); p.pan.value = v; p.connect(this.songBus); this.pans[i] = p; }
+    this.songBus.connect(this.musBus); this.songBus.connect(this.hp);
     this.song = { ...compile(name), name, i: 0, pos: 0, time: now + 0.12 };
   }
   tick(ahead = 0.4) {
     const S = this.song; if (!S) return; const now = this.ctx.currentTime;
     if (S.time < now - 0.05) S.time = now + 0.06; // vi var væk (hakkede eller i baggrunden): fortsæt uden at spole
-    for (let guard = 0; guard < 400; guard++) {
-      if (S.i >= S.ev.length) { const s8 = S.sec8 / (1 + 0.16 * this.int); const rest = (S.len - S.pos) * s8; if (S.time + rest > now + ahead) return; S.time += rest; S.pos = S.loopT; S.i = S.ev.findIndex((e) => e.t >= S.loopT); }
-      const e = S.ev[S.i], s8 = S.sec8 / (1 + 0.16 * this.int), t = S.time + (e.t - S.pos) * s8;
-      if (t > now + ahead) return;
+    const s8 = S.sec8 / (1 + (S.finT ? 0.07 : 0.16) * this.int), jump = (to) => { S.pos = to; S.i = S.ev.findIndex((e) => e.t >= to); };
+    for (let guard = 0; guard < 900; guard++) {
+      const fin = S.finT && this.int > 0 && S.pos < S.finT; // opløbet: spring til finalen ved næste taktstreg
+      const end = fin ? Math.min(S.finT, (Math.floor(S.pos / S.bar + 1e-6) + 1) * S.bar) : S.finT && S.pos < S.finT ? S.finT : S.len, e = S.ev[S.i];
+      if (!e || e.t >= end - 1e-6) {
+        const rest = (end - S.pos) * s8; if (S.time + rest > now + ahead) return;
+        S.time += rest; jump(fin ? S.finT : S.finT && end === S.len ? S.finT : S.loopT); continue;
+      }
+      const t = S.time + (e.t - S.pos) * s8; if (t > now + ahead) return;
       S.time = t; S.pos = e.t; S.i++;
-      if (e.lag === 0 || this.int >= e.lag) this.note(e, t, s8);
+      if (e.v > 0 && (e.lag === 0 || this.int >= e.lag)) this.note(e, t, s8);
     }
   }
   sfx(name, { pan = 0, vol = 1, rate = 1 } = {}, when = 0) {
@@ -275,8 +342,9 @@ export class Engine { // bruges også med OfflineAudioContext i testen
     if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = cl(pan, -1, 1) * 0.7; g.connect(p); out = p; }
     out.connect(this.sfxBus); const v = { s, g }; this.voices.push(v); s.start(now);
     s.onended = () => { const i = this.voices.indexOf(v); if (i >= 0) this.voices.splice(i, 1); try { out.disconnect(); g.disconnect(); } catch { /**/ } };
-    if (name === 'sejr' || name === 'maal' || name === 'start') { const m = this.musBus.gain; m.cancelScheduledValues(now); m.setTargetAtTime(0.09, now, 0.05); m.setTargetAtTime(0.19, now + 1.3, 0.4); }
+    if (name === 'sejr' || name === 'maal' || name === 'start') { const m = this.musBus.gain; m.cancelScheduledValues(now); m.setTargetAtTime(MUS * 0.5, now, 0.05); m.setTargetAtTime(MUS, now + 1.3, 0.4); }
   }
+  dyk() { const f = this.lp.frequency, now = this.ctx.currentTime; f.cancelScheduledValues(now); f.setTargetAtTime(420, now, 0.02); f.setTargetAtTime(18000, now + 0.4, 0.35); } // styrt: musikken dykker under sneen og kommer op igen
   slide(level, speed, ice) {
     const c = this.ctx, t = c.currentTime;
     if (!this.sl) {
@@ -330,6 +398,7 @@ export const audio = {
   music: safe((name) => { name = name || null; if (name === want) return; want = name; if (eng) { eng.play(name); beat(); } }),
   intensity: safe((v) => { audio._int = cl(+v || 0, 0, 1); if (eng) eng.int = audio._int; }),
   sfx: safe((name, o) => { if (live()) eng.sfx(name, o); }),
+  dyk: safe(() => { if (live()) eng.dyk(); }),
   slide: safe((l, s, ice) => { if (live()) eng.slide(+l || 0, +s || 0, !!ice); }),
   dispose: safe(() => { dead = true; want = null; bound = false; clearInterval(timer); clearTimeout(warm); for (const e of EVS) removeEventListener(e, wake, { capture: true }); document.removeEventListener('visibilitychange', vis); removeEventListener('pageshow', vis); if (eng) eng.ctx.close(); eng = null; }),
 };

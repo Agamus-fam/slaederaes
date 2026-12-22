@@ -17,7 +17,7 @@ export function makeRacer(o) {
 export class Sim {
   /** emit(kind, racer, data): hændelser til lyd, effekter og netværk */
   constructor(track, entities, seed, emit, level = 1) {
-    this.level = level; this.pace = [0.8, 0.92, 1.06][level] ?? 1;
+    this.level = level; this.pace = [0.9, 1.01, 1.13][level] ?? 1;
     this.track = track; this.ents = entities.slice().sort((a, b) => a.s - b.s); this.emit = emit || (() => {});
     this.t = 0; this.racers = []; this.items = []; this.nextItem = 1; this.rand = rng(seed ^ 0x51ed); this.order = [];
     this.leadS = 0; this.humanS = 0; this.idTag = Math.floor(Math.random() * 1e6);
@@ -47,7 +47,7 @@ export class Sim {
     const star = r.starT > 0;
 
     // fart
-    let target = BASE + clamp((tr.slopeAt(r.s) - 0.12) * 22, -2, 3.2) + Math.min(r.cookies, 10) * 0.13;
+    let target = BASE + clamp((tr.slopeAt(r.s) - 0.132) * 60, -2.5, 4.6) + Math.min(r.cookies, 10) * 0.13;
     if (r.duck && r.grounded) target += 1.1;
     const behind = clamp((this.leadS - r.s - 12) / 150, 0, 1);
     if (r.kind === 'bot') {

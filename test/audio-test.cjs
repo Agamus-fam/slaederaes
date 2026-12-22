@@ -5,10 +5,10 @@ await p.goto(`http://localhost:${process.argv[2]||8123}/test/audio.html`);await 
 const r=await p.evaluate(async()=>{const {Engine,SONGS,SFX,compile,audio}=A,out=[];const db=x=>+(20*Math.log10(x+1e-9)).toFixed(1);
 const PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11},pc=n=>(PC[n[0]]+(n[1]=='#'?1:n[1]=='b'?-1:0)+12)%12;
 for(const [n,S] of Object.entries(SONGS)){const scale=new Set([0,2,4,5,7,9,11].map(x=>(x+pc(S.key))%12));S.acc.forEach(a=>scale.add(pc(a)));let bars=0;
- for(const [k,[ch,mel]] of Object.entries(S.sec)){const c=ch.split('|'),m=mel.split('|');if(c.length!=m.length)out.push(`BAD ${n}.${k} ${c.length}/${m.length}`);
+ for(const [k,[ch,mel]] of Object.entries(S.sec||{})){const c=ch.split('|'),m=mel.split('|');if(c.length!=m.length)out.push(`BAD ${n}.${k} ${c.length}/${m.length}`);
   m.forEach((bar,i)=>{let t=0;const cs=c[i].split(' ').map(x=>{const r=pc(x);return[r,(r+(x.endsWith('m')?3:4))%12,(r+7)%12,(r+10)%12]});for(const tok of bar.split(' ')){const[a,l]=tok.split(':');if(a!='r'&&!scale.has(pc(a)))out.push(`KEY ${n}.${k}${i+1} ${a}`);
    if(a!='r'&&t==0&&!cs[0].includes(pc(a)))out.push(`tension ${n}.${k}${i+1} ${a}/${c[i]}`);t+=+l}if(Math.abs(t-S.bar)>1e-6)out.push(`LEN ${n}.${k}${i+1} ${t}`)})}
- const cc=compile(n);for(const e of cc.ev)if(e.m&&!scale.has(e.m%12))out.push(`KEYev ${n} ${e.inst} ${e.m}`);
+ const cc=compile(n);for(const e of cc.ev)if(e.m&&e.inst!='tam'&&!scale.has((e.m-(e.up||0))%12))out.push(`KEYev ${n} ${e.inst} ${e.m}`);
  for(const int of [0,1]){const dur=24,o=new OfflineAudioContext(2,dur*44100,44100),e=new Engine(o);e.int=int;e.play(n);const t0=performance.now();e.tick(dur);for(let i=0;i<9;i++)e.tick(dur);const b=await o.startRendering();const d=b.getChannelData(0);let pk=0,q=0,quiet=0;for(let w=0;w<dur*2-1;w++){let s=0;for(let i=w*22050+9000;i<w*22050+31050;i++)s+=(d[i]||0)**2;if(s/22050<1e-7)quiet++}for(const v of d){pk=Math.max(pk,Math.abs(v));q+=v*v}
  out.push(`${n} int${int} bars=${cc.len/S.bar} loop=${(cc.len*cc.sec8).toFixed(0)}s peak=${db(pk)} rms=${db(Math.sqrt(q/d.length))} quiet=${quiet} ms=${(performance.now()-t0).toFixed(0)}`)}}
 const lv=[];for(const n of Object.keys(SFX)){const t0=performance.now(),o=new OfflineAudioContext(1,3*44100,44100),e=new Engine(o);e.sfx(n,{},.5);const ms=performance.now()-t0,d=(await o.startRendering()).getChannelData(0);let pk=0,q=0,best=0;for(let i=0;i<d.length;i++){pk=Math.max(pk,Math.abs(d[i]));q+=d[i]**2;if(i>=8820)q-=d[i-8820]**2;best=Math.max(best,q)}lv.push(`${n} pk${db(pk)} rms${db(Math.sqrt(best/8820))} ${ms.toFixed(0)}ms`)}out.push(lv.join('\n'));

@@ -126,10 +126,12 @@ html,body{position:fixed;inset:0;margin:0;overflow:hidden;overscroll-behavior:no
 .tid{position:absolute;left:0;right:0;top:calc(var(--pt) + 4px);text-align:center;font-size:calc(19px*var(--k));line-height:1}
 .kager{position:absolute;right:calc(var(--pr) + 4px);top:calc(var(--pt) + 72px);display:flex;align-items:center;gap:calc(5px*var(--k));font-size:calc(24px*var(--k));line-height:1}.delt .kager{top:calc(var(--pt) + 2px)}.kager i{width:calc(27px*var(--k));height:calc(27px*var(--k))}
 .delt .tid{display:none}.delt.faerdig .tid{display:block;top:22%}
-.delt .spor{height:26%!important}.c-tl .plads-nr{left:calc(var(--pl) + 38px)}.c-tr .kager{right:calc(var(--pr) + 38px)}.c-br .gst{right:calc(var(--pr) + 34px)}.c-bl .spor{height:26%!important}
-.spor{position:absolute;left:calc(var(--pl) + 12px);top:calc(var(--pt) + 112px*var(--k));height:28%;opacity:.85;width:calc(9px*var(--k));border-radius:9px;background:#fffc;border:2px solid var(--n)}
-.mf{position:absolute;left:50%;bottom:calc(-31px*var(--k));width:calc(32px*var(--k));height:calc(32px*var(--k));margin-left:calc(-7px*var(--k))}
-.prik{--s:calc(13px*var(--k));position:absolute;left:50%;top:0;width:var(--s);height:var(--s);margin:calc(var(--s)/-2) 0 0 calc(var(--s)/-2);border-radius:50%;border:2.5px solid var(--n);background:var(--pc);will-change:transform}.jeg{--s:calc(25px*var(--k));border-width:3px;box-shadow:inset 0 0 0 3px var(--w)}
+.delt .spor{height:44%;top:calc(var(--pt) + 124px*var(--k))}.c-tl .plads-nr{left:calc(var(--pl) + 38px)}.c-tr .kager{right:calc(var(--pr) + 38px)}.c-br .gst{right:calc(var(--pr) + 34px)}.c-bl .spor{height:38%}
+.spor{position:absolute;left:calc(var(--pl) + 19px*var(--k));top:calc(var(--pt) + 138px*var(--k));height:37%;width:calc(9px*var(--k));border-radius:9px;background:#fff9;border:2px solid var(--n)}
+.vejf{position:absolute;inset:0;border-radius:7px;background:var(--y);transform-origin:50% 100%}
+.mf{position:absolute;left:50%;top:calc(-34px*var(--k));width:calc(34px*var(--k));height:calc(34px*var(--k));margin-left:calc(-7px*var(--k))}
+.prik{--d:var(--s);position:absolute;left:50%;top:0;width:var(--d);height:var(--d);margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);border-radius:50%;border:max(2.5px,calc(var(--s)*.1)) solid var(--pc);background:var(--pc);box-shadow:0 0 0 2px var(--n);will-change:transform}.ui .prik .face{display:block;width:100%;height:100%;border-radius:50%;overflow:hidden}.prik .face img{width:100%;height:100%;object-fit:contain}.sky{opacity:.6}
+.jeg{--d:calc(var(--s)*1.34);box-shadow:0 0 0 3px var(--y),0 0 0 5px var(--n)}.jeg:after{content:"";position:absolute;left:calc(100% + 6px);top:50%;margin-top:calc(var(--d)*-.24);border:calc(var(--d)*.24) solid transparent;border-left-width:0;border-right-color:var(--y);filter:drop-shadow(0 0 1px var(--n)) drop-shadow(0 0 1px var(--n))}
 .gst{position:absolute;right:calc(var(--pr) + 4px);bottom:calc(var(--pb) + 8px);width:max(68px,calc(112px*var(--k)));aspect-ratio:1;touch-action:none!important;transition:opacity .15s,transform .3s cubic-bezier(.2,1.8,.4,1)}.gst:after{content:"";position:absolute;inset:-14px}
 .gi{position:absolute;inset:0;border-radius:32%;border:4px solid var(--n);background:var(--w);display:grid;place-items:center;box-shadow:inset 0 0 0 calc(6px*var(--k)) var(--y),0 6px 0 #b77a0a,0 6px 0 4px var(--n)}.gi>i{width:68%;height:68%}.gst.tom{opacity:0;visibility:hidden;transform:scale(.3);pointer-events:none!important}.tom .gi>i,.rul-nu .gi>i{visibility:hidden}
 .gst.har .gi{animation:klar .4s cubic-bezier(.2,1.8,.4,1)}.gst.har .gi>i{animation:vip .5s ease-in-out infinite alternate}@keyframes klar{from{transform:scale(1.35) rotate(-10deg)}}.gst.har:active .gi{transform:translateY(5px);box-shadow:inset 0 0 0 6px var(--y),0 1px 0 #b77a0a,0 1px 0 4px var(--n)}
@@ -268,3 +270,4 @@ html,body{position:fixed;inset:0;margin:0;overflow:hidden;overscroll-behavior:no
 @media (min-width:700px) and (min-height:700px){.hud:not(.delt) .msg span,.hud:not(.delt) .bobi{zoom:1.4}}
 @media (min-width:760px) and (min-height:760px){.scr{zoom:1.25}}
 .gst.har .gi{background:#bfe3ff}.gst .gi>i{width:80%;height:80%}
+@media (orientation:landscape) and (max-height:600px){.hud:not(.delt) .spor{top:calc(var(--pt) + 126px*var(--k));height:60%}}

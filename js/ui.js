@@ -1,5 +1,5 @@
 // Al DOM: menuer, HUD, pause, resultater. Tegningerne kommer fra icons.js.
-import { okChar, famParts, famId, FAM, HUD, HAARFARVE, TROJE, CHARACTERS, SLEDS, PLAYER_COLORS, ITEMS, clamp } from './defs.js';
+import { okChar, famParts, famId, FAM, HUD, HAARFARVE, TROJE, CHARACTERS, SLEDS, PLAYER_COLORS, ITEMS, clamp, damp } from './defs.js';
 import { icon, charIcon, sledIcon, coursePic, logo, helpPic, hintPic, seatPic, crowdPic, lessonPic, keyPic } from './icons.js';
 
 const KEY = 'slaederaes.v1', NAME_MAX = 14;
@@ -354,7 +354,7 @@ export function createUI(root, handlers = {}) {
     const W = root.clientWidth || innerWidth, H = root.clientHeight || innerHeight;
     for (const h of huds) {
       const r = h.v.rect, w = r.w * W, hh = r.h * H, k = clamp(Math.sqrt(w * hh) / 574, 0.6, 1.35);
-      h.root.style.setProperty('--k', k.toFixed(3)); h.root.style.setProperty('--b', Math.round(clamp(Math.min(w * 0.255, hh * 0.25), 56, 150)) + 'px'); h.root.style.setProperty('--l', Math.round(hh * (hh > 600 ? 0.085 : 0.035)) + 'px'); h.k = k; h.trackH = h.track.clientHeight || 1; h.last.pp = -1; h.dots.forEach((d) => { d.y = -1; });
+      h.root.style.setProperty('--k', k.toFixed(3)); h.root.style.setProperty('--b', Math.round(clamp(Math.min(w * 0.255, hh * 0.25), 56, 150)) + 'px'); h.root.style.setProperty('--l', Math.round(hh * (hh > 600 ? 0.085 : 0.035)) + 'px'); h.k = k; h.trackH = h.track.clientHeight || 1; h.maal = 0; h.dots.forEach((d) => { d.y = null; }); if (h.mig) h.mig.y = null;
     }
   }
   function placeHud(h, v, i, many) {
@@ -384,7 +384,7 @@ export function createUI(root, handlers = {}) {
       h.num = el('b', null, ''); h.of = el('small', null, ''); h.cookie = el('b', null, '0'); h.time = el('div.tid', null, '0:00');
       h.itemI = ic(''); h.item = el('button.gst.tom', { type: 'button', 'data-item': String(v.index ?? i), 'aria-label': 'Brug genstand', tabindex: '-1' }, el('span.gi', null, h.itemI, el('span.rul', null, el('span', null, [...Object.keys(ITEMS), 'snebold'].map((k) => ic(icon(k)))))), h.gor = el('span.tryk'));
       h.nit = el('button.nit', { type: 'button', 'data-nitro': String(v.index ?? i), 'aria-label': 'Nitro', tabindex: '-1' }, el('span.nir', null, el('span.nib', null, ic(icon('nitro')))), el('span.nit-t', null, TOUCH || many ? 'NITRO' : 'NITRO: N'));
-      h.me = el('div.prik.jeg'); h.track = el('div.spor', null, ic(icon('maal'), 'mf'), h.me);
+      h.me = el('div.prik.jeg'); h.vej = el('div.vejf'); h.track = el('div.spor', { 'aria-hidden': 'true' }, h.vej, ic(icon('maal'), 'mf'), h.me);
       h.cd = el('div.taael'); h.msg = el('div.msg'); h.bob = el('div.bob'); h.bag = el('div.bagv', { 'aria-hidden': 'true' }); h.hint = el('div.pil'); h.les = el('div.lek', { 'aria-live': 'polite' }); h.fik = el('div.fik', { 'aria-hidden': 'true' }); h.kold = el('div.kold', { 'aria-hidden': 'true' });
       h.root = el('div.hud', null, h.kold, el('div.plads-nr', null, h.num, h.of), h.time, el('div.kager', null, ic(icon('kage')), h.cookie), h.track, h.hint, h.msg, h.bob, h.bag, h.cd, h.les, h.nit, h.item, h.fik);
       placeHud(h, v, i, many); root.append(h.root); return h;
@@ -393,10 +393,32 @@ export function createUI(root, handlers = {}) {
     if (mode === 'ove') { skipBtn = btn('blaa.spring', null, 'Spring over', () => call('onPracticeSkip')); skipBtn.tabIndex = -1; root.append(skipBtn); }
     sizeHud();
   }
-  const trackY = (h, p) => Math.round(clamp(p, 0, 1) * h.trackH * 2) / 2;
+  /** Banelinjen: mål øverst, og alle i løbet som ansigter i den rækkefølge de ligger. Feltet er tit kun få meter langt, så her tæller rækkefølgen: ansigterne skubbes fri af hinanden,
+   *  og afstanden kan kun anes. Egen plads på linjen viser, hvor langt der er hjem */
+  function raekke(h, d) {
+    const now = performance.now(), dt = clamp((now - (h.rt || 0)) / 1000, 0, 0.1), H = h.trackH, len = d.len || 1960, P = clamp(d.progress || 0, 0, 1), o = (d.others || []).filter((q) => !q.me); h.rt = now;
+    if (h.dots.length !== o.length || h.dots.some((t, k) => t.c !== o[k].color || t.id !== o[k].char)) {
+      h.dots.forEach((t) => t.e.remove()); h.dots = o.map((q, k) => { const e = el('div.prik' + (q.ghost ? '.sky' : ''), { css: { '--pc': okColor(q.color, k) } }, q.char && face(q.char)); h.track.insertBefore(e, h.me); return { e, y: null, v: null, c: q.color, id: q.char, d: 0 }; });
+      h.orden = null; h.maal = 0;
+    }
+    if (d.char && h.meC !== d.char) { h.meC = d.char; h.me.replaceChildren(face(d.char)); }
+    if (!h.maal) { h.maal = clamp(Math.min(40 * h.k, H * 0.94 / (o.length + 1.5)), 15, 54); h.track.style.setProperty('--s', h.maal.toFixed(1) + 'px'); }
+    const me = h.mig ||= { e: h.me, y: null, v: null, d: 0 }; h.dots.forEach((t, k) => { t.d = ((o[k].p || 0) - P) * len; });
+    // forrest først. To der kører side om side, bytter først plads, når den ene er tydeligt foran
+    const R = h.orden ||= [me, ...h.dots].sort((a, b) => b.d - a.d); for (let n = 0; n < R.length; n++) for (let k = 1; k < R.length; k++) if (R[k].d > R[k - 1].d + 1.1) { const t = R[k]; R[k] = R[k - 1]; R[k - 1] = t; }
+    const S = h.maal, gab = (a, b) => S * (a === me || b === me ? 1.2 : 1.02), luft = (a, b) => S * 0.7 * Math.min(1, Math.abs(a.d - b.d) / 40), m = R.indexOf(me); me.m = H * (1 - P);
+    for (let k = m - 1; k >= 0; k--) R[k].m = R[k + 1].m - gab(R[k], R[k + 1]) - luft(R[k], R[k + 1]);
+    for (let k = m + 1; k < R.length; k++) R[k].m = R[k - 1].m + gab(R[k], R[k - 1]) + luft(R[k], R[k - 1]);
+    // hold hele rækken på linjen: klem først luften ud, og flyt så resten
+    let lo = S * 0.5; for (const t of R) { t.m = Math.max(t.m, lo); lo = t.m + S * 1.02; } let hi = H - S * 0.3; for (let k = R.length - 1; k >= 0; k--) { R[k].m = Math.min(R[k].m, hi); hi = R[k].m - S * 1.02; }
+    for (const t of R) { t.y = t.y === null || Math.abs(t.m - t.y) < 0.4 ? t.m : damp(t.y, t.m, 13, dt); const y = Math.round(t.y * 2) / 2; if (y !== t.v) { t.v = y; t.e.style.transform = `translate3d(0,${y}px,0)`; } }
+    const f = Math.round(clamp(1 - me.y / H, 0, 1) * 200) / 200; if (f !== h.fyld) { h.fyld = f; h.vej.style.transform = `scaleY(${f})`; }
+    return m + 1;
+  }
   function hud(i, d) {
     const h = huds[i]; if (!h) return; const L = h.last;
-    if (d.place !== L.place) { const up = L.place > 0 && d.place < L.place; L.place = d.place; h.num.textContent = d.place + '.'; h.root.classList.toggle('foerst', d.place === 1); if (up) replay(h.num, 'hudhop'); }
+    const nr = raekke(h, d), plads = d.finished ? d.place : nr; // tallet og linjen siger altid det samme
+    if (plads !== L.place) { const up = L.place > 0 && plads < L.place; L.place = plads; h.num.textContent = plads + '.'; h.root.classList.toggle('foerst', plads === 1); if (up) replay(h.num, 'hudhop'); }
     if (d.total !== L.total) { L.total = d.total; h.of.textContent = 'af ' + d.total; h.root.classList.toggle('alene', d.total < 2); }
     if (d.cookies !== L.cookies) { const more = L.cookies >= 0 && d.cookies > L.cookies; L.cookies = d.cookies; h.cookie.textContent = d.cookies; if (more) replay(h.cookie.parentNode, 'hudhop'); }
     const roll = !!d.itemRolling, item = roll ? null : d.item || null;
@@ -407,16 +429,10 @@ export function createUI(root, handlers = {}) {
       h.item.classList.toggle('rul-nu', roll); h.item.classList.toggle('tom', !item && !roll); h.item.classList.toggle('har', !!item);
     }
     { const v = d.tank ?? -1, q = v < 0 ? -1 : Math.round((d.nitro > 0 ? d.nitro : v) * 50) / 50, st = v < 0 ? 'vaek' : d.nitro > 0 ? 'brug' : v >= 1 ? 'klar' : ''; if (q !== L.tank) { L.tank = q; h.nit.style.setProperty('--f', Math.max(0, q)); } if (st !== L.nst) { L.nst = st; h.nit.className = 'nit ' + st; } }
-    const y = trackY(h, d.progress || 0); if (y !== L.pp) { L.pp = y; h.me.style.transform = `translate3d(0,${y}px,0)`; }
-    const o = d.others; if (o) {
-      while (h.dots.length < o.length) { const e = el('div.prik'); h.track.insertBefore(e, h.me); h.dots.push({ e, y: -1, c: '' }); }
-      for (let k = 0; k < h.dots.length; k++) { const t = h.dots[k]; if (k >= o.length) { if (t.y !== -2) { t.y = -2; t.e.style.opacity = 0; } continue; }
-        const yy = trackY(h, o[k].p || 0); if (yy !== t.y) { if (t.y < 0) t.e.style.opacity = 1; t.y = yy; t.e.style.transform = `translate3d(0,${yy}px,0)`; }
-        if (o[k].color !== t.c) { t.c = o[k].color; t.e.style.background = okColor(t.c, k); } }
-    }
     const sec = Math.max(0, Math.floor(d.time || 0)); if (sec !== L.sec && !L.fin) { L.sec = sec; h.time.textContent = Math.floor(sec / 60) + ':' + (sec % 60 < 10 ? '0' : '') + (sec % 60); }
     const b = !!d.boost; if (b !== L.boost) { L.boost = b; h.root.classList.toggle('boost', b); }
     const f = !!d.finished; if (f !== L.fin) { L.fin = f; h.root.classList.toggle('faerdig', f); if (f) { hint(i, null); h.time.textContent = fmtTime(d.time); } }
+    return plads;
   }
   function replay(e, c) { e.classList.remove(c); void e.offsetWidth; e.classList.add(c); }
   function countdown(n) {

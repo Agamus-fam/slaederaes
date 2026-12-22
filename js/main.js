@@ -161,7 +161,7 @@ function buildRace(list, seed, startAt, level = 0) {
   R.tm = createTraef(scene, R.locals.length); layout();
   for (const r of R.locals) { const c = new THREE.PerspectiveCamera(74, 1, 0.3, 900); c.userData = { s: r.s, x: r.x, y: r.y, sh: 0, fov: 74, orbit: 0 }; R.cams.push(c); R.focus.push(new THREE.Vector3()); }
   R.focusS = R.locals.map(() => 0); R.camPos = R.cams.map((c) => c.position); R.inputs = new Map(R.locals.map((r) => [r.id, { steer: 0, jump: false, duck: false, item: false }]));
-  R.hud = R.locals.map(() => ({ others: sim.racers.map((r) => ({ p: 0, color: r.color })).concat(R.ghost ? [{ p: 0, color: '#ffffff' }] : []) }));
+  R.hud = R.locals.map((l) => ({ len: track.length, char: l.char, others: sim.racers.map((r) => ({ p: 0, color: r.color, char: r.char, me: r === l })).concat(R.ghost ? [{ p: 0, color: '#ffffff', char: l.char, ghost: true }] : []) }));
   R.own = (r) => r.kind === 'local' || (r.kind === 'bot' && (!G.room || G.room.isHost));
   resize(); G.mode = 'race'; vaagen(); ui.show('race'); ui.hudInit(G.views.map((v, i) => ({ ...v, index: i, color: R.locals[i].color, name: R.locals[i].name })), course.ovelse ? 'ove' : G.kind);
   input.setViews(G.views); input.clear(); audio.music(null);
@@ -316,8 +316,8 @@ function raceFrame(dt, now) {
   const L = R.track.finish; let last = false;
   for (let i = 0; i < R.locals.length; i++) {
     const r = R.locals[i], h = R.hud[i]; for (let k = 0; k < sim.racers.length; k++) h.others[k].p = clamp(sim.racers[k].s / L, 0, 1);
-    { const u = R.cams[i].userData; if (r.place === u.vist || !u.vist || r.finished) { u.vist = r.place; u.ny = 0; } else if ((u.ny += dt) > 0.6) { if (r.place < u.vist && t > 4) audio.sfx('overhal'); u.vist = r.place; u.ny = 0; } h.place = u.vist; } h.total = sim.racers.length; h.progress = clamp(r.s / L, 0, 1); h.cookies = r.cookies; h.item = r.item; h.itemRolling = r.rollT > 0; h.speed = r.speed; h.boost = r.boostT > 0; h.tank = R.lesson ? -1 : r.tank; h.nitro = r.nitroT / 2.2; h.wrongWay = false; h.time = r.finished ? r.time : Math.max(0, t); h.finished = r.finished; h.helper = r.helper;
-    ui.behind?.(i, behind(R, i)); ui.hud(i, h); ui.hint(i, sim.t - r.fare < 0.12 && !r.finished ? 'snebold' : r.hints && !r.finished && t > 0 && (r.helper || r.s < 650) ? (r.hintKind === 'jump' && TOUCH ? 'tap' : r.hintKind) : null); if (r.s > L * 0.8 && !r.finished) last = true;
+    h.place = r.place; h.total = sim.racers.length; h.progress = clamp(r.s / L, 0, 1); h.cookies = r.cookies; h.item = r.item; h.itemRolling = r.rollT > 0; h.speed = r.speed; h.boost = r.boostT > 0; h.tank = R.lesson ? -1 : r.tank; h.nitro = r.nitroT / 2.2; h.wrongWay = false; h.time = r.finished ? r.time : Math.max(0, t); h.finished = r.finished; h.helper = r.helper;
+    ui.behind?.(i, behind(R, i)); { const u = R.cams[i].userData, nr = ui.hud(i, h); if (nr < u.vist && t > 4 && !r.finished && sim.racers.length > 1) audio.sfx('overhal'); u.vist = nr; } ui.hint(i, sim.t - r.fare < 0.12 && !r.finished ? 'snebold' : r.hints && !r.finished && t > 0 && (r.helper || r.s < 650) ? (r.hintKind === 'jump' && TOUCH ? 'tap' : r.hintKind) : null); if (r.s > L * 0.8 && !r.finished) last = true;
   }
   if (last !== R.intense) { R.intense = last; audio.intensity(last ? 1 : 0); }
   if (R.rec) { const r = R.locals[0], n = R.rec.length; if (t > 0 && !r.finished && t * 10 >= n) R.rec.push([+r.s.toFixed(1), +r.x.toFixed(1), +r.y.toFixed(1)]); }

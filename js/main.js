@@ -404,7 +404,7 @@ function joined(room) {
   if (room.isHost) room.setLobby(G.lobbySet);
   room.onChange(() => { if (G.room !== room) return; if (G.screen === 'lobby') lobbyScreen(); }); room.onHost(() => { if (G.room === room) { if (G.screen === 'lobby') lobbyScreen(); takeBots(); if (G.race?.results) showResults(G.race); } });
   room.onStart((i) => { if (G.room === room) netStart(i); });
-  room.onEvent((e) => { const R = G.race; if (R && e.k === 'ramt') return netRamt(R, e); if (R && ITEMS[e.k] && typeof e.id === 'string' && ['s', 'x', 'y'].every((k) => Number.isFinite(e[k])) && R.sim.racers.some((r) => r.id === e.by)) { if (e.v < 0) for (const r of R.sim.racers) if (R.own(r) && r.id !== e.by && r.s > e.s - 4 && r.s < e.s + 9) e.s = r.s + 4; /* kastet bagud: nettet er lidt forsinket, og bolden skal ikke dukke op bag ved en */ R.sim.spawn({ ...e, v: clamp(+e.v || 0, -10, 60), s: clamp(e.s, 0, R.track.length) }); onSim('brug', R.sim.racers.find((r) => r.id === e.by), e); } });
+  room.onEvent((e) => { const R = G.race; if (R && e.k === 'ramt') return netRamt(R, e); if (R && ITEMS[e.k] && typeof e.id === 'string' && ['s', 'x', 'y'].every((k) => Number.isFinite(e[k])) && R.sim.racers.some((r) => r.id === e.by)) { if (e.v < 0) for (const r of R.sim.racers) if (R.own(r) && r.id !== e.by && r.s > e.s - 4 && r.s < e.s + 9) e.s = r.s + 4; if (e.k === 'is') { const af = R.sim.racers.find((r) => r.id === e.by); for (const r of R.sim.racers) if (R.own(r) && r !== af && r.s < af.s && r.s > e.s - 2.5 && r.s < e.s + 11 && Math.abs(r.x - e.x) < 2.2) e.s = r.s + 3; } /* kastet bagud: nettet er lidt forsinket, og bolden skal ikke dukke op bag ved en */ R.sim.spawn({ ...e, v: clamp(+e.v || 0, -10, 60), s: clamp(e.s, 0, R.track.length) }); onSim('brug', R.sim.racers.find((r) => r.id === e.by), e); } });
   if (!G.choosing) lobbyScreen(); vaagen();
 }
 const lobbyData = () => { const r = G.room, l = r.isHost ? G.lobbySet : { ...G.lobbySet, ...r.lobby }; return { players: r.players(), isHost: r.isHost, course: l.course, cup: l.cup, opts: { bots: l.bots, level: l.level }, courses: COURSES, waiting: r.waiting, off: !r.connected, name: r.name, invite: WEB ? inviteUrl() : '' }; };
@@ -431,15 +431,17 @@ function skift(r, q) {
 }
 function takeBots() { const R = G.race; if (R && G.room?.isHost) for (const r of R.sim.racers) if (r.kind === 'bot') { r.ai.next = 0; r.vx = 0; r.done.clear(); } }
 const pack = (r, o = {}) => { o.t = G.race.sim.t; o.s = r.s; o.x = r.x; o.y = r.y; o.vy = r.vy; o.speed = r.speed; o.steer = r.steer; o.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; o.stun = clamp(r.stunT / 1.05, 0, 1); o.grounded = r.grounded; o.duck = r.duck; o.frozen = r.frozenT > 0; o.boost = r.boostT > 0; o.nitro = r.nitroT > 0; o.shield = r.shieldT > 0; o.star = r.starT > 0; o.goose = r.gooseT > 0; o.finished = r.finished; o.cookies = r.cookies; o.item = r.item; return o; };
+// De andres tilstand er 0,12 s gammel (DELAY i net.js). r.led flytter dem så langt frem, som de har kørt imens, så begge skærme er enige om, hvem der fører
 function netFrame(R, now) {
+  const dt = clamp(R.t - (R.netT ?? R.t), 0, 0.1);
   const room = G.room, sim = R.sim; R.startAt = room.startAt || R.startAt; R.pk = R.pk || {}; R.pb = R.pb || []; let k = 0; const res = room.results();
   for (const r of sim.racers) {
     if (R.own(r)) { if (r.kind === 'bot') { R.pb[+r.id.slice(3)] = pack(r, R.pb[+r.id.slice(3)]); if (r.finished && !r.sentFin) { r.sentFin = true; room.finish(r.time, r.id); } } else pack(r, R.pk); continue; }
     const q = room.remote(r.id, R.t); const f = res.finished.find((e) => e.id === r.id); r.away = !res.waitingFor.includes(r.id);
-    if (q) { skift(r, q); r.s = q.s; r.x = q.x; r.y = q.y; r.vy = q.vy; r.vx = 0; r.speed = q.speed; r.steer = q.steer; r.grounded = q.grounded; r.duck = q.duck; r.trickT = q.trick > 0 ? (1 - q.trick) * 0.62 : 0; r.stunT = q.stun * 1.05; r.frozenT = q.frozen ? 0.3 : 0; r.boostT = q.boost ? 0.3 : 0; r.nitroT = q.nitro ? 0.3 : 0; r.shieldT = q.shield ? 0.3 : 0; r.starT = q.star ? 0.3 : 0; r.gooseT = q.goose ? 0.3 : 0; r.cookies = q.cookies; r.air = Math.max(0, r.y - R.track.groundY(r.s, r.x, r.y)); }
+    if (q) { skift(r, q); const v = q.finished ? 0 : q.speed * 0.12; r.led = r.led === undefined ? v : damp(r.led, v, 3, dt); r.s = q.s + r.led; r.x = q.x; r.y = q.grounded ? Math.max(q.y, R.track.groundY(r.s, q.x, q.y)) : q.y; r.vy = q.vy; r.vx = 0; r.speed = q.speed; r.steer = q.steer; r.grounded = q.grounded; r.duck = q.duck; r.trickT = q.trick > 0 ? (1 - q.trick) * 0.62 : 0; r.stunT = q.stun * 1.05; r.frozenT = q.frozen ? 0.3 : 0; r.boostT = q.boost ? 0.3 : 0; r.nitroT = q.nitro ? 0.3 : 0; r.shieldT = q.shield ? 0.3 : 0; r.starT = q.star ? 0.3 : 0; r.gooseT = q.goose ? 0.3 : 0; r.cookies = q.cookies; r.air = Math.max(0, r.y - R.track.groundY(r.s, r.x, r.y)); }
     if (f && !r.finished) { r.finished = true; r.time = f.time; }
   }
-  room.sendState(R.pk, room.isHost ? R.pb : undefined);
+  R.netT = R.t; room.sendState(R.pk, room.isHost ? R.pb : undefined);
 }
 function leaveRoom() { G.choosing = false; const r = G.room; if (r) { G.room = null; r.leave(); G.cup = null; } G.screen = ''; }
 //NET-END

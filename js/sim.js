@@ -286,10 +286,13 @@ export class Sim {
     if (!r.hintKind && this.track.island(r.s + sp * 1.6) > 0 && !this.track.island(r.s)) r.hintKind = 'fork';
     if (t < a.next) return; a.next = t + 0.16;
     const W = this.track.halfWidth(r.s + 12) - 1.2; let best = 1e9, bx = r.x, here = 0;
+    // en computer, der jagter et menneske, kommer op ved siden af og ikke ude fra kanten, så man ser den i billedet, før den er forbi
+    let jag = null; if (r.kind === 'bot') for (const o of this.racers) if (o.kind !== 'bot' && !o.finished && o.s - r.s > 0 && o.s - r.s < 16 && (!jag || o.s < jag.s)) jag = o;
     const N = 21, i1 = this.track.island(r.s + 14), i2 = this.track.island(r.s + 30), i0 = this.track.island(r.s); for (let k = 0; k <= N; k++) {
       const x = k === N ? clamp(r.x, -W, W) : lerp(-W, W, k / (N - 1)); let c = Math.abs(x - r.x) * 0.35 + Math.abs(x) * (i2 ? 0 : 0.03);
       if (i0 + i1 > 0 && Math.abs(x) < Math.max(i0, i1) + 1.3) c += 50; else if (i2 > 0 && Math.abs(x) < i2 + 1.3) c += 14; if (i0 > 1 && x * r.x < 0) c += 80;
       if (i2 && !i0 && r.kind === 'bot') c += x * ((r.seed || 1) % 2 ? 1.5 : -1.5);
+      if (jag) { const g = Math.abs(x - jag.x); c += Math.max(0, g - 2.6) * 0.9 + (g < 1.8 ? (1.8 - g) * 1.6 : 0); }
       for (let i = this.first(r.s + 1); i < E.length && E[i].s < r.s + 40; i++) {
         const e = E[i], o = OB[e.type], d = e.s - r.s, eta = d / sp, ey = e.y || 0; if (Math.abs(ey - r.y) > 1.5) continue;
         const ew = wid(e, o, this.track), gap = Math.abs(entityX(e, t + eta) - x) - ew / 2, near = 1.4 - d / 45;

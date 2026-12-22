@@ -29,7 +29,7 @@ export class Sim {
     const dt = DT; this.t += dt; const t = this.t;
     let lead = 0, human = 0;
     for (const r of this.racers) { if (r.s > lead) lead = r.s; if (r.kind !== 'bot' && r.s > human) human = r.s; }
-    this.leadS = lead; this.humanS = human;
+    this.leadS = lead; this.humanS = human; for (const r of this.racers) { r.ps = r.s; r.px = r.x; r.py = r.y; }
     for (const r of this.racers) if (own(r)) this.stepRacer(r, inputs.get(r.id), dt, t);
     this.bump(own); this.stepItems(own, dt, t); this.rank();
   }
@@ -66,7 +66,9 @@ export class Sim {
     // sidelæns
     const grip = r.slipT > 0 && !star ? 1.3 : r.grounded ? 10 : 5.5;
     // ingen usynlige kræfter: slæden bliver i sit spor, også i sving
-    r.vx += (r.steer * 13 - r.vx) * (1 - Math.exp(-grip * dt));
+    // med en finger følger slæden den tæt; med taster bygges svinget op
+    if (inp && inp.goal !== null && inp.goal !== undefined && !out && !r.finished) { const g = r.slipT > 0 && !star ? 1.6 : r.grounded ? 34 : 14; r.vx += (clamp((inp.goal - r.x) * 13, -19, 19) - r.vx) * (1 - Math.exp(-g * dt)); }
+    else r.vx += (r.steer * 13 - r.vx) * (1 - Math.exp(-grip * dt));
     const ps = r.s; r.s += r.speed * dt; r.x += r.vx * dt;
     const W = tr.halfWidth(r.s) - 0.95;
     if (Math.abs(r.x) > W) { r.x = clamp(r.x, -W, W); if (r.vx * r.x > 0) { r.vx *= -0.15; } if (r.grounded && !r.finished) r.speed -= r.speed * 0.18 * dt; }

@@ -155,6 +155,7 @@ function buildRace(list, seed, startAt, level = 0) {
     R.rec = []; const g = loadGhost(store, ghostKey(course.id, level)); if (g) R.ghost = makeGhost(scene, track, g, createRacerView, idleState, q);
   }
   R.sam = makeSamvaer(sim.racers, R.views, R.locals, ui, track.finish, G.sidst); R.tempo = 1; R.seatN = 0; R.bag = R.locals.map(() => ({}));
+  for (const r of sim.racers) { r.ds = r.s; r.dx = r.x; r.dy = r.y; }
   layout();
   for (const r of R.locals) { const c = new THREE.PerspectiveCamera(74, 1, 0.3, 900); c.userData = { s: r.s, x: r.x, y: r.y, sh: 0, fov: 74, orbit: 0 }; R.cams.push(c); R.focus.push(new THREE.Vector3()); }
   R.focusS = R.locals.map(() => 0); R.camPos = R.cams.map((c) => c.position); R.inputs = new Map(R.locals.map((r) => [r.id, { steer: 0, jump: false, duck: false, item: false }]));
@@ -222,23 +223,23 @@ const TOUCH = matchMedia('(pointer: coarse)').matches;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function camera(R, i, dt) {
   const r = R.locals[i], c = R.cams[i], u = c.userData, v = G.views[i].rect, asp = (innerWidth * v.w) / (innerHeight * v.h), tall = clamp((1.1 - asp) / 0.65, 0, 1), wide = clamp((asp - 1.6) / 2, 0, 1);
-  const T = R.track; u.x = damp(u.x, r.x * 0.84, 6, dt); u.y = damp(u.y, r.y, r.y < u.y ? 7 : 5, dt); u.boost = damp(u.boost || 0, r.boostT > 0 || r.starT > 0 ? 1 : 0, 4, dt);
+  const T = R.track; u.x = damp(u.x, r.dx * 0.84, 6, dt); u.y = damp(u.y, r.dy, r.dy < u.y ? 7 : 5, dt); u.boost = damp(u.boost || 0, r.boostT > 0 || r.starT > 0 ? 1 : 0, 4, dt);
   const intro = R.t < 0 ? clamp(-R.t / 3.6, 0, 1) : 0, maal = 1 - (R.tempo ?? 1), back = 7.6 + tall * 1.7 - wide * 0.6 + u.boost * 0.9 + intro * 5 - maal * 1.6, up = 3.9 + tall * 0.95 - wide * 0.4 + intro * 3 - maal * 1.1;
   if (r.finished) { // hjemme: følg slæden ind, og kreds så roligt om bålet, hvor alle samles
     const F = R.world.home.fire, g = R.views.get(r.id).v.group.position; u.orbit = Math.min(u.orbit + dt, 40); const e = clamp((u.orbit - 1.1) / 2.8, 0, 1), k = e * e * (3 - 2 * e), a = (0.34 - tall * 0.3) * k + Math.sin(u.orbit * 0.25) * 0.1 * k, h = T.heading(F.s), d = 11.5 + tall * 4.5;
-    if (!u.off) { u.off = c.position.clone().sub(g); u.at0 = T.toWorld(r.s + 10, r.x, r.y + 1.5, new THREE.Vector3()).sub(g); u.to = new THREE.Vector3(); u.see = new THREE.Vector3(); }
+    if (!u.off) { u.off = c.position.clone().sub(g); u.at0 = T.toWorld(r.ds + 10, r.dx, r.dy + 1.5, new THREE.Vector3()).sub(g); u.to = new THREE.Vector3(); u.see = new THREE.Vector3(); }
     T.toWorld(F.s, F.x, 0, tmp); u.to.set(tmp.x - Math.sin(h - a) * d, tmp.y + 5 + tall * 1.4, tmp.z + Math.cos(h - a) * d); tmp.y += 1.1; u.see.copy(g).add(u.at0); tmp.lerpVectors(u.see, tmp.clone(), k); u.see.copy(g).add(u.off); c.position.lerpVectors(u.see, u.to, k); }
-  else { T.toWorld(r.s - back, u.x, u.y + up, c.position); T.toWorld(r.s + 10, u.x * 0.8 + r.x * 0.12, u.y * 0.8 + 0.7 + tall * 1.3, tmp); }
+  else { T.toWorld(r.ds - back, u.x, u.y + up, c.position); T.toWorld(r.ds + 10, u.x * 0.8 + r.dx * 0.12, u.y * 0.8 + 0.7 + tall * 1.3, tmp); }
   if (u.sh > 0 && !reduced) { u.sh = Math.max(0, u.sh - dt); c.position.x += Math.sin(R.t * 71) * u.sh * 0.5; c.position.y += Math.sin(R.t * 93) * u.sh * 0.4; }
   c.up.set(0, 1, 0); c.lookAt(tmp); if (!reduced) c.rotateZ(-r.steer * 0.018); if (G.views[i].rotated) c.rotateZ(Math.PI);
   const f = 64 + tall * 11 - wide * 8 + (reduced ? 0 : u.boost * 11); if (Math.abs(f - c.fov) > 0.05 || c.aspect !== asp) { c.fov = f; c.aspect = asp; c.updateProjectionMatrix(); }
-  T.toWorld(r.s + 6, r.x, r.y, R.focus[i]); R.focusS[i] = r.s;
+  T.toWorld(r.ds + 6, r.dx, r.dy, R.focus[i]); R.focusS[i] = r.ds;
 }
 /** Efter målstregen glider alle hen på hver sin plads omkring bålet */
 const seatPos = new THREE.Vector3();
 function hjem(R, r, o, dt) {
   const T = R.track, g = o.v.group, home = R.world.home.seats;
-  if (o.seat === undefined) { o.seat = R.seatN++; o.k = 0; o.s0 = r.s; o.x0 = r.x; o.y0 = r.y; const D = Math.max(4, home[o.seat % home.length].s - r.s), v = Math.max(9, r.speed); o.T = clamp(1.9 * D / v, 2.4, 4.6); o.m = Math.min(v * o.T, 2.6 * D); }
+  if (o.seat === undefined) { o.seat = R.seatN++; o.k = 0; o.s0 = r.ds; o.x0 = r.dx; o.y0 = r.dy; const D = Math.max(4, home[o.seat % home.length].s - r.ds), v = Math.max(9, r.speed); o.T = clamp(1.9 * D / v, 2.4, 4.6); o.m = Math.min(v * o.T, 2.6 * D); }
   const S = home[o.seat % home.length], was = o.k; o.k = Math.min(1, o.k + dt / o.T); const k = o.k, q = 1 - k, h1 = k * k * (3 - 2 * k), s = lerp(o.s0, S.s, h1) + o.m * k * q * q; // samme fart som over stregen, blødt ned til pladsen
   const x = lerp(o.x0, S.x, h1); T.place(g, s, x, Math.max(T.groundY(s, x, 0), o.y0 * q * q)); const e = k * k * k; let d = Math.atan2(Math.sin(S.yaw), Math.cos(S.yaw)); g.rotation.y += d * e; g.rotation.x *= 1 - e;
   if (was < 0.96 && k >= 0.96) { R.fx.burst('konfetti', seatPos.copy(g.position).setY(g.position.y + 1.4)); R.sam.jubel(); }
@@ -265,11 +266,12 @@ function raceFrame(dt, now) {
     let n = 0; while (sim.t + DT <= R.t && n++ < 24) { sim.step(R.inputs, R.own); for (const q of R.inputs.values()) q.jump = q.item = false; }
     if (G.room) netFrame(R, now);
   }
-  // tegn racere
+  // tegn racere: glid mellem de to seneste regnetrin, så billedet er jævnt på alle skærme
+  const al = t > 0 ? clamp((R.t - sim.t) / DT, 0, 1) : 1; for (const r of sim.racers) { const g = R.own(r) && r.ps !== undefined && Math.abs(r.s - r.ps) < 3; r.ds = g ? lerp(r.ps, r.s, al) : r.s; r.dx = g ? lerp(r.px, r.x, al) : r.x; r.dy = g ? lerp(r.py, r.y, al) : r.y; }
   const sd = G.paused ? 0 : dt; if (sd) R.sam.update(sd, t);
   for (const r of sim.racers) {
-    const o = R.views.get(r.id), s = o.st, own = R.own(r), lag = own && t > 0 ? clamp(R.t - sim.t, 0, DT) : 0;
-    const rs = r.s + r.speed * lag * (t > 0 ? 1 : 0), rx = r.x + r.vx * lag; R.track.place(o.v.group, rs, rx, r.y); if (r.finished) hjem(R, r, o, sd);
+    const o = R.views.get(r.id), s = o.st, rs = r.ds;
+    R.track.place(o.v.group, rs, r.dx, r.dy); if (r.finished) hjem(R, r, o, sd);
     if (r.air > 0.3) o.v.group.rotation.x *= 0.5; o.v.group.rotation.y -= r.steer * 0.16;
     s.speed = r.speed; s.steer = r.steer; s.y = r.y; s.air = r.air; s.vy = r.vy; s.grounded = r.grounded; s.duck = r.duck; s.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; s.stun = clamp(r.stunT / 1.05, 0, 1);
     s.frozen = r.frozenT > 0; s.boost = r.boostT > 0; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished && o.k > 0.7 ? (r.place <= 3 ? 1 : 0) : 0; if (r.finished) { s.speed = r.speed * (1 - (o.k || 0)) ** 2; s.steer = 0; }
@@ -277,7 +279,7 @@ function raceFrame(dt, now) {
     o.pos.copy(o.v.group.position); const h = R.track.heading(rs); o.dir.set(Math.sin(h), 0, -Math.cos(h)); s.grounded = r.grounded; R.fx.trail(r.id, o.pos, o.dir, s);
   }
   for (let i = 0; i < R.cams.length; i++) camera(R, i, Math.max(sd, 0.0001));
-  R.world.update(sd, Math.max(0, t), R.cams); R.ev.update(Math.max(0, sim.t), sd, R.focusS); R.iv.sync(sim.items, sim.t, sd);
+  R.world.update(sd, Math.max(0, t), R.cams); R.ev.update(Math.max(0, sim.t - DT * (1 - al)), sd, R.focusS); R.iv.sync(sim.items, sim.t, sd);
   // HUD
   const L = R.track.finish; let last = false;
   for (let i = 0; i < R.locals.length; i++) {
@@ -411,7 +413,8 @@ function resize() {
 addEventListener('resize', resize); resize();
 let lastT = performance.now(), slow = 0, fast = 0;
 function frame(now) {
-  requestAnimationFrame(frame); now = performance.now(); const raw = (now - lastT) / 1000, dt = Math.min(raw, 0.05); lastT = now;
+  requestAnimationFrame(frame); { const p = performance.now(); if (!(Math.abs(p - now) < 60)) now = p; } // skærmens eget ur er jævnt; performance.now() er det ikke
+  const raw = (now - lastT) / 1000, dt = Math.min(raw, 0.05); lastT = now;
   if (G.mode === 'race' && raw < 0.2 && !Q.has('fixed')) { slow = raw > 0.022 ? slow + raw : Math.max(0, slow - raw * 1.5); if (slow > 1.6 && pr > 0.9) { pr = Math.max(0.9, pr * 0.82); slow = 0; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); } }
   if (G.mode === 'race' && G.race) raceFrame(dt, now); else if (G.mode === 'menu') menuFrame(dt, now);
 }

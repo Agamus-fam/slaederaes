@@ -312,7 +312,7 @@ const hak = new THREE.Vector3();
 function behind(R, i) {
   const me = R.locals[i]; if (me.finished || R.t < 1) return null; let b = null, bd = 45;
   for (const r of R.sim.racers) { const d = me.s - r.s; if (r === me || r.finished || r.away || d < 1 || d > bd) continue; const o = R.views.get(r.id); hak.copy(o.v.group.position).project(R.cams[i]); if (d < 14 && hak.z < 1 && hak.y > -1.02 && Math.abs(hak.x) < 1) continue; bd = d; b = r; }
-  if (!b) return null; const o = R.bag[i]; o.char = b.char; o.color = b.color; o.name = b.name; o.d = bd; o.x = clamp(0.5 + (b.x - me.x) * 0.03, 0.42, 0.58); return o;
+  if (!b) return null; const o = R.bag[i]; o.char = b.char; o.color = b.color; o.name = b.name; o.d = bd; o.x = clamp(0.5 + (b.x - me.x) * 0.03, 0.28, 0.42); return o;
 }
 function render(scene, cams, views) {
   const W = innerWidth, H = innerHeight; renderer.setScissorTest(views.length > 1);

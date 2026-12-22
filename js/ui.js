@@ -354,7 +354,7 @@ export function createUI(root, handlers = {}) {
     const W = root.clientWidth || innerWidth, H = root.clientHeight || innerHeight;
     for (const h of huds) {
       const r = h.v.rect, w = r.w * W, hh = r.h * H, k = clamp(Math.sqrt(w * hh) / 574, 0.6, 1.35);
-      h.root.style.setProperty('--k', k.toFixed(3)); h.k = k; h.trackH = h.track.clientHeight || 1; h.last.pp = -1; h.dots.forEach((d) => { d.y = -1; });
+      h.root.style.setProperty('--k', k.toFixed(3)); h.root.style.setProperty('--b', Math.round(clamp(Math.min(w * 0.255, hh * 0.25), 56, 150)) + 'px'); h.root.style.setProperty('--l', Math.round(hh * (hh > 600 ? 0.085 : 0.035)) + 'px'); h.k = k; h.trackH = h.track.clientHeight || 1; h.last.pp = -1; h.dots.forEach((d) => { d.y = -1; });
     }
   }
   function placeHud(h, v, i, many) {

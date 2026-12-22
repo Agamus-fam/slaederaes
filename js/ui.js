@@ -405,7 +405,7 @@ export function createUI(root, handlers = {}) {
     const me = h.mig ||= { e: h.me, y: null, v: null, d: 0 }; h.dots.forEach((t, k) => { t.d = ((o[k].p || 0) - P) * len; });
     // forrest først. To der kører side om side, bytter først plads, når den ene er tydeligt foran
     const R = h.orden ||= [me, ...h.dots].sort((a, b) => b.d - a.d); for (let n = 0; n < R.length; n++) for (let k = 1; k < R.length; k++) if (R[k].d > R[k - 1].d + 1.1) { const t = R[k]; R[k] = R[k - 1]; R[k - 1] = t; }
-    const S = h.maal, gab = (a, b) => S * (a === me || b === me ? 1.2 : 1.02), luft = (a, b) => S * 0.7 * Math.min(1, Math.abs(a.d - b.d) / 40), m = R.indexOf(me); me.m = H * (1 - P);
+    const S = h.maal, gab = (a, b) => S * (a === me || b === me ? 1.2 : 1.02), luft = (a, b) => S * 1.2 * Math.min(1, Math.abs(a.d - b.d) / 45), m = R.indexOf(me); me.m = H * (1 - P);
     for (let k = m - 1; k >= 0; k--) R[k].m = R[k + 1].m - gab(R[k], R[k + 1]) - luft(R[k], R[k + 1]);
     for (let k = m + 1; k < R.length; k++) R[k].m = R[k - 1].m + gab(R[k], R[k - 1]) + luft(R[k], R[k - 1]);
     // hold hele rækken på linjen: klem først luften ud, og flyt så resten

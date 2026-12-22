@@ -14,6 +14,7 @@ export function makeRacer(o) {
     ai: { x: 0, next: 0, jump: false, duck: 0, itemAt: 0 }, ...o };
 }
 
+const PACE = [1.0, 1.02, 1.04]; // computernes egen fart ved rolig, frisk og vild
 export class Sim {
   /** emit(kind, racer, data): hændelser til lyd, effekter og netværk */
   constructor(track, entities, seed, emit, level = 1) {
@@ -54,7 +55,7 @@ export class Sim {
       target *= 0.93 + r.skill * 0.05; target *= this.pack(r, t);
     } else target *= 1 + behind * (r.helper ? 0.12 : 0.07);
     if (this.slip(r)) target += 1.2;
-    if (r.gooseT > 0) target *= 0.88;
+    if (r.gooseT > 0) target *= r.helper ? 0.86 : 0.78;
     target *= this.pace; let k = 1.1;
     if (r.nitroT > 0) { target += 14 * this.pace; k = 6.5; } else if (r.boostT > 0) { target += 9 * this.pace; k = 4.5; }
     if (star) { target = 36 * this.pace; k = 5; }
@@ -126,15 +127,17 @@ export class Sim {
 
   slip(r) { for (const o of this.racers) if (o !== r) { const d = o.s - r.s; if (d > 2.5 && d < 9 && Math.abs(o.x - r.x) < 1.2) return true; } return false; }
 
-  /** Computerne kører sammen med et menneske: foran og bagved på skift, så man altid har selskab, og det afgøres til sidst. */
+  /** Hver computer kører sit eget løb med sin egen fart. Kører man godt, kører man fra dem. Kun hvis nogen er ved at forsvinde, giver feltet lidt efter. */
   pack(r, t) {
     const H = this.racers.filter((o) => o.kind !== 'bot'); if (!H.length) return 1; const q = r.seed || 1, h = H[q % H.length]; if (h.finished || r.finished) return 1;
-    const i = this.racers.filter((o) => o.kind === 'bot').indexOf(r), base = [4, -5, 7, -8, 11, -11, 0][i % 7], w = 0.17 + (q % 5) * 0.03;
-    let want = base * 0.75 + Math.sin(t * w + i * 2.1 + (q % 7)) * (4.5 + (q % 3)); // bytter plads undervejs
-    // de sidste 300 m er elastikken næsten væk: nu er det kørslen, pebernødderne og modet der afgør det
-    const d = r.s - h.s, k = clamp((300 - (this.track.finish - h.s)) / 90, 0, 1); want *= 1 - k * 0.6;
-    const fri = 1.005 + (r.skill - 0.5) * 0.03 + [-0.03, 0, 0.018][this.level] - clamp(d / 170, -0.12, 0.06), bundet = 1 + clamp((want - d) / 34, -0.3, 0.26);
-    return lerp(bundet, fri, k);
+    const B = this.racers.filter((o) => o.kind === 'bot'), i = B.indexOf(r), d = r.s - h.s; // d: hvor langt computeren er foran mennesket
+    const form = Math.sin(t * (0.16 + (q % 5) * 0.025) + i * 2.1 + (q % 7)) * 0.03; // gode og dårlige stræk, så der byttes plads
+    const fart = PACE[this.level] + [0, -0.018, -0.008, -0.03, -0.014, -0.036, -0.024][i % 7] + (r.skill - 0.5) * 0.02 - (h.helper ? 0.055 : 0) + form;
+    const vent = clamp((d - (h.helper ? 2 : 10) - (i % 3) * 4) / 110, 0, h.helper ? 0.25 : 0.16); // for langt foran: vent lidt på den bagved
+    const hent = clamp((-d - (B.length > 1 ? 24 : 15) - (i % 4) * 5) / 150, 0, 0.13); // en føring er til at mærke, men de slipper ikke helt
+    // på skift sætter én af dem et angreb ind på den, der fører: føringen skal forsvares, men aldrig mod alle på én gang
+    const angreb = t > 14 && t % 21 < 9 && Math.floor(t / 21) % B.length === i && d < 2 ? clamp((4 - d) / 200, 0, 0.12) : 0;
+    return fart - vent + Math.max(hent, angreb);
   }
   first(s) { let a = 0, b = this.ents.length; while (a < b) { const m = (a + b) >> 1; if (this.ents[m].s < s) a = m + 1; else b = m; } return a; }
 
@@ -179,6 +182,8 @@ export class Sim {
   // ---- genstande
   pickItem(r) {
     const n = Math.max(2, this.racers.length), p = (r.place - 1) / (n - 1), q = Math.random();
+    // et menneske, der ligger bagefter, får noget at hive den forreste ned med: gåsen, når der er langt, ellers snebolden
+    if (r.kind !== 'bot' && r.place > 1 && !this.order[0].finished) { const langt = this.order[0].s - r.s > 30; if (q < 0.62) return langt ? 'gaas' : q < 0.44 ? 'snebold' : 'gaas'; return q < 0.8 ? 'nordlys' : 'kakao'; }
     if (this.level === 0) return q < 0.34 ? 'kakao' : q < 0.58 ? 'troje' : q < 0.72 || r.kind === 'bot' ? (p > 0.4 ? 'nordlys' : 'kakao') : 'snebold'; // rolig: næsten kun gaver der hjælper
     if (p < 0.15) return q < 0.4 ? 'is' : q < 0.75 ? 'troje' : 'kakao';
     if (p < 0.6) return q < 0.34 ? 'snebold' : q < 0.62 ? 'kakao' : q < 0.78 ? 'troje' : q < 0.92 ? 'is' : 'gaas';
@@ -261,7 +266,7 @@ export class Sim {
     if (auto) {
       o.steer = as;
       o.jump = o.jump || a.jump; o.duck = o.duck || a.duck > t;
-      if (r.kind === 'bot' && r.tank >= 1) { if (!a.nitroAt) a.nitroAt = t + 1 + this.rand() * 6; if (t > a.nitroAt && r.grounded) { o.nitro = true; a.nitroAt = 0; } }
+      if (r.kind === 'bot' && r.tank >= 1) { if (!a.nitroAt) a.nitroAt = t + 1 + this.rand() * 6; if (t > a.nitroAt && r.grounded && (r.place > 1 || t > a.nitroAt + 9)) { o.nitro = true; a.nitroAt = 0; } }
       if ((r.kind === 'bot' || r.auto) && r.item) { if (!a.itemAt) a.itemAt = t + 1 + this.rand() * 4; if (t > a.itemAt) { o.item = true; a.itemAt = 0; } }
       if ((r.kind === 'bot' || r.auto) && r.flying && r.trickT <= 0 && r.tricks < 1 && r.vy > 0 && r.vy < 5 && r.skill > 0.45) o.jump = true;
     } else {

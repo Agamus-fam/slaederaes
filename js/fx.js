@@ -140,6 +140,7 @@ export function createFx(scene, quality = 'high') {
       P(type, add, cc, p.x + Math.cos(a) * rad * q, p.y + lift + R(0.2), p.z + Math.sin(a) * rad * q, Math.cos(a) * h, U(0.35, 1) * up, Math.sin(a) * h, life * U(0.7, 1.25), s0 * U(0.7, 1.3), s1 * U(0.7, 1.3), drag, grav, R(spin)); }
   }
   const BURST = {
+    fri(p) { pop(16, T.PUF, 0, HVID, p, 5, 5, 0.8, 0.5, 1.5, 2.4, 7, 2); pop(26, T.BLOED, 0, KLUMP, p, 8, 8, 0.9, 0.3, 0.14, 0.8, 15); },
     sne(p, c) { pop(16, T.PUF, 0, c || HVID, p, 5, 4.5, 0.75, 0.35, 1.3, 2.6, 7, 2); pop(14, T.BLOED, 0, KLUMP, p, 6, 7, 0.8, 0.16, 0.08, 1, 14); },
     crash(p, c) { pop(18, T.PUF, 0, HVID, p, 6, 5, 0.85, 0.5, 1.7, 2.4, 6, 2); pop(18, T.BLOED, 0, KLUMP, p, 7, 8, 0.9, 0.2, 0.1, 0.9, 15); pop(9, T.GNIST, 0, c || GULD, p, 5, 6, 1.0, 0.65, 0.4, 2.2, 2, 5, 1); P(T.RING, 0, HIMMEL, p.x, p.y + 0.8, p.z, 0, 0, 0, 0.35, 0.6, 4.2, 1, 0); },
     gave(p, c) { P(T.BLOED, 1, c || GULD, p.x, p.y + 1, p.z, 0, 0, 0, 0.35, 1.5, 4.5, 1, 0); P(T.RING, 1, c || GULD, p.x, p.y + 1, p.z, 0, 0, 0, 0.45, 0.8, 4.6, 1, 0);

@@ -209,7 +209,8 @@ function onSim(kind, r, d) {
     case 'brug': S(d.k); break;
     case 'overhal': break; // lyden følger det viste tal, se raceFrame
     case 'maal':
-      B('konfetti'); if (loc) { audio.sfx('maal'); ui.message(r.view, r.place + '. plads!', 'maal'); if (G.room) G.room.finish(r.time); } break;
+      for (const [d, x] of [[9, -2.2], [13, 2.2]]) if (near) R.fx.burst('konfetti', R.track.toWorld(r.s + d, r.x + x, 0.4, tmp)); // foran slæden, så man selv kører gennem den
+      if (loc) { audio.sfx('maal'); ui.message(r.view, r.place + '. plads!', 'maal'); if (G.room) G.room.finish(r.time); } break;
   }
   if (G.room && R.own(r) && kind === 'brug') G.room.event(d);
 }
@@ -275,11 +276,12 @@ function raceFrame(dt, now) {
     if (r.air > 0.3) o.v.group.rotation.x *= 0.5; o.v.group.rotation.y -= r.steer * 0.16;
     s.speed = r.speed; s.steer = r.steer; s.y = r.y; s.air = r.air; s.vy = r.vy; s.grounded = r.grounded; s.duck = r.duck; s.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; s.stun = clamp(r.stunT / 1.05, 0, 1);
     s.frozen = r.frozenT > 0; s.boost = r.boostT > 0; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished && o.k > 0.7 ? (r.place <= 3 ? 1 : 0) : 0; if (r.finished) { s.speed = r.speed * (1 - (o.k || 0)) ** 2; s.steer = 0; }
+    if (o.is && !s.frozen) { const p = tmp.copy(o.v.group.position); p.y += 0.7; R.fx.burst('fri', p); } o.is = s.frozen; // sneen ryger af, når man er fri igen
     o.v.update(sd, s);
     o.pos.copy(o.v.group.position); const h = R.track.heading(rs); o.dir.set(Math.sin(h), 0, -Math.cos(h)); s.grounded = r.grounded; R.fx.trail(r.id, o.pos, o.dir, s);
   }
   for (let i = 0; i < R.cams.length; i++) camera(R, i, Math.max(sd, 0.0001));
-  R.world.update(sd, Math.max(0, t), R.cams); R.ev.update(Math.max(0, sim.t - DT * (1 - al)), sd, R.focusS); R.iv.sync(sim.items, sim.t, sd);
+  R.world.update(sd, Math.max(0, t), R.cams); R.ev.update(Math.max(0, sim.t - DT * (1 - al)), sd, R.focusS); R.iv.sync(sim.items, sim.t, sd); R.fx.update(sd, R.focus);
   // HUD
   const L = R.track.finish; let last = false;
   for (let i = 0; i < R.locals.length; i++) {

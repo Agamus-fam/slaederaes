@@ -12,7 +12,7 @@ export function makeSamvaer(racers, views, locals, ui, finish, sidst) { // sidst
   let say = 0, next = 3.2, last = '', near = false; const passes = new Map();
   const pick = (l) => { let t; do t = l[(Math.random() * l.length) | 0]; while (t === last && l.length > 1); return (last = t); };
   function speak(me, r, list, t) { // kun computerens figurer taler, så ingen får lagt ord i munden
-    if (r.kind !== 'bot' || me.finished || (me.s > finish - 45) || t < next || racers.length < 2) return; if (ui.bubble?.(me.view, { name: r.name, char: r.char, text: pick(list) })) { next = t + 7.5; say++; M.get(r.id).wave = 1.5; }
+    if (r.kind !== 'bot' || me.finished || (me.s > finish - 45) || t < next || racers.length < 2) return; if (ui.bubble?.(me.view, { name: r.name, char: r.char, text: pick(list) })) { next = t + 13; say++; M.get(r.id).wave = 1.5; }
   }
   /** Figurerne husker forrige løb */
   const hilsen = () => { if (!sidst) return null; const v = racers.find((q) => q.kind === 'bot' && q.name === sidst.navn); if (v) return [v, ['Jeg vandt sidst!', 'Kan du slå mig nu?', 'Jeg vinder igen!']]; return sidst.mig ? [racers.find((q) => q.kind === 'bot'), ['Nu vil jeg have revanche!', 'Du vandt sidst, nu er det min tur!']] : null; };

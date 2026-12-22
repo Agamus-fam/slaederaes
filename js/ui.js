@@ -398,7 +398,7 @@ export function createUI(root, handlers = {}) {
   function raekke(h, d) {
     const now = performance.now(), dt = clamp((now - (h.rt || 0)) / 1000, 0, 0.1), H = h.trackH, len = d.len || 1960, P = clamp(d.progress || 0, 0, 1), o = (d.others || []).filter((q) => !q.me); h.rt = now;
     if (h.dots.length !== o.length || h.dots.some((t, k) => t.c !== o[k].color || t.id !== o[k].char)) {
-      h.dots.forEach((t) => t.e.remove()); h.dots = o.map((q, k) => { const e = el('div.prik' + (q.ghost ? '.sky' : ''), { css: { '--pc': okColor(q.color, k) } }, q.char && face(q.char)); h.track.insertBefore(e, h.me); return { e, y: null, v: null, c: q.color, id: q.char, d: 0 }; });
+      h.dots.forEach((t) => t.e.remove()); h.dots = o.map((q, k) => { const e = el('div.prik' + (q.ghost ? '.sky' : ''), { css: { '--pc': okColor(q.color, k) } }, q.char && face(q.char)); h.track.insertBefore(e, h.me); return { e, y: null, v: null, c: q.color, id: q.char, d: 0, k: d.others.indexOf(q) }; });
       h.orden = null; h.maal = 0;
     }
     if (d.char && h.meC !== d.char) { h.meC = d.char; h.me.replaceChildren(face(d.char)); }
@@ -455,6 +455,8 @@ export function createUI(root, handlers = {}) {
   }
   /** Jeg ramte den, der kører bag mig: ansigtet i bunden ryster */
   function bagRamt(i) { const h = huds[i]; if (h?.bagK) { h.bag.classList.remove('ramt'); void h.bag.offsetWidth; h.bag.classList.add('ramt'); later(() => h.bag.classList.remove('ramt'), 1000); } }
+  /** Racer nummer k blev ramt: ansigtet på banelinjen ryster */
+  function ramt(i, k) { const h = huds[i], e = h && (h.dots.find((t) => t.k === k)?.e || h.me); if (e) { replay(e, 'ramt'); later(() => e.classList.remove('ramt'), 800); } }
   /** Lille taleboble med portræt. Én ad gangen, og aldrig oven i en besked */
   function bubble(i, o) {
     const h = huds[i], t = performance.now(); if (!h || !o || !o.text || t < h.bobEnd || t < h.msgNext - 700) return false; h.bobEnd = t + 1700; clearTimeout(h.msgT); h.msg.className = 'msg';
@@ -483,7 +485,7 @@ export function createUI(root, handlers = {}) {
   listen(window, 'resize', sizeHud); listen(window, 'orientationchange', () => later(sizeHud, 250));
 
   return {
-    show, hudInit, hudLayout, hud, countdown, message, kold, bagRamt, hint, bubble, behind, lesson, family, savedPlayers, savedOpts, savedCourse: lbane, setMuted: (b) => setMuted(b, true), get muted() { return muted; }, get screen() { return cur; }, get paused() { return !!paused; },
+    show, hudInit, hudLayout, hud, countdown, message, kold, bagRamt, hint, bubble, ramt, behind, lesson, family, savedPlayers, savedOpts, savedCourse: lbane, setMuted: (b) => setMuted(b, true), get muted() { return muted; }, get screen() { return cur; }, get paused() { return !!paused; },
     pause: (b) => setPaused(b, true), pauseNow: () => { if (huds.length && cur === 'none' && !paused) setPaused(true); }, hudClear: clearHud, help: openHelp,
     dispose() { disposed = true; off.forEach((f) => f()); timers.forEach(clearTimeout); clearHud(); closeHelp(); if (layer) layer.remove(); },
   };

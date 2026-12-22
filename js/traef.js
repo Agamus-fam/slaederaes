@@ -1,4 +1,4 @@
-// Tegneseriemærker: hvem blev ramt, af hvad, og hvem rammer min snebold? Altid store nok til at ses, også langt væk.
+// Tegneseriemærker: hvem blev ramt, af hvad, og hvem rammer min snebold? Små og korte, så løbet er i fokus (brugeren 2026-12-22: behold dem, men mindre).
 import * as THREE from 'three';
 import { icon } from './icons.js';
 import { clamp } from './defs.js';
@@ -34,8 +34,8 @@ export function createTraef(scene, antal) {
     /** Kaldes lige før hvert udsnit tegnes: størrelsen på skærmen er næsten den samme på alle afstande */
     kamera(i, cam) {
       const h = Math.tan(cam.fov * Math.PI / 360) * 2, smal = clamp(cam.aspect / 0.75, 0.6, 1);
-      for (const p of pops) { const u = p.t / 1.15; p.s.visible = u < 1 && !!p.at; if (!p.s.visible) continue; tmp.copy(p.at.position); const d = Math.max(4, tmp.distanceTo(cam.position)), pop = u < 0.16 ? u / 0.16 * 1.25 : 1 + 0.25 * Math.max(0, 1 - (u - 0.16) * 8), z = Math.min(d * h * (0.15 + 0.12 * clamp((d - 9) / 16, 0, 1)) * smal, 12) * pop; tmp.y += 1.9 + z * 0.3 + u * 0.7; p.s.position.copy(tmp); p.s.scale.set(z * 1.25, z, 1); p.s.material.opacity = clamp((1 - u) * 5, 0, 1); }
-      sigter.forEach((q, k) => { q.s.visible = k === i && !!q.on; if (!q.s.visible) return; tmp.copy(q.on.position); const d = Math.max(4, tmp.distanceTo(cam.position)), z = Math.min(d * h * 0.125 * smal, 7) * (q.t < 0.2 ? 0.4 + q.t * 3 : 1 + Math.sin(q.t * 7) * 0.05); tmp.y += 2.5 + z * 0.6 + Math.abs(Math.sin(q.t * 5)) * z * 0.14; q.s.position.copy(tmp); q.s.scale.set(z * 0.83, z, 1); });
+      for (const p of pops) { const u = p.t / 0.8; p.s.visible = u < 1 && !!p.at; if (!p.s.visible) continue; tmp.copy(p.at.position); const d = Math.max(4, tmp.distanceTo(cam.position)), pop = u < 0.16 ? u / 0.16 * 1.25 : 1 + 0.25 * Math.max(0, 1 - (u - 0.16) * 8), z = Math.min(d * h * (0.07 + 0.035 * clamp((d - 9) / 16, 0, 1)) * smal, 6) * pop; tmp.y += 1.9 + z * 0.3 + u * 0.7; p.s.position.copy(tmp); p.s.scale.set(z * 1.25, z, 1); p.s.material.opacity = clamp((1 - u) * 5, 0, 1); }
+      sigter.forEach((q, k) => { q.s.visible = k === i && !!q.on; if (!q.s.visible) return; tmp.copy(q.on.position); const d = Math.max(4, tmp.distanceTo(cam.position)), z = Math.min(d * h * 0.072 * smal, 4) * Math.min(1, 0.4 + q.t * 3); tmp.y += 2.6 + z * 0.55; q.s.position.copy(tmp); q.s.scale.set(z * 0.83, z, 1); });
     },
     dispose() { for (const q of [...pops, ...sigter]) { scene.remove(q.s); q.s.material.dispose(); } for (const t of tex.values()) t.dispose(); },
   };

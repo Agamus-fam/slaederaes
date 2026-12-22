@@ -227,11 +227,12 @@ function brugt(R, r, d) {
   const o = R.views.get(r.id); if (d.k !== 'is') o.kast = 1; else R.fx.burst('sne', R.track.toWorld(r.s - 2.5, r.x, r.y + 0.3, tmp));
   if (d.k === 'gaas') { const m = R.locals.find((l) => l.id === d.to); if (m) { audio.sfx('gaas', { vol: 0.6 }); ui.message(m.view, 'Gåsen er på vej!', 'av', { char: r.char, k: 'gaas' }); } }
 }
-/** Nogen blev ramt: stort mærke over den ramte, og begge får at vide, hvem og hvad. Virker ens på hver sin telefon */
+/** Nogen blev ramt: et lille mærke over den ramte, slæden slår et vrid, ansigtet ryster på banelinjen, og begge får at vide, hvem og hvad. Virker ens på hver sin telefon */
 const RAMTE = { fryse: ['Du ramte ', ' ramte dig!'], glid: ['Din is fik ', ' lagde isen!'], gaasland: ['Gåsen fandt ', ' sendte gåsen!'], bump: ['Du væltede ', ' væltede dig!'] };
 function ramt(R, r, d) {
   const o = R.views.get(r.id), by = R.sim.racers.find((q) => q.id === d.by), kaster = by?.kind === 'local' && by !== r ? by : null, offer = r.kind === 'local'; if (!o) return;
-  const set = offer || kaster || R.locals.some((l) => Math.abs(l.s - r.s) < 45); if (set) { R.tm.vis(d.hv, o.v.group); if (d.it !== 'nordlys') R.fx.burst(d.it === 'gaas' ? 'fjerbold' : 'splat', R.track.toWorld(d.s, d.x, d.it === 'is' ? r.y + 0.3 : d.y + 0.7, tmp)); }
+  const set = offer || kaster || R.locals.some((l) => Math.abs(l.s - r.s) < 45); if (set) { R.tm.vis(d.hv, o.v.group); o.skub = d.x > r.x ? -1.6 : 1.6; if (d.it !== 'nordlys') R.fx.burst(d.it === 'gaas' ? 'fjerbold' : 'splat', R.track.toWorld(d.s, d.x, d.it === 'is' ? r.y + 0.3 : d.y + 0.7, tmp)); }
+  if (RAMTE[d.hv]) for (const l of R.locals) ui.ramt(l.view, R.sim.racers.indexOf(r));
   const T = RAMTE[d.hv], ikon = d.it === 'nordlys' ? 'nordlys' : d.it;
   if (kaster) { audio.sfx('traf'); if (T) R.sam.ramte(by.id, r.id); if (T && r.s < kaster.s) ui.bagRamt(kaster.view); ui.message(kaster.view, T ? T[0] + r.name + '!' : d.hv === 'skjoldvaek' ? r.name + ' havde trøje på!' : r.name + ' slap fri!', T ? 'godt' : 'info', { char: r.char, k: ikon }); }
   if (offer) { if (!kaster) audio.sfx('traf'); if (d.hv === 'glid') ui.kold(r.view, 'is'); if (T) ui.message(r.view, by === r ? 'Hov, din egen is!' : by ? by.name + T[1] : 'Du blev ramt!', 'av', { char: by && by !== r ? by.char : '', k: ikon }); else if (d.hv === 'skjoldvaek') ui.message(r.view, 'Trøjen reddede dig!', 'godt', { k: 'troje' }); }
@@ -333,7 +334,7 @@ function clearView(R, i) {
 /** Hvem er lige bag mig, men uden for billedet? Vises som et lille ansigt i bunden */
 const hak = new THREE.Vector3();
 function behind(R, i) {
-  const me = R.locals[i]; if (me.finished || R.t < 1) return null; let b = null, bd = 45;
+  const me = R.locals[i]; if (me.finished || R.t < 1) return null; let b = null, bd = 14; /* længere væk ses de på banelinjen */
   for (const r of R.sim.racers) { const d = me.s - r.s; if (r === me || r.finished || r.away || d < 1 || d > bd) continue; const o = R.views.get(r.id); hak.copy(o.v.group.position); hak.y += 1.3; hak.project(R.cams[i]); if (d < 16 && hak.z < 1 && hak.y > -1.02 && Math.abs(hak.x) < 1) continue; bd = d; b = r; }
   if (!b) return null; const o = R.bag[i]; o.char = b.char; o.color = b.color; o.name = b.name; o.d = bd; o.x = clamp(0.5 + (b.x - me.x) * 0.03, 0.28, 0.42); return o;
 }

@@ -39,7 +39,7 @@ const ui = createUI(document.getElementById('ui'), {
   onTitle: toTitle, onMenu() { if (G.race?.lesson) store('ovet', 1); toTitle(); }, // stopper man øvebakken, bliver man ikke sendt tilbage på den
   onQuick() { G.kind = 'solo'; G.face = false; G.players = ui.savedPlayers(1); if (!store('ovet')) return practice(); start(); },
   onFigure() { G.kind = 'solo'; G.figur = true; setup(1); }, onPersonDone() { G.kind = 'solo'; G.players = ui.savedPlayers(1); start(); }, onStart() { start(); },
-  onPractice() { practice(); }, onPracticeSkip() { practiceDone(); }, onPracticeDone() { practiceDone(); },
+  onPractice() { practice(); }, onPracticeSkip() { practiceDone(true); }, onPracticeDone() { practiceDone(); },
   onLocal(n, face) { G.kind = 'local'; G.face = !!face; setup(n); },
   onOnline() { G.kind = 'online'; G.face = false; G.players = ui.savedPlayers(1); online(); }, // figuren skiftes med blyanten på holdet
   onSound(n) { audio.sfx(n); },
@@ -122,7 +122,7 @@ function practice() {
 }
 /** Kør med det, der er valgt på fliserne */
 function start() { const id = ui.savedCourse(); G.cup = id === 'cup' ? { i: 0, pts: new Map() } : null; startLocal(id === 'cup' ? COURSES[0].id : id); }
-function practiceDone() { store('ovet', 1); endRace(); G.mode = 'menu'; G.kind = 'solo'; ensureStage(); input.setViews([]); audio.music('menu'); audio.slide(0, 0, false); if (ui.family().length) { G.players = ui.savedPlayers(1); start(); } else ui.show('person', { first: true }); }
+function practiceDone(videre) { store('ovet', 1); endRace(); G.mode = 'menu'; G.kind = 'solo'; ensureStage(); input.setViews([]); audio.music('menu'); audio.slide(0, 0, false); if (videre || ui.family().length) { G.players = ui.savedPlayers(1); start(); } else ui.show('person', { first: true }); }
 function beginRace(list, seed, startAt, level) {
   loading.style.display = 'grid'; ui.show('none');
   setTimeout(() => {
@@ -224,13 +224,15 @@ const TOUCH = matchMedia('(pointer: coarse)').matches;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function camera(R, i, dt) {
   const r = R.locals[i], c = R.cams[i], u = c.userData, v = G.views[i].rect, asp = (innerWidth * v.w) / (innerHeight * v.h), tall = clamp((1.1 - asp) / 0.65, 0, 1), wide = clamp((asp - 1.6) / 2, 0, 1);
-  const T = R.track; u.x = damp(u.x, r.dx * 0.84, 6, dt); u.y = damp(u.y, r.dy, r.dy < u.y ? 7 : 5, dt); u.boost = damp(u.boost || 0, r.boostT > 0 || r.starT > 0 ? 1 : 0, 4, dt);
+  const T = R.track; u.x = damp(u.x, r.dx * (u.f ?? 0.6), 20, dt); u.y = damp(u.y, r.dy, r.dy < u.y ? 7 : 5, dt); u.boost = damp(u.boost || 0, r.boostT > 0 || r.starT > 0 ? 1 : 0, 4, dt);
   const intro = R.t < 0 ? clamp(-R.t / 3.6, 0, 1) : 0, maal = 1 - (R.tempo ?? 1), back = 7.6 + tall * 1.7 - wide * 0.6 + u.boost * 0.9 + intro * 5 - maal * 1.6, up = 3.9 + tall * 0.95 - wide * 0.4 + intro * 3 - maal * 1.1;
   if (r.finished) { // hjemme: følg slæden ind, og kreds så roligt om bålet, hvor alle samles
     const F = R.world.home.fire, g = R.views.get(r.id).v.group.position; u.orbit = Math.min(u.orbit + dt, 40); const e = clamp((u.orbit - 1.1) / 2.8, 0, 1), k = e * e * (3 - 2 * e), a = (0.34 - tall * 0.3) * k + Math.sin(u.orbit * 0.25) * 0.1 * k, h = T.heading(F.s), d = 11.5 + tall * 4.5;
     if (!u.off) { u.off = c.position.clone().sub(g); u.at0 = T.toWorld(r.ds + 10, r.dx, r.dy + 1.5, new THREE.Vector3()).sub(g); u.to = new THREE.Vector3(); u.see = new THREE.Vector3(); }
-    T.toWorld(F.s, F.x, 0, tmp); u.to.set(tmp.x - Math.sin(h - a) * d, tmp.y + 5 + tall * 1.4, tmp.z + Math.cos(h - a) * d); tmp.y += 1.1; u.see.copy(g).add(u.at0); tmp.lerpVectors(u.see, tmp.clone(), k); u.see.copy(g).add(u.off); c.position.lerpVectors(u.see, u.to, k); }
-  else { T.toWorld(r.ds - back, u.x, u.y + up, c.position); T.toWorld(r.ds + 10, u.x * 0.8 + r.dx * 0.12, u.y * 0.8 + 0.7 + tall * 1.3, tmp); }
+    const mig = R.world.home.seats[R.views.get(r.id).seat % R.world.home.seats.length], mx = mig ? lerp(F.x, mig.x, 0.35 + tall * 0.25) : F.x; T.toWorld(F.s, mx, 0, tmp); u.to.set(tmp.x - Math.sin(h - a) * d, tmp.y + 5 + tall * 1.4, tmp.z + Math.cos(h - a) * d); tmp.y += 1.1; u.see.copy(g).add(u.at0); tmp.lerpVectors(u.see, tmp.clone(), k); u.see.copy(g).add(u.off); c.position.lerpVectors(u.see, u.to, k); }
+  else { T.toWorld(r.ds - back, u.x, u.y + up, c.position); T.toWorld(r.ds + 10, u.x, u.y * 0.8 + 0.7 + tall * 1.3, tmp);
+    // hvor meget af vejen ses ved slæden? Kameraet følger kun så meget med, at yderkanten kan være der. Resten af flytningen ses på skærmen, lige under fingeren
+    u.vis = Math.tan(c.fov * Math.PI / 360) * Math.hypot(back, up) * asp; u.f = damp(u.f ?? 0.6, clamp(1 - (u.vis - 0.95) / Math.max(2, T.halfWidth(r.ds) - 0.95), 0.3, 0.8), 1.5, dt); }
   if (u.sh > 0 && !reduced) { u.sh = Math.max(0, u.sh - dt); c.position.x += Math.sin(R.t * 71) * u.sh * 0.5; c.position.y += Math.sin(R.t * 93) * u.sh * 0.4; }
   c.up.set(0, 1, 0); c.lookAt(tmp); if (!reduced) c.rotateZ(-r.steer * 0.018); if (G.views[i].rotated) c.rotateZ(Math.PI);
   const f = 64 + tall * 11 - wide * 8 + (reduced ? 0 : u.boost * 9 + (u.fart = damp(u.fart || 0, clamp((r.speed - 16) / 12, 0, 1), 2.5, dt)) * 7); if (Math.abs(f - c.fov) > 0.05 || c.aspect !== asp) { c.fov = f; c.aspect = asp; c.updateProjectionMatrix(); }
@@ -245,11 +247,14 @@ function hjem(R, r, o, dt) {
   const x = lerp(o.x0, S.x, h1); T.place(g, s, x, Math.max(T.groundY(s, x, 0), o.y0 * q * q)); const e = k * k * k; let d = Math.atan2(Math.sin(S.yaw), Math.cos(S.yaw)); g.rotation.y += d * e; g.rotation.x *= 1 - e;
   if (was < 0.96 && k >= 0.96) { R.fx.burst('konfetti', seatPos.copy(g.position).setY(g.position.y + 1.4)); R.sam.jubel(); }
 }
-/** Slæden følger fingeren: en skærmbredde svarer til godt og vel vejens bredde. Slipper man, bliver man i sit spor. */
+/** Slæden følger fingeren på skærmen: flyttes fingeren en centimeter, flytter slæden sig lige så meget, og den bliver der. Slipper man, bliver man i sit spor. */
 function finger(R, i, a) {
   const r = R.locals[i], u = R.cams[i].userData, W = R.track.halfWidth(r.s) - 0.95; if (a.drag === null || a.drag === undefined) { u.dragId = 0; return null; }
-  if (a.edge) u.base += a.edge * 0.14; // fingeren er nået skærmkanten: slæden bliver ved helt ud
-  if (u.dragId !== a.dragId) { u.dragId = a.dragId; u.base = r.x; } const g = u.base + a.drag * (1 + Math.min(0.6, Math.abs(a.drag)) * 0.8) * R.track.halfWidth(8) * 1.95; const c = clamp(g, -W, W); u.base += c - g; return c;
+  if (u.dragId !== a.dragId) { u.dragId = a.dragId; u.goal = r.x; u.drag = 0; }
+  u.goal += (a.drag - u.drag) * 2.2 * (u.vis || 4) / (1 - (u.f ?? 0.6)) + a.edge * 0.14; u.drag = a.drag; // ved skærmkanten bliver slæden ved helt ud
+  if (r.stunT > 0 || r.frozenT > 0 || r.hit) u.goal = r.x; // væltet: begynd forfra, hvor slæden er, så den ikke rykkes tilbage bagefter
+  else if (Math.abs(r.vx) < 0.4 && Math.abs(u.goal - r.x) > 0.8) u.goal += (r.x - u.goal) * 0.2; // noget står i vejen: spænd ikke op til et ryk
+  return (u.goal = clamp(u.goal, -W, W));
 }
 function raceFrame(dt, now) {
   const R = G.race, sim = R.sim, prev = R.t; if (R.lesson && !G.paused) R.startAt += dt * 1000 * (1 - R.lesson.speed(sim.racers[0], R.t, dt)); // tiden venter på den der lærer
@@ -296,9 +301,9 @@ function raceFrame(dt, now) {
   if (!R.results && R.locals.every((r) => r.finished)) { R.over += dt; if (R.lesson) { if (R.over > 3.6 && !R.results) { R.results = true; store('ovet', 1); ui.lesson?.(0, null); ui.show('klar'); } } else if (R.over > 5.4) showResults(R); } else if (R.results && G.room && !R.final && now - R.lastRes > 900) showResults(R);
   render(R.scene, R.cams, G.views);
 }
-// Alle slæder ses altid. Kun hvis en flyver lige ind i kameraet, springes den over i netop det billede.
+// Alle slæder ses altid, men navneskilte helt tæt på kameraet dækker for vejen. Kun hvis en flyver lige ind i kameraet, springes den over i netop det billede.
 function clearView(R, i) {
-  const me = R.locals[i], c = R.cams[i].position; for (const r of R.sim.racers) { const g = R.views.get(r.id).v.group; g.visible = r === me || me.finished || g.position.distanceToSquared(c) > 3.5; }
+  const me = R.locals[i], c = R.cams[i].position; for (const r of R.sim.racers) { const g = R.views.get(r.id).v.group; const d2 = g.position.distanceToSquared(c); g.visible = r === me || me.finished || d2 > 3.5; const tag = R.views.get(r.id).v.labelSprite; if (tag) tag.visible = r !== me && (me.finished || d2 > 60); }
 }
 /** Hvem er lige bag mig, men uden for billedet? Vises som et lille ansigt i bunden */
 const hak = new THREE.Vector3();

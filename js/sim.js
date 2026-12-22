@@ -241,7 +241,7 @@ export class Sim {
     const o = this._c || (this._c = { steer: 0, jump: false, duck: false, item: false });
     o.steer = inp ? inp.steer : 0; o.jump = inp ? inp.jump : false; o.duck = inp ? inp.duck : false; o.item = inp ? inp.item : false;
     // fingeren peger på en plads på vejen, og slæden kører derhen og bliver der
-    if (inp && inp.goal !== null && inp.goal !== undefined) o.steer = clamp((inp.goal - r.x) * 0.62 - r.vx * 0.05, -1, 1);
+    if (inp && inp.goal !== null && inp.goal !== undefined) o.steer = clamp(r.vx / 11 + (inp.goal - r.x) * 0.2, -1, 1); // slæden drejer og læner sig, som den faktisk bevæger sig
     const auto = r.kind === 'bot' || r.auto, holds = inp && inp.goal !== null && inp.goal !== undefined; // en finger på skærmen bestemmer altid selv sporet
     if (!auto && !r.helper) { if (r.hints) this.plan(r, t); return o; }
     this.plan(r, t); const a = r.ai, as = clamp((a.x - r.x) * 0.55 - r.vx * 0.045, -1, 1);

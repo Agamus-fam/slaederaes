@@ -57,7 +57,7 @@ void main(){
   vec4 b=projectionMatrix*vec4(mv.xy,mv.z+min(size*0.55,dist*0.3),1.0); gl_Position.z=b.z/b.w*gl_Position.w; // blødere møde med jorden
   float fade=type==4.0||type==6.0||type==2.0||type==5.0 ? 1.0-smoothstep(0.7,1.0,u) : (1.0-u)*(1.0-u*0.4)*smoothstep(0.0,0.06,u);
   if(type==2.0) fade*=0.65+0.35*sin(age*22.0+aD.w*30.0);
-  float a=fade*smoothstep(1.2,3.6,dist)*fogK(dist);
+  float a=fade*smoothstep(2.5,7.0,dist)*fogK(dist);
   vCol=vec4(aC.rgb,a); vAdd=add*0.14;
   if(type==1.0) vShade=-1.0;
   vec2 cellv=vec2(mod(type,4.0),1.0-floor(type/4.0)); vUv=(cellv+mix(vec2(0.01),vec2(0.99),q+0.5))/vec2(4.0,2.0);

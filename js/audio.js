@@ -244,6 +244,7 @@ export const SFX = {
   klik: [0.35, 0.15, (p) => p.tone({ dur: 0.09, f: 620, f2: 760, amp: 0.8, dec: 0.02, att: 0.002 }).bell(0.005, 91, 0.15, 0.03)],
   vaelg: [0.45, 0.7, (p) => arp(p, [79, 84], 0, 0.075, 0.5, 0.14)],
   hop: [0.5, 0.35, (p) => p.tone({ dur: 0.24, f: 250, f2: 720, amp: 0.7, dec: 0.12, curve: 0.7, shape: 1 }).noise({ dur: 0.18, f: 900, f2: 2600, amp: 0.25, dec: 0.05 })],
+  stoed: [0.5, 0.3, (p) => p.tone({ dur: 0.12, f: 310, f2: 180, amp: 0.9, dec: 0.035, curve: 0.5, att: 0.001, shape: 1 }).tone({ t: 0.05, dur: 0.1, f: 430, f2: 300, amp: 0.45, dec: 0.025, att: 0.001, shape: 1 }).noise({ dur: 0.24, f: 2600, f2: 1100, q: 0.7, amp: 0.55, dec: 0.06 })], // træ mod træ og et drys sne
   land: [0.55, 0.35, (p) => p.tone({ dur: 0.2, f: 130, f2: 55, amp: 0.9, dec: 0.05, curve: 0.5 }).noise({ dur: 0.32, f: 1500, f2: 700, q: 0.7, amp: 0.7, dec: 0.07, grain: 0.35 })],
   duk: [0.4, 0.3, (p) => p.tone({ dur: 0.2, f: 520, f2: 210, amp: 0.45, dec: 0.09, shape: 1 }).noise({ dur: 0.26, f: 2200, f2: 600, amp: 0.5, att: 0.04, dec: 0.08 })],
   crash: [0.72, 0.95, (p) => { p.tone({ dur: 0.3, f: 170, f2: 48, amp: 1, dec: 0.07, curve: 0.5 }).noise({ dur: 0.35, f: 1100, f2: 400, q: 0.7, amp: 0.8, dec: 0.07 });

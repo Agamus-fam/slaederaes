@@ -441,7 +441,7 @@ export function createUI(root, handlers = {}) {
   function bagRamt(i) { const h = huds[i]; if (h?.bagK) { h.bag.classList.remove('ramt'); void h.bag.offsetWidth; h.bag.classList.add('ramt'); later(() => h.bag.classList.remove('ramt'), 1000); } }
   /** Lille taleboble med portræt. Én ad gangen, og aldrig oven i en besked */
   function bubble(i, o) {
-    const h = huds[i], t = performance.now(); if (!h || !o || !o.text || t < h.bobEnd || t < h.msgNext - 700) return false; h.bobEnd = t + 1700;
+    const h = huds[i], t = performance.now(); if (!h || !o || !o.text || t < h.bobEnd || t < h.msgNext - 700) return false; h.bobEnd = t + 1700; clearTimeout(h.msgT); h.msg.className = 'msg';
     h.bob.replaceChildren(el('div.bobi', null, face(o.char), el('div.bobt', null, o.name && el('b', null, cleanName(o.name)), el('span', null, cleanName(o.text, 48))))); h.bob.className = 'bob vis'; later(() => { h.bob.className = 'bob'; }, 1600); return true;
   }
   function hint(i, dir) {

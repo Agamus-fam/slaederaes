@@ -190,6 +190,7 @@ function onSim(kind, r, d) {
   const S = (n) => near && audio.sfx(n, { vol, pan: 0 }), B = (k, c) => near && R.fx.burst(k, p, c);
   switch (kind) {
     case 'hop': S('hop'); B('sne'); break;
+    case 'stoed': { const o = R.views.get(d.o.id), me = [r, d.o].find((q) => q.kind === 'local'); if (!o || !me) break; v.skub = -d.d; o.skub = d.d; audio.sfx('stoed'); R.fx.burst('stoed', R.track.toWorld((r.s + d.o.s) / 2 + 2, (r.x + d.o.x) / 2, Math.max(r.y, d.o.y) + 0.4, tmp)); for (const q of [r, d.o]) if (q.kind === 'local') shake(q, 0.14); break; }
     case 'land': S('land'); if (d.hard) B('land'); break;
     case 'duk': if (loc) S('duk'); break;
     case 'trick': S('trick'); B('stjerner'); if (loc) ui.message(r.view, 'Trick!', 'godt'); break;
@@ -303,7 +304,7 @@ function raceFrame(dt, now) {
     R.track.place(o.v.group, rs, r.dx, r.dy); if (r.finished) hjem(R, r, o, sd);
     if (r.air > 0.3) o.v.group.rotation.x *= 0.5; o.v.group.rotation.y -= r.steer * 0.16;
     s.speed = r.speed; s.steer = r.steer; s.y = r.y; s.air = r.air; s.vy = r.vy; s.grounded = r.grounded; s.duck = r.duck; s.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; s.stun = clamp(r.stunT / 1.05, 0, 1);
-    o.kast = Math.max(0, (o.kast || 0) - sd / 0.6); s.kast = o.kast; s.frozen = r.frozenT > 0; s.nitro = r.nitroT > 0; s.boost = r.boostT > 0 || s.nitro; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished && o.k > 0.7 ? (r.place <= 3 ? 1 : 0) : 0; if (r.finished) { s.speed = r.speed * (1 - (o.k || 0)) ** 2; s.steer = 0; }
+    o.kast = Math.max(0, (o.kast || 0) - sd / 0.6); s.kast = o.kast; o.skub = damp(o.skub || 0, 0, 5, sd); s.skub = o.skub; s.frozen = r.frozenT > 0; s.nitro = r.nitroT > 0; s.boost = r.boostT > 0 || s.nitro; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished && o.k > 0.7 ? (r.place <= 3 ? 1 : 0) : 0; if (r.finished) { s.speed = r.speed * (1 - (o.k || 0)) ** 2; s.steer = 0; }
     if (o.is && !s.frozen) { const p = tmp.copy(o.v.group.position); p.y += 0.7; R.fx.burst('fri', p); } o.is = s.frozen; // sneen ryger af, når man er fri igen
     o.v.update(sd, s);
     o.pos.copy(o.v.group.position); const h = R.track.heading(rs); o.dir.set(Math.sin(h), 0, -Math.cos(h)); s.grounded = r.grounded; R.fx.trail(r.id, o.pos, o.dir, s);
@@ -327,7 +328,7 @@ function raceFrame(dt, now) {
 }
 // Alle slæder ses altid, men navneskilte helt tæt på kameraet dækker for vejen. Kun hvis en flyver lige ind i kameraet, springes den over i netop det billede.
 function clearView(R, i) {
-  const me = R.locals[i], c = R.cams[i].position; for (const r of R.sim.racers) { const g = R.views.get(r.id).v.group; const d2 = g.position.distanceToSquared(c); g.visible = r === me || me.finished || d2 > 3.5; const tag = R.views.get(r.id).v.labelSprite; if (tag) tag.visible = r !== me && (me.finished || d2 > 60); }
+  const me = R.locals[i], c = R.cams[i].position; for (const r of R.sim.racers) { const g = R.views.get(r.id).v.group; const d2 = g.position.distanceToSquared(c); g.visible = r === me || me.finished || d2 > 3.5; const tag = R.views.get(r.id).v.labelSprite; if (tag) tag.visible = r !== me && (me.finished || d2 > 100); }
 }
 /** Hvem er lige bag mig, men uden for billedet? Vises som et lille ansigt i bunden */
 const hak = new THREE.Vector3();

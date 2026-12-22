@@ -239,6 +239,7 @@ export class Sim {
     for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) {
       const a = R[i], b = R[j]; if (Math.abs(a.s - b.s) > 1.9 || Math.abs(a.y - b.y) > 1.1) continue;
       const dx = b.x - a.x, ov = Math.min(0.24, 1.55 - Math.abs(dx)); if (ov <= 0) continue; const d = dx >= 0 ? 1 : -1;
+      const G = this.gnid ||= new Map(), gk = i * 16 + j; if (this.t > 1 && this.t - (G.get(gk) ?? -9) > 1.2 && (a.vx - b.vx) * d > 1 && a.stunT <= 0 && b.stunT <= 0) this.emit('stoed', a, { o: b, d }); G.set(gk, this.t); // kun når de rammer hinanden, ikke hele tiden mens de gnider
       if (own(a)) { a.x -= d * ov * 0.5; a.vx -= d * 1.2; } if (own(b)) { b.x += d * ov * 0.5; b.vx += d * 1.2; }
       for (const [p, q] of [[a, b], [b, a]]) if (p.starT > 0 && q.starT <= 0 && q.invulnT <= 0 && !q.finished && own(q)) { const hv = q.shieldT > 0 ? 'skjoldvaek' : 'bump'; this.crash(q, 'crash'); this.emit('ramt', q, { by: p.id, hv, it: 'nordlys', id: '', s: q.s, x: q.x, y: q.y }); }
     }

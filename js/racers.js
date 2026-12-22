@@ -125,7 +125,7 @@ export function createRacerView({ char = 'nisse', sled = 'klassisk', color = '#f
     // sneen under mederne: små bump med egen rytme, som rytteren fjedrer imod
     const bump = grounded ? (Math.sin(t * 12.5) * .5 + Math.sin(t * 19.3 + 1) * .5) * Math.min(1, sp) * live * (1 - stunV) : 0, kick = Math.max(0, boost * (1 - Math.min(1, (r.boostAge ?? 9) / .5)));
     root.position.set(0, bump * .035 + Math.abs(steer) * .05, 0);
-    root.rotation.set(boost * .1 + kick * .28 + bump * .02 + clamp((r.vy || 0) * .04, -.42, .42) * air, -steer * .42, -steer * .34);
+    root.rotation.set(boost * .1 + kick * .28 + bump * .02 + clamp((r.vy || 0) * .04, -.42, .42) * air, -steer * .42, -steer * .34 - num(r.skub) * .3);
     root.scale.set(1 - sq * .45, 1 + sq, 1 - sq * .45);
     // tricks: skiftevis pirouet, baglæns salto og skruetrick
     const tr = r.trick || 0;

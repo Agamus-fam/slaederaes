@@ -382,11 +382,11 @@ export function createUI(root, handlers = {}) {
     huds = views.map((v, i) => {
       const h = { v, last: { place: -1, total: -1, cookies: -1, item: undefined, roll: null, pp: -1, sec: -1, boost: null, fin: null }, dots: [], msgNext: 0, bobEnd: 0, hintK: null, msgT: 0, cdT: 0 };
       h.num = el('b', null, ''); h.of = el('small', null, ''); h.cookie = el('b', null, '0'); h.time = el('div.tid', null, '0:00');
-      h.itemI = ic(''); h.item = el('button.gst.tom', { type: 'button', 'data-item': String(v.index ?? i), 'aria-label': 'Brug genstand', tabindex: '-1' }, el('span.gi', null, h.itemI, el('span.rul', null, el('span', null, [...Object.keys(ITEMS), 'snebold'].map((k) => ic(icon(k)))))), el('span.tryk', null, TOUCH ? 'Tryk' : many ? 'Tryk' : 'Mellemrum'));
+      h.itemI = ic(''); h.item = el('button.gst.tom', { type: 'button', 'data-item': String(v.index ?? i), 'aria-label': 'Brug genstand', tabindex: '-1' }, el('span.gi', null, h.itemI, el('span.rul', null, el('span', null, [...Object.keys(ITEMS), 'snebold'].map((k) => ic(icon(k)))))), h.gor = el('span.tryk'));
       h.nit = el('button.nit', { type: 'button', 'data-nitro': String(v.index ?? i), 'aria-label': 'Nitro', tabindex: '-1' }, el('span.nir', null, el('span.nib', null, ic(icon('nitro')))), el('span.nit-t', null, TOUCH || many ? 'NITRO' : 'NITRO: N'));
       h.me = el('div.prik.jeg'); h.track = el('div.spor', null, ic(icon('maal'), 'mf'), h.me);
-      h.cd = el('div.taael'); h.msg = el('div.msg'); h.bob = el('div.bob'); h.bag = el('div.bagv', { 'aria-hidden': 'true' }); h.hint = el('div.pil'); h.les = el('div.lek', { 'aria-live': 'polite' });
-      h.root = el('div.hud', null, el('div.plads-nr', null, h.num, h.of), h.time, el('div.kager', null, ic(icon('kage')), h.cookie), h.track, h.hint, h.msg, h.bob, h.bag, h.cd, h.les, h.nit, h.item);
+      h.cd = el('div.taael'); h.msg = el('div.msg'); h.bob = el('div.bob'); h.bag = el('div.bagv', { 'aria-hidden': 'true' }); h.hint = el('div.pil'); h.les = el('div.lek', { 'aria-live': 'polite' }); h.fik = el('div.fik', { 'aria-hidden': 'true' }); h.kold = el('div.kold', { 'aria-hidden': 'true' });
+      h.root = el('div.hud', null, h.kold, el('div.plads-nr', null, h.num, h.of), h.time, el('div.kager', null, ic(icon('kage')), h.cookie), h.track, h.hint, h.msg, h.bob, h.bag, h.cd, h.les, h.nit, h.item, h.fik);
       placeHud(h, v, i, many); root.append(h.root); return h;
     });
     pauseBtn = round(icon('pause'), 'Pause', () => setPaused(true)); pauseBtn.classList.add('pk', many ? 'midt' : 'hj'); pauseBtn.tabIndex = -1; root.append(pauseBtn); placePause(views);
@@ -402,7 +402,7 @@ export function createUI(root, handlers = {}) {
     const roll = !!d.itemRolling, item = roll ? null : d.item || null;
     if (roll !== L.roll || item !== L.item) {
       L.roll = roll; if (item && item !== L.item) h.itemI.innerHTML = icon(item); L.item = item;
-      if (item && !h.itemOn2) h.item.classList.toggle('laer', itemTaught++ < 3); h.itemOn2 = !!item;
+      if (item) { h.gor.textContent = !TOUCH && huds.length < 2 && itemTaught++ < 3 ? 'Mellemrum' : ITEMS[item].gor; h.fik.replaceChildren(ic(icon(item)), el('b', null, ITEMS[item].name)); replay(h.fik, 'vis'); } else h.fik.className = 'fik';
       const on = roll || !!item; if (on !== h.itemOn) { h.itemOn = on; h.root.classList.toggle('har-gave', on); }
       h.item.classList.toggle('rul-nu', roll); h.item.classList.toggle('tom', !item && !roll); h.item.classList.toggle('har', !!item);
     }
@@ -423,17 +423,22 @@ export function createUI(root, handlers = {}) {
     for (const h of huds) { clearTimeout(h.cdT); if (n == null || n < 0) { h.cd.className = 'taael'; continue; }
       h.cd.textContent = n === 0 ? 'KØR!' : String(n); h.cd.className = 'taael t' + n; replay(h.cd, 'vis'); h.cdT = later(() => { h.cd.className = 'taael'; }, n === 0 ? 1000 : 1100); }
   }
-  function message(i, text, kind) {
-    const h = huds[i], t = performance.now(); if (!h || ((t < h.msgNext || t < h.bobEnd) && kind !== 'maal')) return; if (kind === 'maal') { h.bob.className = 'bob'; h.bobEnd = 0; } h.msgNext = t + 2000; clearTimeout(h.msgT);
-    h.msg.replaceChildren(el('span', null, cleanName(text).slice(0, 40))); h.msg.className = 'msg' + (/^[a-zæøå]+$/i.test(kind || '') ? ' m-' + kind : ''); replay(h.msg, 'vis');
-    h.msgT = later(() => { h.msg.className = 'msg'; }, 1300);
+  /** o: {char, k} viser hvem det handler om, og hvilken gave der ramte. De beskeder går foran alt andet end målet */
+  function message(i, text, kind, o) {
+    const h = huds[i], t = performance.now(); if (!h || ((t < h.msgNext || t < h.bobEnd) && kind !== 'maal' && !o)) return; if (kind === 'maal' || o) { h.bob.className = 'bob'; h.bobEnd = 0; } h.msgNext = t + (o ? 2500 : 2000); clearTimeout(h.msgT);
+    h.msg.replaceChildren(el('span', null, o?.char && face(o.char), o?.k && ic(icon(o.k)), el('em', null, cleanName(text, 40)))); h.msg.className = 'msg' + (/^[a-zæøå]+$/i.test(kind || '') ? ' m-' + kind : ''); replay(h.msg, 'vis');
+    h.msg.style.animationDuration = o ? '1.8s' : ''; h.msgT = later(() => { h.msg.className = 'msg'; }, o ? 1800 : 1300);
   }
+  /** Sne og rim i kanten af skærmen, når man selv bliver ramt */
+  function kold(i, k) { const h = huds[i]; if (h) { h.kold.className = 'kold k-' + k; replay(h.kold, 'vis'); } }
   /** Den nærmeste slæde uden for billedet, lige bag en: et ansigt i bunden, der bliver større når den nærmer sig */
   function behind(i, o) {
     const h = huds[i]; if (!h) return; if (!o) { if (h.bagK) { h.bagK = ''; h.bag.className = 'bagv'; } return; }
     if (h.bagK !== o.char + o.color) { h.bagK = o.char + o.color; h.bag.replaceChildren(face(o.char)); h.bag.style.setProperty('--pc', okColor(o.color, 0)); h.bag.className = 'bagv vis'; }
     const x = Math.round(o.x * 200) / 2, z = Math.round(clamp(1.12 - o.d / 80, 0.6, 1.1) * 20) / 20; if (h.bagX !== x) h.bag.style.left = (h.bagX = x) + '%'; if (h.bagZ !== z) h.bag.style.setProperty('--z', h.bagZ = z);
   }
+  /** Jeg ramte den, der kører bag mig: ansigtet i bunden ryster */
+  function bagRamt(i) { const h = huds[i]; if (h?.bagK) { h.bag.classList.remove('ramt'); void h.bag.offsetWidth; h.bag.classList.add('ramt'); later(() => h.bag.classList.remove('ramt'), 1000); } }
   /** Lille taleboble med portræt. Én ad gangen, og aldrig oven i en besked */
   function bubble(i, o) {
     const h = huds[i], t = performance.now(); if (!h || !o || !o.text || t < h.bobEnd || t < h.msgNext - 700) return false; h.bobEnd = t + 1700;
@@ -462,7 +467,7 @@ export function createUI(root, handlers = {}) {
   listen(window, 'resize', sizeHud); listen(window, 'orientationchange', () => later(sizeHud, 250));
 
   return {
-    show, hudInit, hudLayout, hud, countdown, message, hint, bubble, behind, lesson, family, savedPlayers, savedOpts, savedCourse: lbane, setMuted: (b) => setMuted(b, true), get muted() { return muted; }, get screen() { return cur; }, get paused() { return !!paused; },
+    show, hudInit, hudLayout, hud, countdown, message, kold, bagRamt, hint, bubble, behind, lesson, family, savedPlayers, savedOpts, savedCourse: lbane, setMuted: (b) => setMuted(b, true), get muted() { return muted; }, get screen() { return cur; }, get paused() { return !!paused; },
     pause: (b) => setPaused(b, true), pauseNow: () => { if (huds.length && cur === 'none' && !paused) setPaused(true); }, hudClear: clearHud, help: openHelp,
     dispose() { disposed = true; off.forEach((f) => f()); timers.forEach(clearTimeout); clearHud(); closeHelp(); if (layer) layer.remove(); },
   };

@@ -22,9 +22,9 @@ const ringTex = (color) => canvasTex('r' + color, 128, 128, (g) => {
   g.strokeStyle = '#fff'; g.globalAlpha = .55; g.lineWidth = 1.6; g.beginPath(); g.arc(64, 64, 52, 0, TAU); g.stroke();
 });
 const knitTex = () => canvasTex('knit', 128, 128, (g) => {
-  g.fillStyle = 'rgba(255,120,150,.30)'; g.fillRect(0, 0, 128, 128); g.lineCap = 'round';
+  g.fillStyle = 'rgba(47,191,91,.30)'; g.fillRect(0, 0, 128, 128); g.lineCap = 'round';
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-    g.strokeStyle = (y === 2 || y === 6) ? 'rgba(255,255,255,.95)' : (y === 4 && x % 2) ? 'rgba(255,214,90,.95)' : 'rgba(255,170,190,.6)'; g.lineWidth = 4.2;
+    g.strokeStyle = (y === 2 || y === 6) ? 'rgba(255,255,255,.95)' : (y === 4 && x % 2) ? 'rgba(255,214,90,.95)' : 'rgba(150,235,170,.65)'; g.lineWidth = 4.2;
     const X = x * 16 + 8, Y = y * 16 + 13; g.beginPath(); g.moveTo(X - 5.5, Y - 9); g.lineTo(X, Y); g.lineTo(X + 5.5, Y - 9); g.stroke();
   }
 });
@@ -182,6 +182,8 @@ export function createRacerView({ char = 'nisse', sled = 'klassisk', color = '#f
       a.rotation.x = lerp(a.rotation.x, 3.0, w) + lean * .2 * (1 - w); a.rotation.z = lerp(a.rotation.z, d * (.62 + Math.sin(t * 11) * .3), w);
       a.position.y = base['arm' + n].y + w * .1 + giggle * .05; a.scale.set(1, st, 1).multiplyScalar(Math.max(1e-4, live)); b['hand' + n].scale.set(1 + w * .18, (1 + w * .18) / st, 1 + w * .18);
     }
+    // kast: armen helt tilbage over hovedet og hurtigt frem, og kroppen følger med
+    const ka = clamp(num(r.kast), 0, 1); if (ka > 0) { const u = 1 - ka, sv = u < .25 ? lerp(1.0, 4.0, u / .25) : lerp(4.0, .7, smooth((u - .25) / .35)), w = Math.min(1, ka * 4); b.armR.rotation.x = lerp(b.armR.rotation.x, sv, w); b.armR.rotation.z = lerp(b.armR.rotation.z, .35, w); b.armR.scale.y *= 1 + w * .8; b.handR.scale.multiplyScalar(1 + w * .35); by.rotation.y += w * (u < .3 ? -.5 : .45); by.rotation.x -= w * (u < .3 ? -.3 : .4); }
     b.hair.rotation.set(duck * .5 - sp * .1 - lift * .5 + Math.sin(t * 12) * .07 * sp - hd.rotation.x * .4, 0, lag * .45 + Math.sin(t * 8) * .06 * sp + cheer * Math.sin(t * 11) * .1);
     // halstørklæde: hænger når man står stille, flagrer i fart
     const drop = .42 + .8 * (1 - Math.min(1, sp * 1.25)), fw = Math.min(1, sp) * .3 + .03;
@@ -198,7 +200,7 @@ export function createRacerView({ char = 'nisse', sled = 'klassisk', color = '#f
     S1('snowHead', fz); S1('snowBody', fz);
     if (dz) { S1('stars', Math.min(1, stun * 5, .3 + sp1 * 4)); b.stars.rotation.y = t * 4.2; } else S1('stars', 1e-4);
     if (goose > .02) {
-      S1('goose', goose * 1.12); b.goose.rotation.set(0, Math.sin(t * 1.7) * .3, -steer * .2); b.gneck.rotation.set(Math.sin(t * 6) * .16, Math.sin(t * 2.3) * .4, 0);
+      S1('goose', goose * (1.75 + Math.sin(t * 9) * .05)); b.goose.rotation.set(0, Math.sin(t * 1.7) * .3, -steer * .2); b.gneck.rotation.set(Math.sin(t * 6) * .16, Math.sin(t * 2.3) * .4, 0);
       const f = Math.sin(t * 19) * .75; b.gwL.rotation.z = f; b.gwR.rotation.z = -f;
     } else S1('goose', 1e-4);
     if (boost > .03) b.flame.scale.set(boost * (1.5 + nit * .7), boost * (1.5 + nit * .7), boost * (1.9 + nit * 1.8 + kick * 1.4 + Math.sin(t * 47) * .4 + Math.sin(t * 31) * .25)); else S1('flame', 1e-4);

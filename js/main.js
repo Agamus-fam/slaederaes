@@ -5,6 +5,7 @@ import { Sim, DT } from './sim.js';
 import { CHARACTERS, SLEDS, PLAYER_COLORS, ITEMS, clamp, damp, lerp } from './defs.js';
 import { COURSES, ovebakke, OVE } from './courses.js';
 import { SNEMAND } from './snemand.js';
+import { createTraef } from './traef.js';
 import { makeLesson, makeGhost, ghostKey, loadGhost, saveGhost, snemandLevel, addCookies, cookieTotal } from './familie.js';
 import { makeSamvaer } from './samvaer.js';
 import { createEntities, createItemViews } from './entities.js';
@@ -156,7 +157,7 @@ function buildRace(list, seed, startAt, level = 0) {
   }
   R.sam = makeSamvaer(sim.racers, R.views, R.locals, ui, track.finish, G.sidst); R.tempo = 1; R.seatN = 0; R.bag = R.locals.map(() => ({}));
   for (const r of sim.racers) { r.ds = r.s; r.dx = r.x; r.dy = r.y; }
-  layout();
+  R.tm = createTraef(scene, R.locals.length); layout();
   for (const r of R.locals) { const c = new THREE.PerspectiveCamera(74, 1, 0.3, 900); c.userData = { s: r.s, x: r.x, y: r.y, sh: 0, fov: 74, orbit: 0 }; R.cams.push(c); R.focus.push(new THREE.Vector3()); }
   R.focusS = R.locals.map(() => 0); R.camPos = R.cams.map((c) => c.position); R.inputs = new Map(R.locals.map((r) => [r.id, { steer: 0, jump: false, duck: false, item: false }]));
   R.hud = R.locals.map(() => ({ others: sim.racers.map((r) => ({ p: 0, color: r.color })).concat(R.ghost ? [{ p: 0, color: '#ffffff' }] : []) }));
@@ -168,7 +169,7 @@ function buildRace(list, seed, startAt, level = 0) {
 }
 function endRace() {
   const R = G.race; if (!R) return; G.race = null; if (R.lesson) ui.lesson?.(0, null); R.ghost?.dispose(); for (const o of R.views.values()) o.v.dispose();
-  R.iv.dispose(); R.ev.dispose(); R.fx.dispose(); R.world.dispose(); audio.intensity(0);
+  R.iv.dispose(); R.tm.dispose(); R.ev.dispose(); R.fx.dispose(); R.world.dispose(); audio.intensity(0);
 }
 function layout() {
   const n = G.race ? G.race.locals.length : 1, port = innerHeight > innerWidth; G.views = [];
@@ -199,22 +200,39 @@ function onSim(kind, r, d) {
     case 'gave': if (loc) { S('gave'); B('gave'); R.ev.hit(d.e.id, 'gave'); } break;
     case 'smash': S('smash'); B('sne'); R.ev.hit(d.e.id, 'smash'); break;
     case 'crash': S('crash'); B('crash'); if (loc) { shake(r, 0.5); audio.dyk(); } break;
-    case 'fryse': S('fryse'); B('fryse'); if (loc) ui.message(r.view, 'Du er en snemand!', 'av'); break;
-    case 'glid': S('is'); break;
-    case 'skjold': S('skjold'); B('stjerner'); break;
+    case 'fryse': S('fryse'); B('fryse'); if (loc) { shake(r, 0.45); ui.kold(r.view, 'is'); } break;
+    case 'glid': S('is'); if (loc && r.stunT > 0) shake(r, 0.3); break;
+    case 'skjold': S('skjold'); B('stjerner', '#2fbf5b'); if (loc) ui.message(r.view, 'Trøjen passer på dig!', 'godt', { k: 'troje' }); break;
     case 'skjoldvaek': S('skjold'); B('fryse'); break;
     case 'nitro': S('nitro'); B('nitro'); if (loc) { shake(r, 0.35); ui.message(r.view, 'NITRO!', 'nitro'); } break;
     case 'nitroklar': if (loc && !R.lesson) audio.sfx('nitroklar'); break;
-    case 'kakao': S('kakao'); B('boost'); break;
-    case 'nordlys': S('nordlys'); B('stjerner'); if (loc) ui.message(r.view, 'Nordlys!', 'godt'); break;
-    case 'gaasland': S('gaas'); if (loc) ui.message(r.view, 'Gås på hovedet!', 'av'); break;
-    case 'brug': S(d.k); break;
+    case 'kakao': S('kakao'); B('boost'); if (loc) ui.message(r.view, 'Kakaofart!', 'godt', { k: 'kakao' }); break;
+    case 'nordlys': S('nordlys'); B('stjerner'); if (loc) ui.message(r.view, 'Nordlys! Vælt dem alle!', 'godt', { k: 'nordlys' }); break;
+    case 'gaasland': S('gaas'); B('fjerbold'); if (loc) shake(r, 0.3); break;
+    case 'traf': if (near || R.locals.some((l) => l.id === d.by)) R.fx.burst(d.it === 'gaas' ? 'fjerbold' : 'splat', R.track.toWorld(d.s, d.x, d.it === 'is' ? r.y + 0.3 : d.y + 0.7, tmp)); break;
+    case 'undveg': if (loc) { audio.sfx('trick'); ui.message(r.view, 'Flot dukket!', 'godt', { k: 'snebold' }); } break;
+    case 'ramt': ramt(R, r, d); break;
+    case 'brug': S(d.k); brugt(R, r, d); break;
     case 'overhal': break; // lyden følger det viste tal, se raceFrame
     case 'maal':
       for (const [d, x] of [[9, -2.2], [13, 2.2]]) if (near) R.fx.burst('konfetti', R.track.toWorld(r.s + d, r.x + x, 0.4, tmp)); // foran slæden, så man selv kører gennem den
       if (loc) { audio.sfx('maal'); ui.message(r.view, r.place + '. plads!', 'maal'); if (G.room) G.room.finish(r.time); } break;
   }
-  if (G.room && R.own(r) && kind === 'brug') G.room.event(d);
+  if (G.room && R.own(r)) { if (kind === 'brug') G.room.event(d); else if (kind === 'ramt') G.room.event({ ...d, k: 'ramt', to: r.id }); }
+}
+/** En gave bliver brugt mod andre: armen svinger, og er det mig gåsen skal til, bliver jeg advaret */
+function brugt(R, r, d) {
+  const o = R.views.get(r.id); if (d.k !== 'is') o.kast = 1; else R.fx.burst('sne', R.track.toWorld(r.s - 2.5, r.x, r.y + 0.3, tmp));
+  if (d.k === 'gaas') { const m = R.locals.find((l) => l.id === d.to); if (m) { audio.sfx('gaas', { vol: 0.6 }); ui.message(m.view, 'Gåsen er på vej!', 'av', { char: r.char, k: 'gaas' }); } }
+}
+/** Nogen blev ramt: stort mærke over den ramte, og begge får at vide, hvem og hvad. Virker ens på hver sin telefon */
+const RAMTE = { fryse: ['Du ramte ', ' ramte dig!'], glid: ['Din is fik ', ' lagde isen!'], gaasland: ['Gåsen fandt ', ' sendte gåsen!'], bump: ['Du væltede ', ' væltede dig!'] };
+function ramt(R, r, d) {
+  const o = R.views.get(r.id), by = R.sim.racers.find((q) => q.id === d.by), kaster = by?.kind === 'local' && by !== r ? by : null, offer = r.kind === 'local'; if (!o) return;
+  const set = offer || kaster || R.locals.some((l) => Math.abs(l.s - r.s) < 45); if (set) { R.tm.vis(d.hv, o.v.group); if (d.it !== 'nordlys') R.fx.burst(d.it === 'gaas' ? 'fjerbold' : 'splat', R.track.toWorld(d.s, d.x, d.it === 'is' ? r.y + 0.3 : d.y + 0.7, tmp)); }
+  const T = RAMTE[d.hv], ikon = d.it === 'nordlys' ? 'nordlys' : d.it;
+  if (kaster) { audio.sfx('traf'); if (T) R.sam.ramte(by.id, r.id); if (T && r.s < kaster.s) ui.bagRamt(kaster.view); ui.message(kaster.view, T ? T[0] + r.name + '!' : d.hv === 'skjoldvaek' ? r.name + ' havde trøje på!' : r.name + ' slap fri!', T ? 'godt' : 'info', { char: r.char, k: ikon }); }
+  if (offer) { if (!kaster) audio.sfx('traf'); if (d.hv === 'glid') ui.kold(r.view, 'is'); if (T) ui.message(r.view, by === r ? 'Hov, din egen is!' : by ? by.name + T[1] : 'Du blev ramt!', 'av', { char: by && by !== r ? by.char : '', k: ikon }); else if (d.hv === 'skjoldvaek') ui.message(r.view, 'Trøjen reddede dig!', 'godt', { k: 'troje' }); }
 }
 // hold skærmen tændt, mens man venter på hinanden eller kører
 let laas = null; async function vaagen() { try { if (!document.hidden && !laas && (G.race || G.room)) { laas = await navigator.wakeLock?.request('screen'); laas?.addEventListener('release', () => { laas = null; }); } } catch {} }
@@ -259,10 +277,10 @@ function finger(R, i, a) {
   return (u.goal = clamp(u.goal, -W, W));
 }
 function raceFrame(dt, now) {
-  const R = G.race, sim = R.sim, prev = R.t; if (R.lesson && !G.paused) R.startAt += dt * 1000 * (1 - R.lesson.speed(sim.racers[0], R.t, dt)); // tiden venter på den der lærer
+  const R = G.race, sim = R.sim, gaaet = clamp(now - (R.nu ?? now), 0, 1000); R.nu = now; /* den rigtige tid, også når skærmen hakker */ if (R.lesson && !G.paused) R.startAt += gaaet * (1 - R.lesson.speed(sim.racers[0], R.t, dt)); // tiden venter på den der lærer
   if (!G.room && !R.lesson && R.locals.length === 1 && sim.racers.length > 1) { // tæt opløb: de sidste meter i langsom gengivelse
     const m = sim.racers.find((r) => r.kind === 'local'), left = R.track.finish - m.s; if (left < 15 && !m.finished && !R.foto && sim.racers.some((r) => r !== m && Math.abs(r.s - m.s) < 5 && R.track.finish - r.s < 18)) R.foto = now;
-    R.tempo = damp(R.tempo, R.foto && !m.finished ? 0.28 : m.finished && R.foto && now - R.foto < 2600 ? 0.5 : 1, 9, dt); if (!G.paused && R.t > 0) R.startAt += dt * 1000 * (1 - R.tempo);
+    R.tempo = damp(R.tempo, R.foto && !m.finished ? 0.28 : m.finished && R.foto && now - R.foto < 2600 ? 0.5 : 1, 9, dt); if (!G.paused && R.t > 0) R.startAt += gaaet * (1 - R.tempo);
   }
   if (!G.paused) R.t = (now - R.startAt) / 1000; const t = R.t;
   if (t < 0) { const n = Math.ceil(-t); if (!R.lesson && n <= 3 && n < R.cd) { R.cd = n; ui.countdown(n); audio.sfx('taelle'); } }
@@ -282,19 +300,20 @@ function raceFrame(dt, now) {
     R.track.place(o.v.group, rs, r.dx, r.dy); if (r.finished) hjem(R, r, o, sd);
     if (r.air > 0.3) o.v.group.rotation.x *= 0.5; o.v.group.rotation.y -= r.steer * 0.16;
     s.speed = r.speed; s.steer = r.steer; s.y = r.y; s.air = r.air; s.vy = r.vy; s.grounded = r.grounded; s.duck = r.duck; s.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; s.stun = clamp(r.stunT / 1.05, 0, 1);
-    s.frozen = r.frozenT > 0; s.nitro = r.nitroT > 0; s.boost = r.boostT > 0 || s.nitro; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished && o.k > 0.7 ? (r.place <= 3 ? 1 : 0) : 0; if (r.finished) { s.speed = r.speed * (1 - (o.k || 0)) ** 2; s.steer = 0; }
+    o.kast = Math.max(0, (o.kast || 0) - sd / 0.6); s.kast = o.kast; s.frozen = r.frozenT > 0; s.nitro = r.nitroT > 0; s.boost = r.boostT > 0 || s.nitro; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished && o.k > 0.7 ? (r.place <= 3 ? 1 : 0) : 0; if (r.finished) { s.speed = r.speed * (1 - (o.k || 0)) ** 2; s.steer = 0; }
     if (o.is && !s.frozen) { const p = tmp.copy(o.v.group.position); p.y += 0.7; R.fx.burst('fri', p); } o.is = s.frozen; // sneen ryger af, når man er fri igen
     o.v.update(sd, s);
     o.pos.copy(o.v.group.position); const h = R.track.heading(rs); o.dir.set(Math.sin(h), 0, -Math.cos(h)); s.grounded = r.grounded; R.fx.trail(r.id, o.pos, o.dir, s);
   }
   for (let i = 0; i < R.cams.length; i++) camera(R, i, Math.max(sd, 0.0001));
-  R.world.update(sd, Math.max(0, t), R.cams); R.ev.update(Math.max(0, sim.t - DT * (1 - al)), sd, R.focusS); R.iv.sync(sim.items, sim.t, sd); R.fx.update(sd, R.focus);
+  R.world.update(sd, Math.max(0, t), R.cams); R.ev.update(Math.max(0, sim.t - DT * (1 - al)), sd, R.focusS); R.iv.sync(sim.items, sim.t, sd, sd ? R.fx : null); R.fx.update(sd, R.focus);
+  R.locals.forEach((r, i) => { const m = t > 0 && !r.finished && r.stunT <= 0 ? sim.target(r) : null; R.tm.sigt(i, r.item, m ? R.views.get(m.id).v.group : null); }); R.tm.update(sd);
   // HUD
   const L = R.track.finish; let last = false;
   for (let i = 0; i < R.locals.length; i++) {
     const r = R.locals[i], h = R.hud[i]; for (let k = 0; k < sim.racers.length; k++) h.others[k].p = clamp(sim.racers[k].s / L, 0, 1);
     { const u = R.cams[i].userData; if (r.place === u.vist || !u.vist || r.finished) { u.vist = r.place; u.ny = 0; } else if ((u.ny += dt) > 0.6) { if (r.place < u.vist && t > 4) audio.sfx('overhal'); u.vist = r.place; u.ny = 0; } h.place = u.vist; } h.total = sim.racers.length; h.progress = clamp(r.s / L, 0, 1); h.cookies = r.cookies; h.item = r.item; h.itemRolling = r.rollT > 0; h.speed = r.speed; h.boost = r.boostT > 0; h.tank = R.lesson ? -1 : r.tank; h.nitro = r.nitroT / 2.2; h.wrongWay = false; h.time = r.finished ? r.time : Math.max(0, t); h.finished = r.finished; h.helper = r.helper;
-    ui.behind?.(i, behind(R, i)); ui.hud(i, h); ui.hint(i, sim.t - r.fare < 0.12 && !r.finished ? 'duck' : r.hints && !r.finished && t > 0 && (r.helper || r.s < 650) ? (r.hintKind === 'jump' && TOUCH ? 'tap' : r.hintKind) : null); if (r.s > L * 0.8 && !r.finished) last = true;
+    ui.behind?.(i, behind(R, i)); ui.hud(i, h); ui.hint(i, sim.t - r.fare < 0.12 && !r.finished ? 'snebold' : r.hints && !r.finished && t > 0 && (r.helper || r.s < 650) ? (r.hintKind === 'jump' && TOUCH ? 'tap' : r.hintKind) : null); if (r.s > L * 0.8 && !r.finished) last = true;
   }
   if (last !== R.intense) { R.intense = last; audio.intensity(last ? 1 : 0); }
   if (R.rec) { const r = R.locals[0], n = R.rec.length; if (t > 0 && !r.finished && t * 10 >= n) R.rec.push([+r.s.toFixed(1), +r.x.toFixed(1), +r.y.toFixed(1)]); }
@@ -316,7 +335,7 @@ function behind(R, i) {
 }
 function render(scene, cams, views) {
   const W = innerWidth, H = innerHeight; renderer.setScissorTest(views.length > 1);
-  for (let i = 0; i < cams.length; i++) { if (G.race && scene === G.race.scene) clearView(G.race, i); const r = views[i].rect, y = 1 - r.y - r.h; renderer.setViewport(r.x * W, y * H, r.w * W, r.h * H); renderer.setScissor(r.x * W, y * H, r.w * W, r.h * H); renderer.render(scene, cams[i]); }
+  for (let i = 0; i < cams.length; i++) { if (G.race && scene === G.race.scene) { clearView(G.race, i); G.race.tm.kamera(i, cams[i]); } const r = views[i].rect, y = 1 - r.y - r.h; renderer.setViewport(r.x * W, y * H, r.w * W, r.h * H); renderer.setScissor(r.x * W, y * H, r.w * W, r.h * H); renderer.render(scene, cams[i]); }
 }
 function menuFrame(dt, now) {
   ensureStage(); const S = G.stage; S.st.update(dt, now / 1000); const cs = S.st, a = innerWidth / innerHeight;
@@ -382,7 +401,7 @@ function joined(room) {
   if (room.isHost) room.setLobby(G.lobbySet);
   room.onChange(() => { if (G.room !== room) return; if (G.screen === 'lobby') lobbyScreen(); }); room.onHost(() => { if (G.room === room) { if (G.screen === 'lobby') lobbyScreen(); takeBots(); if (G.race?.results) showResults(G.race); } });
   room.onStart((i) => { if (G.room === room) netStart(i); });
-  room.onEvent((e) => { const R = G.race; if (R && ITEMS[e.k] && typeof e.id === 'string' && ['s', 'x', 'y'].every((k) => Number.isFinite(e[k])) && R.sim.racers.some((r) => r.id === e.by)) R.sim.spawn({ ...e, v: clamp(+e.v || 0, 0, 60), s: clamp(e.s, 0, R.track.length) }); });
+  room.onEvent((e) => { const R = G.race; if (R && e.k === 'ramt') return netRamt(R, e); if (R && ITEMS[e.k] && typeof e.id === 'string' && ['s', 'x', 'y'].every((k) => Number.isFinite(e[k])) && R.sim.racers.some((r) => r.id === e.by)) { if (e.v < 0) for (const r of R.sim.racers) if (R.own(r) && r.id !== e.by && r.s > e.s - 4 && r.s < e.s + 9) e.s = r.s + 4; /* kastet bagud: nettet er lidt forsinket, og bolden skal ikke dukke op bag ved en */ R.sim.spawn({ ...e, v: clamp(+e.v || 0, -10, 60), s: clamp(e.s, 0, R.track.length) }); onSim('brug', R.sim.racers.find((r) => r.id === e.by), e); } });
   if (!G.choosing) lobbyScreen(); vaagen();
 }
 const lobbyData = () => { const r = G.room, l = r.isHost ? G.lobbySet : { ...G.lobbySet, ...r.lobby }; return { players: r.players(), isHost: r.isHost, course: l.course, cup: l.cup, opts: { bots: l.bots, level: l.level }, courses: COURSES, waiting: r.waiting, off: !r.connected, name: r.name, invite: WEB ? inviteUrl() : '' }; };
@@ -399,6 +418,14 @@ function netStart(info) {
   info.bots.forEach((b, i) => list.push({ ...b, kind: 'bot', skill: SKILL(i), seed: i * 77 + (info.seed % 9999) }));
   beginRace(list, info.seed, info.startAt, info.seed % 4);
 }
+/** Den ramte skærm afgør træfferen og fortæller den til de andre */
+function netRamt(R, e) { const r = R.sim.racers.find((q) => q.id === e.to); if (!r || R.own(r) || !['s', 'x', 'y'].every((k) => Number.isFinite(e[k])) || (e.it !== 'nordlys' && !ITEMS[e.it])) return; if (e.id) R.sim.remove(e.id); ramt(R, r, { hv: String(e.hv), it: e.it, by: e.by, s: clamp(e.s, 0, R.track.length), x: clamp(e.x, -30, 30), y: clamp(e.y, -20, 80) }); }
+/** De andres kørsel kommer som tilstande. Her bliver de igen til hop, styrt og effekter, man kan se og høre */
+const SKIFT = [['frozen', 'frozenT', 'fryse'], ['shield', 'shieldT', 'skjold'], ['star', 'starT', 'nordlys'], ['goose', 'gooseT', 'gaasland'], ['nitro', 'nitroT', 'nitro'], ['boost', 'boostT', 'fart']];
+function skift(r, q) {
+  if (r.set) { for (const [a, b, k] of SKIFT) if (q[a] && r[b] <= 0) onSim(k, r); if (q.stun > 0.6 && r.stunT <= 0) onSim('crash', r); if (r.grounded && !q.grounded && q.vy > 3) onSim(q.vy > 11 ? 'rampe' : 'hop', r); else if (!r.grounded && q.grounded) onSim('land', r, { hard: false }); }
+  r.set = true;
+}
 function takeBots() { const R = G.race; if (R && G.room?.isHost) for (const r of R.sim.racers) if (r.kind === 'bot') { r.ai.next = 0; r.vx = 0; r.done.clear(); } }
 const pack = (r, o = {}) => { o.t = G.race.sim.t; o.s = r.s; o.x = r.x; o.y = r.y; o.vy = r.vy; o.speed = r.speed; o.steer = r.steer; o.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; o.stun = clamp(r.stunT / 1.05, 0, 1); o.grounded = r.grounded; o.duck = r.duck; o.frozen = r.frozenT > 0; o.boost = r.boostT > 0; o.nitro = r.nitroT > 0; o.shield = r.shieldT > 0; o.star = r.starT > 0; o.goose = r.gooseT > 0; o.finished = r.finished; o.cookies = r.cookies; o.item = r.item; return o; };
 function netFrame(R, now) {
@@ -406,7 +433,7 @@ function netFrame(R, now) {
   for (const r of sim.racers) {
     if (R.own(r)) { if (r.kind === 'bot') { R.pb[+r.id.slice(3)] = pack(r, R.pb[+r.id.slice(3)]); if (r.finished && !r.sentFin) { r.sentFin = true; room.finish(r.time, r.id); } } else pack(r, R.pk); continue; }
     const q = room.remote(r.id, R.t); const f = res.finished.find((e) => e.id === r.id); r.away = !res.waitingFor.includes(r.id);
-    if (q) { r.s = q.s; r.x = q.x; r.y = q.y; r.vy = q.vy; r.vx = 0; r.speed = q.speed; r.steer = q.steer; r.grounded = q.grounded; r.duck = q.duck; r.trickT = q.trick > 0 ? (1 - q.trick) * 0.62 : 0; r.stunT = q.stun * 1.05; r.frozenT = q.frozen ? 0.3 : 0; r.boostT = q.boost ? 0.3 : 0; if (q.nitro && r.nitroT <= 0) onSim('nitro', r); r.nitroT = q.nitro ? 0.3 : 0; r.shieldT = q.shield ? 0.3 : 0; r.starT = q.star ? 0.3 : 0; r.gooseT = q.goose ? 0.3 : 0; r.cookies = q.cookies; r.air = Math.max(0, r.y - R.track.groundY(r.s, r.x, r.y)); }
+    if (q) { skift(r, q); r.s = q.s; r.x = q.x; r.y = q.y; r.vy = q.vy; r.vx = 0; r.speed = q.speed; r.steer = q.steer; r.grounded = q.grounded; r.duck = q.duck; r.trickT = q.trick > 0 ? (1 - q.trick) * 0.62 : 0; r.stunT = q.stun * 1.05; r.frozenT = q.frozen ? 0.3 : 0; r.boostT = q.boost ? 0.3 : 0; r.nitroT = q.nitro ? 0.3 : 0; r.shieldT = q.shield ? 0.3 : 0; r.starT = q.star ? 0.3 : 0; r.gooseT = q.goose ? 0.3 : 0; r.cookies = q.cookies; r.air = Math.max(0, r.y - R.track.groundY(r.s, r.x, r.y)); }
     if (f && !r.finished) { r.finished = true; r.time = f.time; }
   }
   room.sendState(R.pk, room.isHost ? R.pb : undefined);

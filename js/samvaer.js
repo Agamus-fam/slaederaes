@@ -37,6 +37,8 @@ export function makeSamvaer(racers, views, locals, ui, finish, sidst) { // sidst
         st.lean = r.finished ? 0 : clamp((r.s / finish - 0.84) * 14, 0, 1) * (bd < 9 ? 1 : 0.6);
       }
     },
+    /** Den der ramte, jubler. Den anden ryster på hovedet */
+    ramte(a, b) { const A = M.get(a), B = M.get(b); if (A) A.cheer = 1.4; if (B) B.worry = 2; },
     /** Nogen kom hjem: alle ved bålet jubler */
     jubel() { for (const r of racers) if (r.finished) { const m = M.get(r.id); m.wave = 1.6; m.cheer = 1.6; } },
     /** Én lille historie om opløbet til resultatet */

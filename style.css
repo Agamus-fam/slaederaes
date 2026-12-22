@@ -142,7 +142,7 @@ html,body{position:fixed;inset:0;margin:0;overflow:hidden;overscroll-behavior:no
 
 /* Øvebakken */
 .ove .plads-nr,.ove .tid,.ove .kager,.ove .spor{display:none}
-.tryk{display:none;position:absolute;left:50%;top:calc(-17px*var(--k) - 4px);transform:translateX(-50%);padding:3px 9px;border-radius:10px;border:3px solid var(--n);background:var(--r);color:var(--w);font:400 max(16px,calc(20px*var(--k)))/1 var(--disp);white-space:nowrap}.gst.har.laer .tryk{display:block}
+.tryk{display:none;position:absolute;left:50%;top:calc(-17px*var(--k) - 4px);transform:translateX(-50%);padding:3px 9px;border-radius:10px;border:3px solid var(--n);background:var(--r);color:var(--w);font:400 max(16px,calc(20px*var(--k)))/1 var(--disp);white-space:nowrap}.gst.har .tryk{display:block}
 .l-gave .gst:not(.tom){animation:gavep .7s ease-in-out infinite alternate}@keyframes gavep{to{transform:scale(1.13)}}
 .b.spring{position:absolute;z-index:2;right:calc(max(12px,env(safe-area-inset-right,0px)) + 74px);top:calc(var(--st) + 6px)}.b.spring .bi{min-height:56px;padding:4px 14px 0}.b.spring .bt{font-size:18px}
 .lek{position:absolute;left:var(--pl);right:var(--pr);bottom:calc(var(--pb) + 6px);display:flex;justify-content:center;visibility:hidden;opacity:0;transform:translateY(24px);transition:opacity .2s,transform .25s,visibility .25s}.lek.vis{visibility:visible;opacity:1;transform:none}
@@ -256,3 +256,15 @@ html,body{position:fixed;inset:0;margin:0;overflow:hidden;overscroll-behavior:no
 .nit.klar:active .nir{transform:translateY(5px)}.nit.brug{transform:scale(.9)}.brug .nib i{opacity:1}.brug .nib{background:#0f8fe0}@keyframes nip{to{transform:scale(1.09)}}
 .c-br .gst{right:calc(var(--pr) + 6px)}.c-br .nit{right:calc(var(--pr) + 34px + var(--b)*.66)}.har-gave .lek{right:var(--pr)}.msg.m-nitro span{background:#0f8fe0;font-size:calc(38px*var(--k));padding:calc(6px*var(--k)) calc(18px*var(--k))}
 @media (prefers-reduced-motion:reduce){.klar .nir{animation:none}}
+
+/* Gaven, man fik: stort billede og navn midt på skærmen, der flyver ned i knappen */
+.fik{position:absolute;right:calc(var(--pr) + 6px);bottom:calc(var(--pb) + var(--l) + var(--b)*2.2);display:none;flex-direction:column;align-items:flex-end;pointer-events:none;transform-origin:calc(100% - var(--b)*.5) calc(100% + var(--b)*.6)}.fik>i{width:calc(var(--b)*1.25);aspect-ratio:1;filter:drop-shadow(0 5px 0 #15245155)}.fik b{margin-top:-6px;padding:3px 13px;border-radius:14px;border:3px solid var(--n);background:var(--y);color:var(--w);font:400 max(17px,calc(var(--b)*.24))/1.1 var(--disp);text-shadow:0 2px 0 var(--n),2px 0 0 var(--n),-2px 0 0 var(--n),0 -2px 0 var(--n);white-space:nowrap}
+.fik.vis{display:flex;animation:fik 1.15s both}@keyframes fik{0%{transform:scale(.2);opacity:0}16%{transform:scale(1.18);opacity:1}26%,72%{transform:none;opacity:1}100%{transform:scale(.15);opacity:.3}}
+.ove .fik,.faerdig .fik{display:none}
+.msg span{display:flex;align-items:center;gap:7px}.msg em{font-style:normal}.msg span>i,.msg .face{flex:none;width:calc(38px*var(--k));height:calc(38px*var(--k));min-width:26px;min-height:26px;margin:-4px 0}.msg:has(i,.face){left:4%;right:4%}.pil.snebold{width:calc(140px*var(--k));height:calc(140px*var(--k));margin:calc(-70px*var(--k))}.pil.vis.snebold{opacity:1}.pil.snebold svg{animation-name:pd!important;animation-duration:.28s!important}
+.kold{position:absolute;inset:0;display:none;pointer-events:none;box-shadow:inset 0 0 calc(90px*var(--k)) calc(34px*var(--k)) #eaf7ff,inset 0 0 calc(30px*var(--k)) calc(10px*var(--k)) #9ad8ff}.kold.vis{display:block;animation:kold 1.4s ease-out both}@keyframes kold{0%{opacity:0;transform:scale(1.15)}8%{opacity:1;transform:none}60%{opacity:.8}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.fik.vis,.kold.vis{animation-name:blid}}
+.bagv.ramt{animation:bagr .9s both}.bagv.ramt:after{content:"BONK!";position:absolute;left:50%;bottom:86%;transform:translateX(-50%) rotate(-6deg);padding:2px 9px;border-radius:12px;border:3px solid var(--n);background:#2f9bff;color:var(--w);font:400 max(16px,calc(22px*var(--k)))/1.1 var(--disp);white-space:nowrap}@keyframes bagr{0%,20%,40%,60%{translate:-10px}10%,30%,50%,70%{translate:10px}100%{translate:0}}
+@media (min-width:700px) and (min-height:700px){.hud:not(.delt) .msg span,.hud:not(.delt) .bobi{zoom:1.4}}
+@media (min-width:760px) and (min-height:760px){.scr{zoom:1.25}}
+.gst.har .gi{background:#bfe3ff}.gst .gi>i{width:80%;height:80%}

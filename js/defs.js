@@ -49,12 +49,12 @@ export const PLAYER_COLORS = ['#ff4b3e', '#2f8cff', '#ffc21a', '#2fbf5b', '#b45c
 
 // Genstande fra gaver
 export const ITEMS = {
-  snebold: { name: 'Snebold' },        // flyver frem og laver næste racer til snemand
-  kakao:   { name: 'Varm kakao' },     // fart
-  troje:   { name: 'Striktrøje' },     // skjold
-  is:      { name: 'Glat is' },        // lægges bag slæden
-  nordlys: { name: 'Nordlys' },        // autopilot, uovervindelig, meget hurtig
-  gaas:    { name: 'Gåsen' },          // flyver hen og sætter sig på den der fører
+  snebold: { name: 'Snebold', gor: 'Kast' },        // flyver frem og laver næste racer til snemand
+  kakao:   { name: 'Varm kakao', gor: 'Drik' },     // fart
+  troje:   { name: 'Striktrøje', gor: 'Tag på' },     // skjold
+  is:      { name: 'Glat is', gor: 'Læg' },        // lægges bag slæden
+  nordlys: { name: 'Nordlys', gor: 'Flyv' },        // autopilot, uovervindelig, meget hurtig
+  gaas:    { name: 'Gåsen', gor: 'Send' },          // flyver hen og sætter sig på den der fører
 };
 
 /* Forhindringer. w = bredde (x), d = dybde (s), y0..y1 = højde over vejen den fylder.

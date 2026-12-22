@@ -49,7 +49,7 @@ export function createInput(element) {
     const i = viewAt(e.clientX, e.clientY); if (i < 0) return;
     const s = views[i].rotated ? -1 : 1, x = e.clientX * s, y = e.clientY * s;
     // refX/refY er et nyligt punkt; et hurtigt udsving væk fra det er et svirp
-    const f = { i, s, ox: x, x0: x, y0: y, far: resumed === true, t0: now(), w: Math.max(40, box().width * views[i].rect.w), x, y, px: x, py: y, refX: x, refY: y, refT: now(), lock: 0, lockT: 0, dx0: x, dyMax: y };
+    const f = { i, s, ox: x, x0: x, y0: y, far: resumed === true, t0: now(), w: Math.max(40, box().width * views[i].rect.w), x, y, px: x, py: y, refX: x, refY: y, refT: now(), lock: 0, lockT: 0, dx0: x, dyMax: y, langX: x, langY: y, langT: now(), pLX: x, pLY: y, pLT: now() };
     fingers.set(e.pointerId, f); if (!P[i].own) own(i, f);
     e.preventDefault();
   }
@@ -61,7 +61,10 @@ export function createInput(element) {
     f.x = x; f.y = y;
     if (t - f.refT > FLICK_MS) { f.refX = f.px; f.refY = f.py; f.refT = t; }
     f.px = x; f.py = y;
-    const dy = y - f.refY, dx = Math.abs(x - f.refX);
+    let dy = y - f.refY, dx = Math.abs(x - f.refX);
+    // et langsommere, men længere stryg tæller også: små børn, og skærme der hakker et øjeblik
+    if (t - f.langT > 340) { f.langX = f.pLX; f.langY = f.pLY; f.langT = f.pLT; f.pLX = x; f.pLY = y; f.pLT = t; }
+    if (Math.abs(dy) <= FLICK && t >= f.lockT && Math.abs(y - f.langY) > 46 && Math.abs(y - f.langY) > Math.abs(x - f.langX) * 2) { dy = Math.sign(y - f.langY) * (FLICK + 1); dx = 0; }
     if (Math.abs(dy) > FLICK && Math.abs(dy) > dx * 1.15) {
       const dir = dy < 0 ? -1 : 1;
       if (t >= f.lockT) {
@@ -69,7 +72,7 @@ export function createInput(element) {
         else { p.duckStart = t; p.duckUntil = t + DUCK_MS; p.duckFinger = id; f.dx0 = x; f.dyMax = y; }
         f.lock = dir; f.lockT = t + 170; // tilbagesvinget tæller ikke som nyt svirp
       } else if (f.lock === dir) f.lockT = t + 90;
-      f.refX = x; f.refY = y; f.refT = t;
+      f.refX = f.langX = f.pLX = x; f.refY = f.langY = f.pLY = y; f.refT = f.langT = f.pLT = t;
     }
     if (p.duckFinger === id) {
       f.dyMax = Math.max(f.dyMax, y);

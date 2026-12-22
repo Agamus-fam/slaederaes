@@ -145,15 +145,15 @@ export function createEntities(scene, track, entities, theme = 'by', quality = '
 export function createItemViews(scene, track) {
   const root = new THREE.Group(); scene.add(root); const toy = toyMaterial(0), gB = snowball(), gG = goose(), gW = wing(), gI = new THREE.PlaneGeometry(3.4, 3.4).rotateX(-PI / 2), tI = iceTex(), mI = new THREE.MeshBasicMaterial({ map: tI, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), live = new Map(), pool = { snebold: [], is: [], gaas: [] }; let n = 0;
   const make = (kind) => { const g = new THREE.Group(); g.rotation.order = 'YXZ';
-    if (kind === 'gaas') { const b = new THREE.Group(); b.add(new THREE.Mesh(gG, toy)); const w1 = new THREE.Mesh(gW, toy), w2 = new THREE.Mesh(gW, toy); w1.position.set(.3, .15, 0); w2.position.set(-.3, .15, 0); w2.rotation.y = PI; b.add(w1, w2); b.scale.setScalar(1.25); g.add(b); g.userData = { b, w1, w2 }; }
+    if (kind === 'gaas') { const b = new THREE.Group(); b.add(new THREE.Mesh(gG, toy)); const w1 = new THREE.Mesh(gW, toy), w2 = new THREE.Mesh(gW, toy); w1.position.set(.3, .15, 0); w2.position.set(-.3, .15, 0); w2.rotation.y = PI; b.add(w1, w2); b.scale.setScalar(1.9); g.add(b); g.userData = { b, w1, w2 }; }
     else g.add(new THREE.Mesh(kind === 'is' ? gI : gB, kind === 'is' ? mI : toy)); return g; };
   return {
-    sync(items, t) { n++;
+    sync(items, t, dt, fx) { n++;
       for (const it of items) { if (!pool[it.kind]) continue; let L = live.get(it.id); if (!L) { const g = pool[it.kind].pop() || make(it.kind); root.add(g); L = { g, kind: it.kind, n, t0: t }; live.set(it.id, L); } L.n = n;
         const g = L.g, y = it.y || 0; track.place(g, it.s, it.x, it.kind === 'is' ? y + .08 : y + (it.kind === 'snebold' ? .7 : 0), true);
-        const k = clamp((t - L.t0) * 5, .15, 1);
-        if (it.kind === 'snebold') g.children[0].rotation.x = -t * 14; else if (it.kind === 'is') g.scale.set(k, 1, k);
-        else { const f = Math.sin(t * 15), u = g.userData; u.w1.rotation.z = f * .75; u.w2.rotation.z = -f * .75; u.b.position.y = -f * .12; u.b.rotation.z = Math.sin(t * 3) * .12; } }
+        const age = t - L.t0, k = age < .3 ? 1.35 * Math.sin(clamp(age / .3, .1, 1) * 1.9) : 1 + Math.sin(t * 5) * .03;
+        if (it.kind === 'snebold') { g.children[0].rotation.x = (it.v < 0 ? 1 : -1) * t * 14; g.scale.setScalar(1.75); g.position.y += Math.sin(clamp(age / .55, 0, 1) * PI) * 1.1; }  else if (it.kind === 'is') g.scale.set(k, 1, k);
+        else { const f = Math.sin(t * 15), u = g.userData; u.w1.rotation.z = f * .75; u.w2.rotation.z = -f * .75; u.b.position.y = -f * .12; u.b.rotation.z = Math.sin(t * 3) * .12; }  if (fx && it.kind !== 'is') fx.burst(it.kind === 'gaas' ? 'fjer' : 'hale', g.position); }
       for (const [id, L] of live) if (L.n !== n) { root.remove(L.g); pool[L.kind].push(L.g); live.delete(id); } },
     dispose() { scene.remove(root); for (const d of [toy, gB, gG, gW, gI, tI, mI]) d.dispose(); live.clear(); },
   };

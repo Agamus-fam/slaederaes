@@ -9,7 +9,7 @@ const wid = (e, o, tr) => (e.type === 'snor' ? tr.halfWidth(e.s) * 2 : e.w || o.
 export function makeRacer(o) {
   return { id: '', name: '', char: 'nisse', sled: 'klassisk', color: '#fff', kind: 'bot', helper: false, skill: 0.5,
     s: 5, x: 0, y: 0, speed: 0, vx: 0, vy: 0, steer: 0, grounded: true, duck: false, duckT: 0, jumpBuf: 0, coyote: 0, air: 0,
-    stunT: 0, frozenT: 0, boostT: 0, nitroT: 0, nitroBuf: 0, tank: 0.4, shieldT: 0, starT: 0, gooseT: 0, slipT: 0, invulnT: 0, trickT: 0, tricks: 0, flying: false,
+    stunT: 0, frozenT: 0, boostT: 0, nitroT: 0, nitroBuf: 0, itemBuf: 0, tank: 0.4, shieldT: 0, starT: 0, gooseT: 0, slipT: 0, invulnT: 0, trickT: 0, tricks: 0, flying: false,
     item: null, rollT: 0, cookies: 0, finished: false, time: 0, place: 1, ptr: 0, hit: null, fare: -9, done: new Map(), hintKind: null,
     ai: { x: 0, next: 0, jump: false, duck: 0, itemAt: 0 }, ...o };
 }
@@ -119,7 +119,7 @@ export class Sim {
     r.duck = r.duckT > 0; if (r.duck && !wasDuck) this.emit('duk', r);
 
     this.collide(r, t);
-    if (ctl.item && r.item && !out && !r.finished) this.useItem(r);
+    if (ctl.item && r.item) r.itemBuf = 1.6; if (r.itemBuf > 0) { r.itemBuf -= dt; if (r.item && !out && !r.finished) { r.itemBuf = 0; this.useItem(r); } } // et tryk, mens man ligger ned, bliver husket
     this.fyld(r, dt / 60); if (ctl.nitro && r.tank >= 1) r.nitroBuf = 1.6; if (r.nitroBuf > 0) { r.nitroBuf -= dt; if (this.nitro(r)) r.nitroBuf = 0; } // trykker man, mens man ligger ned, kommer nitroen, så snart man er oppe
     if (!r.finished && r.s >= tr.finish) { r.finished = true; r.time = t - (r.s - tr.finish) / Math.max(5, r.speed); r.starT = r.boostT = r.nitroT = 0; this.rank(); this.emit('maal', r); }
   }
@@ -152,7 +152,7 @@ export class Sim {
       r.done.set(e.id, t);
       switch (o.effect) {
         case 'cookie': r.cookies++; this.fyld(r, 1 / 28); this.emit('kage', r, { e }); break;
-        case 'gift': if (!r.item && r.rollT <= 0) r.rollT = 0.9; this.emit('gave', r, { e }); break;
+        case 'gift': if (!r.item && r.rollT <= 0) r.rollT = 0.9; else this.fyld(r, 0.2); this.emit('gave', r, { e }); break;
         case 'boost': r.boostT = Math.max(r.boostT, 1.15); this.emit('fart', r); break;
         case 'ramp': this.launch(r, 12.6, 'rampe'); r.boostT = Math.max(r.boostT, 0.35); break;
         case 'bounce': this.launch(r, 17.5, 'trampolin'); break;
@@ -179,7 +179,7 @@ export class Sim {
   // ---- genstande
   pickItem(r) {
     const n = Math.max(2, this.racers.length), p = (r.place - 1) / (n - 1), q = Math.random();
-    if (this.level === 0) return q < 0.45 ? 'kakao' : q < 0.75 ? 'troje' : q < 0.88 || r.kind === 'bot' ? (p > 0.4 ? 'nordlys' : 'kakao') : 'snebold'; // rolig: næsten kun gaver der hjælper
+    if (this.level === 0) return q < 0.34 ? 'kakao' : q < 0.58 ? 'troje' : q < 0.72 || r.kind === 'bot' ? (p > 0.4 ? 'nordlys' : 'kakao') : 'snebold'; // rolig: næsten kun gaver der hjælper
     if (p < 0.15) return q < 0.4 ? 'is' : q < 0.75 ? 'troje' : 'kakao';
     if (p < 0.6) return q < 0.34 ? 'snebold' : q < 0.62 ? 'kakao' : q < 0.78 ? 'troje' : q < 0.92 ? 'is' : 'gaas';
     return q < 0.3 ? 'nordlys' : q < 0.55 ? 'kakao' : q < 0.8 ? 'snebold' : 'gaas';
@@ -187,14 +187,22 @@ export class Sim {
   /** Nitrotanken fyldes af pebernødder og tricks, og ganske langsomt af sig selv, så alle når at bruge den */
   fyld(r, v) { if (r.finished || r.nitroT > 0 || r.tank >= 1) return; r.tank = Math.min(1, r.tank + v); if (r.tank >= 1) this.emit('nitroklar', r); }
   nitro(r) { if (r.tank < 1 || r.finished || r.stunT > 0 || r.frozenT > 0 || r.starT > 0) return false; r.tank = 0; r.nitroT = NITRO; this.emit('nitro', r); return true; }
+  /** Hvem rammer min gave lige nu? Snebolden flyver frem, og er der ingen foran, kastes den bagud */
+  target(r) {
+    if (r.item === 'gaas') return this.order.find((o) => !o.finished && o !== r && o.s > r.s) || null; if (r.item !== 'snebold') return null;
+    let f = null, fd = 50, b = null, bd = 40; for (const o of this.racers) if (o !== r && !o.finished) { const d = o.s - r.s; if (d > 1 && d < fd) { fd = d; f = o; } else if (d < -2 && -d < bd) { bd = -d; b = o; } } return f || b;
+  }
+  /** Noget ramte: ejeren af den ramte slæde afgør det, de andre skærme ser kun sneen */
+  hit(r, it, own, f) { const pos = { s: it.s, x: it.x, y: it.y }; if (!own(r)) { this.emit('traf', r, { it: it.kind, ...pos }); return; } const hv = r.starT > 0 ? 'blok' : r.shieldT > 0 ? 'skjoldvaek' : r.invulnT > 0 && it.kind !== 'gaas' ? 'blok' : f(r); if (hv === 'skjoldvaek') { r.shieldT = 0; r.invulnT = Math.max(r.invulnT, 1); this.emit('skjoldvaek', r); } this.emit('ramt', r, { by: it.by, hv, it: it.kind, id: it.id, ...pos }); }
+  remove(id) { const i = this.items.findIndex((q) => q.id === id); if (i >= 0) this.items.splice(i, 1); }
   useItem(r) {
-    let k = r.item; r.item = null; let ev = null; const id = `${this.idTag}-${this.nextItem++}`;
+    let k = r.item; const maal = this.target(r); r.item = null; let ev = null; const id = `${this.idTag}-${this.nextItem++}`;
     if (k === 'gaas') { const l = this.order.find((o) => !o.finished && o !== r && o.s > r.s); if (!l) k = 'troje'; else ev = { k, id, by: r.id, to: l.id, s: r.s, x: r.x, y: r.y }; }
     if (k === 'kakao') { r.boostT = 2.1; this.emit('kakao', r); }
     else if (k === 'troje') { r.shieldT = 8; this.emit('skjold', r); }
     else if (k === 'nordlys') { r.starT = 3.6; r.frozenT = r.stunT = 0; this.emit('nordlys', r); }
     else if (k === 'is') ev = { k, id, by: r.id, s: r.s - 3, x: r.x, y: this.track.groundY(r.s - 3, r.x, r.y) };
-    else if (k === 'snebold') ev = { k, id, by: r.id, s: r.s + 1.5, x: r.x, y: r.y + 0.8, v: Math.max(r.speed + 17, 40) };
+    else if (k === 'snebold') { const bag = maal && maal.s < r.s; ev = { k, id, by: r.id, s: r.s + (bag ? -1.5 : 1.5), x: r.x, y: r.y + 0.8, v: bag ? -4 : Math.max(r.speed + 17, 40) }; }
     if (ev) { this.spawn(ev); this.emit('brug', r, ev); }
   }
   /** Kaldes også når en anden telefon fortæller at nogen har brugt noget */
@@ -207,19 +215,19 @@ export class Sim {
     for (let i = L.length - 1; i >= 0; i--) {
       const it = L[i]; let dead = t - it.t0 > it.life;
       if (it.kind === 'snebold') {
-        let best = null, bd = 60;
-        for (const r of this.racers) { const d = r.s - it.s; if (r.id !== it.by && d > -1 && d < bd && !r.finished) { bd = d; best = r; } }
+        let best = null, bd = 60; const vej = it.v < 0 ? -1 : 1;
+        for (const r of this.racers) { const d = (r.s - it.s) * vej; if (r.id !== it.by && d > -1 && d < bd && !r.finished) { bd = d; best = r; } }
         it.s += it.v * dt; if (best && bd < 24) best.fare = t; // 'duk!'
         if (best) { it.x += clamp(best.x - it.x, -9 * dt, 9 * dt); it.y += clamp(best.y + 0.8 - it.y, -9 * dt, 9 * dt); } else it.y += (this.track.groundY(it.s, it.x, it.y) + 0.6 - it.y) * dt * 4;
-        for (const r of this.racers) if (r.id !== it.by && !r.duck && Math.abs(r.s - it.s) < 1.5 && Math.abs(r.x - it.x) < 1.35 && Math.abs(r.y + 0.8 - it.y) < 1.7) { dead = true; if (own(r)) this.freeze(r); }
+        for (const r of this.racers) if (!dead && !r.finished && r.id !== it.by && Math.abs(r.s - it.s) < 1.5 && Math.abs(r.x - it.x) < 1.35 && Math.abs(r.y + 0.8 - it.y) < 1.7) { if (r.duck) { if (it.und !== r.id) { it.und = r.id; if (own(r)) this.emit('undveg', r); } continue; } dead = true; this.hit(r, it, own, (q) => { this.freeze(q); return 'fryse'; }); }
         if (it.s > this.track.length) dead = true;
       } else if (it.kind === 'is') {
-        for (const r of this.racers) if (!r.finished && (r.id !== it.by || t - it.t0 > 1.5) && r.grounded && Math.abs(r.s - it.s) < 1.7 && Math.abs(r.x - it.x) < 1.9 && Math.abs(r.y - it.y) < 0.8) {
-          dead = true; if (own(r) && r.starT <= 0) { if (r.shieldT > 0) { r.shieldT = 0; this.emit('skjoldvaek', r); } else if (r.invulnT <= 0) { r.stunT = 0.75; r.slipT = 1.3; r.invulnT = 2; r.speed *= 0.6; this.emit('glid', r); } } }
+        for (const r of this.racers) if (!dead && !r.finished && (r.id !== it.by || t - it.t0 > 1.5) && r.grounded && Math.abs(r.s - it.s) < 1.7 && Math.abs(r.x - it.x) < 1.9 && Math.abs(r.y - it.y) < 0.8) {
+          dead = true; this.hit(r, it, own, (q) => { q.stunT = 0.75; q.slipT = 1.3; q.invulnT = 2; q.speed *= 0.6; q.boostT = q.nitroT = 0; this.emit('glid', q); return 'glid'; }); }
       } else if (it.kind === 'gaas') {
         const r = this.racers.find((q) => q.id === it.to); if (!r || r.finished) dead = true; else {
           const k = Math.min(1, dt * 3), d = r.s - it.s; it.s += Math.max(d * k, Math.min(d, 55 * dt)); it.x += (r.x - it.x) * k; it.y += (r.y + 2.3 - it.y) * k;
-          if (Math.abs(d) < 1.2) { dead = true; if (own(r) && r.starT <= 0) { if (r.shieldT > 0) { r.shieldT = 0; this.emit('skjoldvaek', r); } else { r.gooseT = 4.5; this.emit('gaasland', r); } } }
+          if (Math.abs(d) < 1.2) { dead = true; this.hit(r, it, own, (q) => { q.gooseT = 4.5; this.emit('gaasland', q); return 'gaasland'; }); }
         }
       }
       if (dead) L.splice(i, 1);
@@ -232,7 +240,7 @@ export class Sim {
       const a = R[i], b = R[j]; if (Math.abs(a.s - b.s) > 1.9 || Math.abs(a.y - b.y) > 1.1) continue;
       const dx = b.x - a.x, ov = Math.min(0.24, 1.3 - Math.abs(dx)); if (ov <= 0) continue; const d = dx >= 0 ? 1 : -1;
       if (own(a)) { a.x -= d * ov * 0.5; a.vx -= d * 1.2; } if (own(b)) { b.x += d * ov * 0.5; b.vx += d * 1.2; }
-      if (a.starT > 0 && own(b)) this.crash(b, 'crash'); if (b.starT > 0 && own(a)) this.crash(a, 'crash');
+      for (const [p, q] of [[a, b], [b, a]]) if (p.starT > 0 && q.starT <= 0 && q.invulnT <= 0 && !q.finished && own(q)) { const hv = q.shieldT > 0 ? 'skjoldvaek' : 'bump'; this.crash(q, 'crash'); this.emit('ramt', q, { by: p.id, hv, it: 'nordlys', id: '', s: q.s, x: q.x, y: q.y }); }
     }
   }
   rank() {

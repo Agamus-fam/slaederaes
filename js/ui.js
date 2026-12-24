@@ -284,13 +284,17 @@ export function createUI(root, handlers = {}) {
       const pts = (r) => (r.live === false ? 'På vej hjem' : cup && r.total != null ? `${r.total} point` : fmtTime(r.time));
       const pod = [1, 0, 2].map((k) => rows[k] && el('div.pod.p' + (k + 1) + (rows[k].me ? '.mig' : ''), { css: { '--pc': okColor(rows[k].color, k) } }, k === 0 && !one && ic(icon(final && cup ? 'pokal' : 'krone'), 'top1'), face(rows[k].char), el('span.pn', null, cleanName(rows[k].name)), el('div.trin', null, !one && el('b', null, String(k + 1)), el('small', null, pts(rows[k])))));
       const next = data.canContinue && !final, guestWait = !data.waiting && cup && !final && !data.canContinue;
-      mount('results', el('div.top.c', null, sign(head), data.rekord === true && !(one && !cup) && el('div.lob.rek', null, 'Ny bedste tid!'), typeof data.duel === 'string' && data.duel && el('div.lob.duel', null, cleanName(data.duel, 60)), cup && el('div.lob', null, `Bane ${cup.race} af ${cup.of}`), kanApp() && !load().hjemme && !data.waiting && !cup && btn('blaa.fuldk', icon('hjem'), 'Spil i fuld skærm', hjemme)),
+      mount('results', el('div.top.c', null, sign(head), data.rekord === true && !(one && !cup) && el('div.lob.rek', null, 'Ny bedste tid!'), typeof data.duel === 'string' && data.duel && el('div.lob.duel', null, cleanName(data.duel, 60)), cup && el('div.lob', null, `Bane ${cup.race} af ${cup.of}`), kanApp() && !load().hjemme && !data.waiting && !cup && !data.foto && btn('blaa.fuldk', icon('hjem'), 'Spil i fuld skærm', hjemme)),
         el('div.podie' + (one ? '.ene' : ''), null, pod),
         el('div.bakke' + (data.snemand ? '.medsne' : ''), null, snowman(data.snemand), rows.length > 3 && el('div.liste.scroll', null, rows.slice(3).map((r, i) => el('div.rk' + (r.me ? '.mig' : ''), { css: { '--pc': okColor(r.color, i + 3) } }, el('b', null, String(r.place || i + 4)), face(r.char), el('span', null, cleanName(r.name)), el('small', null, pts(r))))),
+          data.foto && el('button.polaroid', { type: 'button', 'aria-label': 'Se og send billedet', on: () => { snd('klik'); billede(data.foto, data.klip); } }, el('img', { src: data.foto, alt: '' }), el('span', null, 'Løbets sjoveste øjeblik'), ic(icon('frem'))),
           data.waiting || guestWait ? el('div.raekke', null, round(icon('hjem'), 'Til forsiden', () => call('onMenu')), el('div.vent', null, el('span', null, guestWait ? 'Værten starter næste bane' : 'Venter på de andre'))) :
           el('div.raekke', null, round(icon('hjem'), 'Til forsiden', () => call('onMenu')), next ? btn('groen.stor', icon('frem'), 'Næste bane', () => call('onNext')) : btn('groen.stor', icon('igen'), 'Kør igen', () => call('onAgain')), !next && round(icon('bane'), 'Vælg en anden bane', () => (data.hold ? call('onNext') : ark('Hvilken bane?', 'baner2', baner(), lbane(), (v) => { store({ bane: v }); call('onStart'); }))))));
       if (prev !== 'results') { layer.classList.add('laast'); const l = layer; later(() => l.classList.remove('laast'), 1100); } // et sidste hop må ikke starte et nyt løb
       const mine = layer.querySelector('.rk.mig'); if (mine) mine.parentNode.scrollTop = mine.offsetTop - mine.parentNode.offsetTop - 48;
+    },
+    klip() { // løbets sjoveste øjeblik: ét tryk hvor som helst går videre
+      mount('klip', el('button.klipt', { type: 'button', 'aria-label': 'Spring over', on: () => call('onKlip') }, el('span.klipo', null, 'Løbets sjoveste øjeblik'), el('span.klipn', null, el('b', null, data.tekst), el('small', null, 'Tryk for at gå videre'))));
     },
     klar() {
       mount('klar', el('div.top.c', null, sign('Nu kan du køre!')),
@@ -307,6 +311,13 @@ export function createUI(root, handlers = {}) {
     return el('div.sne' + (nyt ? '.nyt' : ''), null, ic(charIcon('snemand')), el('div.snt', null, el('span', null, text), el('div.snb', null, el('div', { css: { '--fra': nyt ? '0%' : pct(n(o.before)), '--til': nyt ? '100%' : pct(a) } }))));
   }
   let lastCourses = [], kodeOk = false;
+  /** Billedet stort. Det forlader kun telefonen, når man selv sender det */
+  function billede(url, tekst) {
+    closeHelp(); const send = btn('groen.stor', icon('frem'), 'Send billede', async () => {
+      const b = call('onFoto'); if (!b) return; const f = new File([b], 'slaederaes.jpg', { type: 'image/jpeg' }); try { if (navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f] }); } catch (e) { if (e && e.name === 'AbortError') return; }
+      const a = el('a', { href: url, download: 'slaederaes.jpg' }); root.append(a); a.click(); a.remove(); });
+    root.append(helpEl = el('div.ov.fotoark', { role: 'dialog', 'aria-label': tekst, on: (e) => { if (e.target === e.currentTarget) closeHelp(); } }, el('div.ovi', null, el('img', { src: url, alt: tekst }), el('div.raekke', null, round(icon('tilbage'), 'Tilbage', closeHelp), round(icon('igen'), 'Se det igen', () => { closeHelp(); call('onSeIgen'); }), send))));
+  }
   let inv = null;
   /** Scan, tast fem tal, eller send linket (telefonens delemenu har også AirDrop) */
   function kodeArk(url) {
@@ -356,7 +367,7 @@ export function createUI(root, handlers = {}) {
     // bevar rulning når en liste opdateres
     const sc = cur === name && layer ? [...layer.querySelectorAll('.scroll')].map((s) => s.scrollTop) : null;
     data = d || {}; if (data.courses) lastCourses = data.courses;
-    const same = cur === name; prev = cur; cur = name; if (!(same && helpEl?.matches('.valgark,.tast'))) closeHelp();
+    const same = cur === name; prev = cur; cur = name; if (!(same && helpEl?.matches('.valgark,.tast,.fotoark'))) closeHelp();
     if (name !== 'none') clearHud();
     screens[name]();
     if (inv && !inv.el.isConnected) { inv.luk(); inv = null; }

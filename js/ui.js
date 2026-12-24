@@ -437,6 +437,7 @@ export function createUI(root, handlers = {}) {
     { const v = d.tank ?? -1, q = v < 0 ? -1 : Math.round((d.nitro > 0 ? d.nitro : v) * 50) / 50, st = v < 0 ? 'vaek' : d.nitro > 0 ? 'brug' : v >= 1 ? 'klar' : ''; if (q !== L.tank) { L.tank = q; h.nit.style.setProperty('--f', Math.max(0, q)); } if (st !== L.nst) { L.nst = st; h.nit.className = 'nit ' + st; } }
     const sec = Math.max(0, Math.floor(d.time || 0)); if (sec !== L.sec && !L.fin) { L.sec = sec; h.time.textContent = Math.floor(sec / 60) + ':' + (sec % 60 < 10 ? '0' : '') + (sec % 60); }
     const b = !!d.boost; if (b !== L.boost) { L.boost = b; h.root.classList.toggle('boost', b); }
+    const bl = !!d.baal; if (bl !== L.baal) { L.baal = bl; h.root.classList.toggle('baal', bl); }
     const f = !!d.finished; if (f !== L.fin) { L.fin = f; h.root.classList.toggle('faerdig', f); if (f) { hint(i, null); h.time.textContent = fmtTime(d.time); } }
     return plads;
   }

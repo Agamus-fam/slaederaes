@@ -10,7 +10,7 @@ export function makeRacer(o) {
   return { id: '', name: '', char: 'nisse', sled: 'klassisk', color: '#fff', kind: 'bot', helper: false, skill: 0.5,
     s: 5, x: 0, y: 0, speed: 0, vx: 0, vy: 0, steer: 0, grounded: true, duck: false, duckT: 0, jumpBuf: 0, coyote: 0, air: 0,
     stunT: 0, frozenT: 0, boostT: 0, nitroT: 0, nitroBuf: 0, itemBuf: 0, tank: 0.4, shieldT: 0, starT: 0, gooseT: 0, groedT: 0, ryst: 0, slipT: 0, invulnT: 0, trickT: 0, tricks: 0, flying: false,
-    item: null, rollT: 0, cookies: 0, finished: false, time: 0, place: 1, ptr: 0, hit: null, fare: -9, done: new Map(), hintKind: null,
+    item: null, rollT: 0, cookies: 0, finished: false, time: 0, place: 1, ptr: 0, hit: null, fare: -9, gribS: -9, gribT: 0, retur: null, baalT: 1.5, done: new Map(), hintKind: null,
     ai: { x: 0, next: 0, jump: false, duck: 0, itemAt: 0 }, ...o };
 }
 
@@ -38,7 +38,7 @@ export class Sim {
   stepRacer(r, inp, dt, t) {
     const tr = this.track;
     if (r.stunT > 0 && r.stunT <= dt && !r.finished) r.boostT = Math.max(r.boostT, 0.7); // et lille puf i ryggen efter et styrt
-    for (const k of ['stunT', 'frozenT', 'boostT', 'nitroT', 'shieldT', 'starT', 'gooseT', 'groedT', 'slipT', 'invulnT', 'jumpBuf', 'coyote', 'duckT']) if (r[k] > 0) r[k] = Math.max(0, r[k] - dt);
+    for (const k of ['stunT', 'frozenT', 'boostT', 'nitroT', 'shieldT', 'starT', 'gooseT', 'groedT', 'slipT', 'invulnT', 'gribT', 'baalT', 'jumpBuf', 'coyote', 'duckT']) if (r[k] > 0) r[k] = Math.max(0, r[k] - dt);
     if (r.rollT > 0) { r.rollT -= dt; if (r.rollT <= 0) { r.rollT = 0; r.item = r.next || this.pickItem(r); r.next = null; } }
     const ctl = this.control(r, inp, t);
     const out = r.stunT > 0 || r.frozenT > 0;
@@ -99,7 +99,9 @@ export class Sim {
     }
 
     // op og ned
-    if (ctl.jump && !out && !r.finished) r.jumpBuf = 0.16;
+    // en snebold lige ved en: et tryk griber den i stedet for at hoppe, medmindre der også er noget at hoppe over
+    if (ctl.jump && !out && !r.finished) { if (t - r.gribS < 0.1 && r.hintKind !== 'jump' && !this.hopNu(r, t)) r.gribT = 0.9; else r.jumpBuf = 0.16; }
+    if (r.retur && t > r.retur.t) this.kastRetur(r);
     const g = tr.groundY(r.s, r.x, r.y);
     if (r.grounded) { if (g >= r.y - 0.4) { r.y = g; r.coyote = 0.1; } else { r.grounded = false; r.vy = 0; } }
     if (r.jumpBuf > 0 && (r.grounded || r.coyote > 0) && r.vy <= 0.01) {
@@ -122,6 +124,7 @@ export class Sim {
     r.duck = r.duckT > 0; if (r.duck && !wasDuck) this.emit('duk', r);
 
     this.collide(r, t);
+    if (r.finished) { if ((ctl.item || ctl.jump) && r.kind !== 'bot') this.kastBaal(r); return; }
     if (ctl.item && r.item) r.itemBuf = 1.6; if (r.itemBuf > 0) { r.itemBuf -= dt; if (r.item && !out && !r.finished) { r.itemBuf = 0; this.useItem(r); } } // et tryk, mens man ligger ned, bliver husket
     this.fyld(r, dt / 60); if (ctl.nitro && r.tank >= 1) r.nitroBuf = 1.6; if (r.nitroBuf > 0) { r.nitroBuf -= dt; if (this.nitro(r)) r.nitroBuf = 0; } // trykker man, mens man ligger ned, kommer nitroen, så snart man er oppe
     if (!r.finished && r.s >= tr.finish) { r.finished = true; r.time = t - (r.s - tr.finish) / Math.max(5, r.speed); r.starT = r.boostT = r.nitroT = 0; this.rank(); this.emit('maal', r); }
@@ -219,10 +222,26 @@ export class Sim {
     else if (k === 'snebold' || k === 'groed') { const bag = maal && maal.s < r.s; ev = { k, id, by: r.id, s: r.s + (bag ? -1.5 : 1.5), x: r.x, y: r.y + 0.8, v: bag ? -4 : Math.max(r.speed + 17, 40) }; }
     if (ev) { this.spawn(ev); this.emit('brug', r, ev); }
   }
+  /** Er der noget at hoppe over i sporet inden for et halvt sekund? */
+  hopNu(r, t) { const E = this.ents; for (let i = this.first(r.s + 1); i < E.length && E[i].s < r.s + Math.max(10, r.speed) * 0.55; i++) { const e = E[i], o = OB[e.type]; if (o.avoid === 'jump' && Math.abs((e.y || 0) - r.y) < 2 && Math.abs(entityX(e, t) - r.x) < wid(e, o, this.track) / 2 + 0.6) return true; } return false; }
+  /** Den grebne bold ryger tilbage til den, der kastede. Er kasteren væk, beholder man den */
+  kastRetur(r) {
+    const q = r.retur, c = this.racers.find((o) => o.id === q.to); r.retur = null; if (r.finished) return;
+    if (!c || c.finished || c.away || Math.abs(c.s - r.s) > 70) { if (!r.item && !r.rollT) r.item = q.kind; return; }
+    const bag = c.s < r.s, ev = { k: q.kind, id: `${this.idTag}-${this.nextItem++}`, by: r.id, to: c.id, s: r.s + (bag ? -1.5 : 1.5), x: r.x, y: r.y + 0.8, v: bag ? -12 : Math.max(r.speed + 17, 40) };
+    this.spawn(ev); this.emit('brug', r, ev);
+  }
+  /** Den nærmeste, der stadig kører, set fra bålet */
+  baalMaal(r) { let b = null; if (r.finished) for (const o of this.racers) if (o !== r && !o.finished && !o.away && this.track.finish - o.s < 260 && this.track.finish - o.s > 12 && (!b || o.s > b.s)) b = o; return b; }
+  /** Drilleri fra bålet: en blød sneklat, der kun bremser lidt */
+  kastBaal(r) {
+    const m = this.baalMaal(r); if (!m || r.baalT > 0) return; r.baalT = 1.7;
+    const ev = { k: 'snebold', id: `${this.idTag}-${this.nextItem++}`, by: r.id, to: m.id, s: r.s, x: r.x, y: r.y + 1, v: -Math.max(20, (r.s - m.s) / 1.4 - m.speed), b: 1 }; this.spawn(ev); this.emit('brug', r, ev);
+  }
   /** Kaldes også når en anden telefon fortæller at nogen har brugt noget */
   spawn(ev) {
     if (this.items.length > 40) this.items.shift();
-    this.items.push({ id: ev.id, kind: ev.k, by: ev.by, to: ev.to, s: ev.s, x: ev.x, y: ev.y, v: ev.v || 0, t0: this.t, life: ev.k === 'is' ? 22 : ev.k === 'gaas' || ev.k === 'bytte' ? 12 : ev.k === 'kugle' ? 6.5 : 3.2 });
+    this.items.push({ id: ev.id, kind: ev.k, by: ev.by, to: ev.to, s: ev.s, x: ev.x, y: ev.y, v: ev.v || 0, b: ev.b ? 1 : 0, t0: this.t, life: ev.k === 'is' ? 22 : ev.k === 'gaas' || ev.k === 'bytte' ? 12 : ev.k === 'kugle' ? 6.5 : 3.2 });
   }
   stepItems(own, dt, t) {
     const L = this.items;
@@ -230,10 +249,13 @@ export class Sim {
       const it = L[i]; let dead = t - it.t0 > it.life;
       if (it.kind === 'snebold' || it.kind === 'groed') {
         let best = null, bd = 60; const vej = it.v < 0 ? -1 : 1;
-        for (const r of this.racers) { const d = (r.s - it.s) * vej; if (r.id !== it.by && d > -1 && d < bd && !r.finished) { bd = d; best = r; } }
+        for (const r of this.racers) { const d = (r.s - it.s) * vej; if (r.id !== it.by && (!it.b || r.id === it.to) && d > -1 && d < (it.b ? 400 : bd) && !r.finished) { bd = d; best = r; } }
         it.s += it.v * dt; if (best && bd < 24) best.fare = t; // 'duk!'
+        if (best && it.v) { const luk = it.v < 0 ? best.speed - it.v : it.v - best.speed, eta = bd / Math.max(4, luk); if (eta < 0.75) best.gribS = t; }
         if (best) { it.x += clamp(best.x - it.x, -9 * dt, 9 * dt); it.y += clamp(best.y + 0.8 - it.y, -9 * dt, 9 * dt); } else it.y += (this.track.groundY(it.s, it.x, it.y) + 0.6 - it.y) * dt * 4;
-        for (const r of this.racers) if (!dead && !r.finished && r.id !== it.by && Math.abs(r.s - it.s) < 1.5 && Math.abs(r.x - it.x) < 1.35 && Math.abs(r.y + 0.8 - it.y) < 1.7) { if (r.duck) { if (it.und !== r.id) { it.und = r.id; if (own(r)) this.emit('undveg', r); } continue; } dead = true; this.hit(r, it, own, (q) => { if (it.kind === 'groed') { q.groedT = 4.6; q.ryst = 0; q.boostT = q.nitroT = 0; this.emit('groed', q); return 'groed'; } this.freeze(q); return 'fryse'; }); }
+        for (const r of this.racers) if (!dead && !r.finished && r.id !== it.by && (!it.b || r.id === it.to) && Math.abs(r.s - it.s) < (it.b ? 3.5 : 1.5) && Math.abs(r.x - it.x) < 1.35 && Math.abs(r.y + 0.8 - it.y) < 1.7) { if (r.duck) { if (it.und !== r.id) { it.und = r.id; if (own(r)) this.emit('undveg', r); } continue; } dead = true; this.hit(r, it, own, (q) => { if (q.gribT > 0 || (q.kind === 'bot' && this.level > 0 && !it.b && this.rand() < 0.12)) { q.gribT = 0; q.invulnT = Math.max(q.invulnT, 0.8); if (!it.b) q.retur = { t: t + 0.32, kind: it.kind, to: it.by }; this.emit('greb', q); return 'grebet'; }
+          if (it.b) { q.speed *= 0.72; q.boostT = q.nitroT = 0; q.invulnT = Math.max(q.invulnT, 1.2); this.emit('drys', q); return 'drys'; }
+          if (it.kind === 'groed') { q.groedT = 4.6; q.ryst = 0; q.boostT = q.nitroT = 0; this.emit('groed', q); return 'groed'; } this.freeze(q); return 'fryse'; }); }
         if (it.s > this.track.length) dead = true;
       } else if (it.kind === 'is') {
         for (const r of this.racers) if (!dead && !r.finished && (r.id !== it.by || t - it.t0 > 1.5) && r.grounded && Math.abs(r.s - it.s) < 1.7 && Math.abs(r.x - it.x) < 1.9 && Math.abs(r.y - it.y) < 0.8) {

@@ -263,6 +263,7 @@ export const SFX = {
   kakao: [0.55, 1.1, (p) => { [0, 0.11, 0.22].forEach((t, i) => p.tone({ t, dur: 0.1, f: 230 + i * 50, f2: 480 + i * 80, amp: 0.7, dec: 0.045, att: 0.012 })); [72, 76, 79, 84].forEach((m, i) => p.tone({ t: 0.32 + i * 0.03, dur: 0.65, f: mtof(m), amp: 0.24, att: 0.05, dec: 0.25, shape: 1 })); return p.noise({ t: 0.3, dur: 0.6, f: 500, f2: 2600, amp: 0.25, att: 0.2, dec: 0.3 }); }],
   snebold: [0.5, 0.4, (p) => p.noise({ dur: 0.34, f: 700, f2: 3200, q: 1.8, amp: 0.9, att: 0.05, dec: 0.12 }).tone({ dur: 0.2, f: 300, f2: 900, amp: 0.25, dec: 0.08 })],
   groed: [0.55, 0.45, (p) => p.noise({ dur: 0.3, f: 420, f2: 1500, q: 1.6, amp: 0.8, att: 0.04, dec: 0.1 }).tone({ dur: 0.25, f: 220, f2: 520, amp: 0.4, dec: 0.1 })],
+  greb: [0.7, 0.5, (p) => { p.noise({ dur: 0.08, f: 1500, f2: 700, q: 1, amp: 0.9, dec: 0.03 }); return arp(p, [76, 83, 88], 0.04, 0.05, 0.4, 0.1); }],
   klask: [0.8, 0.6, (p) => p.tone({ dur: 0.22, f: 340, f2: 90, amp: 1, dec: 0.06, curve: 0.5, att: 0.002 }).noise({ dur: 0.35, f: 900, f2: 260, q: 1.2, amp: 1, dec: 0.09 }).tone({ t: 0.14, dur: 0.2, f: 180, f2: 420, amp: 0.4, dec: 0.06, att: 0.02 })],
   bytte: [0.5, 0.5, (p) => arp(p, [72, 79, 84, 91], 0, 0.05, 0.4, 0.12)],
   byt: [0.6, 1.0, (p) => { p.tone({ dur: 0.35, f: 300, f2: 1500, amp: 0.6, att: 0.01, dec: 0.3, shape: 1 }).tone({ t: 0.3, dur: 0.35, f: 1500, f2: 300, amp: 0.5, att: 0.01, dec: 0.3, shape: 1 }); return p.bell(0.62, 91, 0.4, 0.15); }],

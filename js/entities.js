@@ -153,6 +153,7 @@ export function createItemViews(scene, track) {
         const g = L.g, y = it.y || 0; track.place(g, it.s, it.x, it.kind === 'is' ? y + .08 : y + (it.kind === 'snebold' || it.kind === 'groed' ? .7 : it.kind === 'kugle' ? it.R || 1 : it.kind === 'bytte' ? .5 : 0), true);
         const age = t - L.t0, k = age < .3 ? 1.35 * Math.sin(clamp(age / .3, .1, 1) * 1.9) : 1 + Math.sin(t * 5) * .03;
         if (it.kind === 'snebold') { g.children[0].rotation.x = (it.v < 0 ? 1 : -1) * t * 14; g.scale.setScalar(1.75); g.position.y += Math.sin(clamp(age / .55, 0, 1) * PI) * 1.1; }  else if (it.kind === 'is') g.scale.set(k, 1, k);
+        else if (it.kind === 'snebold' && it.b) { g.scale.setScalar(2); g.position.y += Math.sin(clamp(age / 1.4, 0, 1) * PI) * 5; }
         else if (it.kind === 'groed') { g.children[0].rotation.x = -t * 7; g.scale.setScalar(1.5); g.position.y += Math.sin(clamp(age / .6, 0, 1) * PI) * 1.8; }
         else if (it.kind === 'bytte') { g.children[0].rotation.y = t * 9; g.scale.setScalar(1.15); g.position.y += 1 + Math.sin(t * 8) * .25; }
         else if (it.kind === 'kugle') { const R = it.R || 1; g.scale.setScalar(R / .42); g.children[0].rotation.x -= it.v * dt / R; }

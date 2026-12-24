@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { icon } from './icons.js';
 import { clamp } from './defs.js';
 
-const ORD = { fryse: ['BONK!', '#2f9bff'], glid: ['HOV!', '#19b8c8'], gaasland: ['RAP!', '#ff8a1f'], groed: ['KLASK!', '#e09a24'], byttet: ['BYT!', '#9b4dff'], kuglet: ['BUM!', '#2f9bff'], skjoldvaek: ['PUF!', '#2fbf5b'], blok: ['PUF!', '#8fa6c8'], bump: ['BUM!', '#ff4b3e'] };
+const ORD = { fryse: ['BONK!', '#2f9bff'], glid: ['HOV!', '#19b8c8'], gaasland: ['RAP!', '#ff8a1f'], groed: ['KLASK!', '#e09a24'], grebet: ['GREBET!', '#2fbf5b'], drys: ['PLASK!', '#2f9bff'], byttet: ['BYT!', '#9b4dff'], kuglet: ['BUM!', '#2f9bff'], skjoldvaek: ['PUF!', '#2fbf5b'], blok: ['PUF!', '#8fa6c8'], bump: ['BUM!', '#ff4b3e'] };
 const DISP = '"Lilita One", ui-rounded, system-ui, sans-serif', MORK = '#152451';
 
 function laerred(w, h, draw) {

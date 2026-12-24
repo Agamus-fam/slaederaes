@@ -76,7 +76,7 @@ function platformGeo(p, k, track) {
 export function createEntities(scene, track, entities, theme = 'by', quality = 'high') {
   const AHEAD = quality === 'low' ? 125 : 165;
   const root = new THREE.Group(); scene.add(root); const dispose = [], keep = (o) => { dispose.push(o); return o; };
-  const toy = keep(toyMaterial(theme === 'tivoli' ? 1 : 0)), list = entities.slice().sort((a, b) => a.s - b.s), N = list.length, byId = new Map();
+  const toy = keep(toyMaterial(theme === 'tivoli' || theme === 'skov' ? 1 : 0)), list = entities.slice().sort((a, b) => a.s - b.s), N = list.length, byId = new Map();
   // --- platforme (bøjet, ét træk pr. stk.) ---
   track.platforms.forEach((p, i) => { const m = new THREE.Mesh(keep(platformGeo(p, i, track)), toy); m.matrixAutoUpdate = false; root.add(m); });
   // --- vejvisere i gaflerne ---
@@ -98,7 +98,7 @@ export function createEntities(scene, track, entities, theme = 'by', quality = '
   if (count.is) types.is = inst(flat(), keep(new THREE.MeshBasicMaterial({ map: keep(iceTex()), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), count.is);
   const rad = keep(radial());
   const shadow = inst(flat(), keep(new THREE.MeshBasicMaterial({ map: rad, color: '#1d3a78', transparent: true, opacity: .42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })), N);
-  const halo = inst(new THREE.PlaneGeometry(1, 1), keep(new THREE.MeshBasicMaterial({ map: rad, transparent: true, opacity: theme === 'tivoli' ? .55 : .24, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })), N);
+  const halo = inst(new THREE.PlaneGeometry(1, 1), keep(new THREE.MeshBasicMaterial({ map: rad, transparent: true, opacity: theme === 'tivoli' || theme === 'skov' ? .55 : .24, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })), N);
   // --- pr. ting: fast grundstilling ---
   const o = new THREE.Object3D(), rec = list.map((e) => { const r = { e, mesh: types[e.type] || null, base: new THREE.Vector3(), q: new THREE.Quaternion(), rx: Math.cos(track.heading(e.s)), rz: Math.sin(track.heading(e.s)), gone: 0, mode: 0, ph: (e.id * 1.7) % 6.28 };
     track.place(o, e.s, 0, e.y, true); r.base.copy(o.position); r.q.copy(o.quaternion); byId.set(e.id, r); return r; });

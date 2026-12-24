@@ -1,4 +1,4 @@
-// De tre baner. Alt ligger i banekoordinater (s, x, y). Samme seed og niveau => præcis samme bane på alle telefoner.
+// Banerne. Alt ligger i banekoordinater (s, x, y). Samme seed og niveau => præcis samme bane på alle telefoner.
 // Vejen deles i vejgafler; mellem dem lægges scenerne automatisk ud med god luft (GAP meter pr. niveau).
 import { rng, smooth } from './defs.js';
 
@@ -172,7 +172,25 @@ const tivoli = bane({
     ['par', 'biler', 'stamme', 'snor', 'plov', 'gaes', 'port', 'port2', 'boder', 'rampe', 'trampolin', 'bold', 'hegn', 'is']],
   ekstra() {},
 });
-export const COURSES = [by, havn, tivoli];
+/* ---------------------------------------------------------------- Nordlysskoven */
+const skov = bane({
+  id: 'skov', name: 'Nordlyset', tagline: 'Mellem store graner under det grønne nordlys', theme: 'skov',
+  soft: ['snemand', 'snemand', 'tonde'], hard: ['tonde', 'kasser'], lessons: LESSONS,
+  segments: seg([[80, 0, .12], [100, 40, .14], [90, -46, .16], [80, 0, .23], [200, 8, .13], [110, 64, .14], [100, 0, .2],
+    [110, -72, .13], [90, 20, .16], [90, 0, .12, 10], [110, 50, .15], [210, -6, .14], [100, -58, .13], [80, 0, .23],
+    [110, 66, .13], [90, -30, .17], [90, 0, .19], [130, -12, .08, 10.3]]),
+  forks: [{ s0: 358, s1: 540, half: 6, left: { navn: 'Skoven', stil: 'skov' }, right: { navn: 'Søen', stil: 'is' } },
+    { s0: 1174, s1: 1356, half: 6, left: { navn: 'Tagene', stil: 'tag' }, right: { navn: 'Lysene', stil: 'lys' } }],
+  platforms: [
+    { s0: 1224, s1: 1262, x0: -15.2, x1: -10.7, y: 3.0, rampIn: 14, solid: true, kind: 'tag' },
+    { s0: 1267, s1: 1308, x0: -15.2, x1: -10.7, y: 2.0, rampIn: 0, solid: false, kind: 'bro' }],
+  landmarks: [{ type: 'gran', s: 290, side: 1 }, { type: 'tunnel', s0: 690, s1: 742 }, { type: 'gran', s: 840, side: -1 }, { type: 'iscave', s0: 966, s1: 1040 },
+    { type: 'togbro', s: 1510 }, { type: 'molle', s: 1620, side: 1 }, { type: 'gran', s: 1800, side: -1 }],
+  scener: [[...ROLIG, 'rampe'], ['udenom', 'par', 'hegn', 'stamme', 'snor', 'bold', 'gaes', 'stamme', 'rampe', 'trampolin', 'port', 'bunke'],
+    ['par', 'bold', 'stamme', 'snor', 'plov', 'gaes', 'port', 'port2', 'is', 'rampe', 'trampolin', 'bold', 'hegn', 'stamme']],
+  ekstra() {},
+});
+export const COURSES = [by, havn, tivoli, skov];
 
 /* ---------------------------------------------------------------- Øvebakken: den første tur, hvor man lærer at køre */
 export const OVE = { styr: 46, hop: 182, duk: 262, gave: 326 };

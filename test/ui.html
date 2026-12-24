@@ -3,7 +3,7 @@
 <body><canvas id=c style="background:linear-gradient(#6db4ee,#cfe8f8 45%,#f4faff 46%,#a9cde8)"></canvas><div id=ui></div><script type=module>
 import {createUI} from '../js/ui.js';import {createInput} from '../js/input.js';import {CHARACTERS,PLAYER_COLORS} from '../js/defs.js';
 const log=window.LOG=[];const h=new Proxy({},{get:(_,k)=>(...a)=>{log.push([k,...a]);const f=flow[k];if(f)f(...a)}});
-const courses=[{id:'by',name:'Byen',tagline:'Ned gennem gaderne',theme:'by'},{id:'havn',name:'Havnen',tagline:'Forbi skibe og fyrtårn',theme:'havn'},{id:'tivoli',name:'Tivoli',tagline:'Lys, musik og karruseller',theme:'tivoli'}];
+const courses=[{id:'by',name:'Byen',tagline:'Ned gennem gaderne',theme:'by'},{id:'havn',name:'Isfjorden',tagline:'Forbi skibe og fyrtårn',theme:'havn'},{id:'skov',name:'Nordlyset',tagline:'Mellem store graner under det grønne nordlys',theme:'skov'},{id:'tivoli',name:'Tivolinatten',tagline:'Lys, musik og karruseller',theme:'tivoli'}];
 const ui=window.UI=createUI(document.getElementById('ui'),h),inp=createInput(document.getElementById('c'));
 const ps=['Mormor Turbo','<img src=x onerror=window.XSS=1>','Pebernødde-Per','Bo','Åse Ærlig Østergaard','Frosne Frode','Ib','Hop-Hanne'].map((name,i)=>({id:'p'+i,name,char:CHARACTERS[i].id,sled:'sofa',color:PLAYER_COLORS[i],ready:i!==3,me:i===1,host:i===0,place:i+1,time:83.4+i*1.7,total:30-i*3,points:10-i}));
 const full={x:0,y:0,w:1,h:1};

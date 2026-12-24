@@ -50,6 +50,13 @@ export function createUI(root, handlers = {}) {
     }
   });
 
+  // computer: Enter trykker på skærmens store knap, så man kan spille uden musen
+  listen(window, 'keydown', (e) => {
+    if (e.code !== 'Enter' && e.code !== 'NumpadEnter' || e.repeat || e.metaKey || e.ctrlKey || (e.target.closest && e.target.closest('button,input,a'))) return;
+    const hvor = helpEl || [...root.querySelectorAll('.ov')].pop() || root, L = [...hvor.querySelectorAll('.kornu,.groen.stor,.groen')].filter((b) => !b.disabled && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden');
+    if (L[0]) { e.preventDefault(); L[0].click(); }
+  });
+
   // Portrætter: rigtige fra racers.js når de findes, ellers egne tegninger
   const picCache = new Map();
   function face(id, cls = '') {
@@ -117,7 +124,7 @@ export function createUI(root, handlers = {}) {
 
   // ---------- valgene: bane, modstandere og fart samlet ét sted, så de ikke fylder på vejen til løbet ----------
   const lbane = () => { const b = load().bane; return b === 'cup' || lastCourses.some((c) => c.id === b) ? b : 'by'; };
-  const baner = () => lastCourses.map((x) => [x.id, coursePic(x.theme), x.name, x.tagline]).concat([['cup', icon('pokal'), 'Pokalen', 'Alle tre baner']]);
+  const baner = () => lastCourses.map((x) => [x.id, coursePic(x.theme), x.name, x.tagline]).concat([['cup', icon('pokal'), 'Pokalen', 'Alle fire baner']]);
   /** Alle valg på ét ark. Et tryk vælger, og det gælder, når arket lukkes. {course, opts, ekstra, onCourse} kommer fra holdet, ellers er det det, der er gemt på telefonen */
   function valg({ course, opts, ekstra, onCourse } = {}) {
     closeHelp(); const foer = { course: course || lbane(), ...fixOpts(opts || savedOpts()) }, o = { ...foer };

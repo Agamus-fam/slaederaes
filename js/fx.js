@@ -94,7 +94,7 @@ void main(){ vec2 c=mix(vec2(0.0,1.0),vec2(1.0,0.0),vKind); float a=texture2D(uM
   #include <colorspace_fragment>
   gl_FragColor=vec4(gl_FragColor.rgb*a,a); }`;
 
-const THEMES = { by: { wind: [0.5, -1.5, 0.3], a: 0.9, col: '#ffffff' }, havn: { wind: [2.6, -1.9, 0.7], a: 0.85, col: '#f2f9ff' }, tivoli: { wind: [0.3, -1.1, 0.2], a: 0.95, col: '#fff6ea' }, menu: { wind: [0.25, -0.9, 0.1], a: 0.9, col: '#ffffff' } };
+const THEMES = { by: { wind: [0.5, -1.5, 0.3], a: 0.9, col: '#ffffff' }, havn: { wind: [2.6, -1.9, 0.7], a: 0.85, col: '#f2f9ff' }, tivoli: { wind: [0.3, -1.1, 0.2], a: 0.95, col: '#fff6ea' }, skov: { wind: [0.4, -1.0, 0.2], a: 0.9, col: '#eafffb' }, menu: { wind: [0.25, -0.9, 0.1], a: 0.9, col: '#ffffff' } };
 const FEST = ['#ff4b3e', '#ffc21a', '#2fbf5b', '#2f8cff', '#b45cff', '#ff7ac0', '#19c8c8'].map((c) => new THREE.Color(c));
 const HVID = new THREE.Color('#ffffff'), GULD = new THREE.Color('#ffb81c'), ILD = new THREE.Color('#ff7418'), ISB = new THREE.Color('#5cc4ff'), KRYMME = new THREE.Color('#c9803a'), HIMMEL = new THREE.Color('#a4d4ff'), KLUMP = new THREE.Color('#d3e6ff');
 const REGN = Array.from({ length: 24 }, (_, i) => new THREE.Color().setHSL(i / 24, 1, 0.56));

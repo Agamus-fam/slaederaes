@@ -13,7 +13,7 @@ let f=await fam();console.log(JSON.stringify(f));ok('person gemt',f.length===1&&
 ok('spiller 0 er mig',await p.evaluate(()=>{const s=UI.savedPlayers(3);return s[0].name==='Åse'&&s[1].char!==s[2].char&&s.length===3}));
 await p.waitForTimeout(400);await p.locator('.mig').tap();await lab('Ny');await lab('Dyr og nisser');await lab('Rikke Ræv');await tap('Færdig');f=await fam();ok('dyr i familien, tomt navn klarer sig',f.length===2&&f[1].char==='raev'&&f[1].name.length>2);
 await lab('Åse');ok('valgt person spiller',await p.evaluate(()=>UI.savedPlayers(1)[0].name==='Åse'&&UI.screen==='title'));
-await tap('Kør sammen');await tap('Samme telefon');await lab('2 spillere');await tap('Over for hinanden');ok('valg af pladser',await p.evaluate(()=>LOG.some(x=>x[0]==='onLocal'&&x[1]===2&&x[2]===true)));
+await tap('Kør sammen');await tap('Vi deler');await lab('2 spillere');await tap('Over for hinanden');ok('valg af pladser',await p.evaluate(()=>LOG.some(x=>x[0]==='onLocal'&&x[1]===2&&x[2]===true)));
 const nn=f[1].name;await lab(nn);await lab('Åse');await tap('Kør!');const d=(await p.evaluate(()=>LOG)).filter(x=>x[0]==='onSetupDone').at(-1)[1];ok('hvem kører',d.length===2&&d[0].name===nn&&d[1].name==='Åse'&&d[1].helper===true&&d[0].color!==d[1].color);
 await p.evaluate(()=>GO('lobby'));await p.evaluate(()=>UI.show('setup',{max:1}));await lab(nn);ok('holdet: skift person',(await p.evaluate(()=>LOG)).filter(x=>x[0]==='onSetupDone').at(-1)[1][0].name===nn);
 await p.evaluate(()=>UI.show('familie'));await lab('Ret '+nn);await lab('Slet');await tap('Behold');ok('behold',(await fam()).length===2);await lab('Slet');await p.locator('.ov .b.roed').tap();f=await fam();ok('slettet',f.length===1&&f[0].name==='Åse');

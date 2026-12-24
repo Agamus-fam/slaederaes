@@ -43,6 +43,8 @@ const ui = createUI(document.getElementById('ui'), {
   onPractice() { practice(); }, onPracticeSkip() { practiceDone(true); }, onPracticeDone() { practiceDone(); },
   onLocal(n, face) { G.kind = 'local'; G.face = !!face; setup(n); },
   onOnline() { G.kind = 'online'; G.face = false; G.players = ui.savedPlayers(1); online(); }, // figuren skiftes med blyanten på holdet
+  onInviter() { G.vaert = true; lobbyScreen(); }, // kom via et link, men vil selv invitere
+  onKoerMed() { G.choosing = false; if (G.room) { G.room.setPlayer(netPlayer()); lobbyScreen(); } else online(); },
   onSound(n) { audio.sfx(n); },
   onSetupDone(ps) {
     G.players = ps.map((p, i) => ({ ...p, color: p.color || PLAYER_COLORS[i] }));
@@ -418,16 +420,20 @@ function webJoin() {
 /** To startede samtidig: den der har det største id flytter over */
 function mergeRooms() { const o = G.rooms[0], r = G.room; if (!o || G.choosing || r.racing || r.players().length > 1 || !(o.id < r.id)) return; G.room = null; r.leave(); G.screen = 'online'; online(); }
 const netPlayer = () => { const p = G.players[0]; return { name: p.name, char: p.char, sled: p.sled, color: p.color, helper: !!p.helper, ready: !G.choosing }; };
-function online() { ensureNet(); G.screen = 'online'; const st = G.net.status; ui.show('online', { rooms: WEB ? [] : G.rooms, status: WEB && st === 'ready' ? (G.rooms.length && G.rooms.every((r) => r.count >= r.max) ? 'fuldt' : 'connecting') : st, web: WEB }); if (WEB) webJoin(); }
+function online() { ensureNet(); G.screen = 'online'; const st = G.net.status; if (WEB && (!GUEST || G.vaert) && st !== 'unavailable' && !(G.rooms.length && G.rooms.every((r) => r.count >= r.max))) { const p = G.players[0]; ui.show('lobby', { players: [{ name: p.name, char: p.char, color: p.color, me: true, host: true, ready: true }], isHost: true, courses: COURSES, off: st === 'offline', invite: inviteUrl() }); return webJoin(); } /* invitationen vises straks, mens holdet samles */ ui.show('online', { rooms: WEB ? [] : G.rooms, status: WEB && st === 'ready' ? (G.rooms.length && G.rooms.every((r) => r.count >= r.max) ? 'fuldt' : 'connecting') : st, web: WEB }); if (WEB) webJoin(); }
 function joined(room) {
   G.room = room; G.lobbySet = { course: room.lobby?.course || (ui.savedCourse() === 'cup' ? COURSES[0].id : ui.savedCourse()), cup: room.lobby?.cup ?? ui.savedCourse() === 'cup', bots: room.isHost ? G.opts.bots : room.lobby?.bots ?? 3, level: room.isHost ? G.opts.level : room.lobby?.level ?? 0 };
-  if (room.isHost) room.setLobby(G.lobbySet);
-  room.onChange(() => { if (G.room !== room) return; if (G.screen === 'lobby') lobbyScreen(); }); room.onHost(() => { if (G.room === room) { if (G.screen === 'lobby') lobbyScreen(); takeBots(); if (G.race?.results) showResults(G.race); } });
+  if (room.isHost) room.setLobby(G.lobbySet); andenFigur();
+  room.onChange(() => { if (G.room !== room) return; andenFigur(); if (G.screen === 'lobby') lobbyScreen(); else if (ui.screen === 'inviteret') inviteret(); }); room.onHost(() => { if (G.room === room) { if (G.screen === 'lobby') lobbyScreen(); takeBots(); if (G.race?.results) showResults(G.race); } });
   room.onStart((i) => { if (G.room === room) netStart(i); });
-  room.onEvent((e) => { const R = G.race; if (R && e.k === 'ramt') return netRamt(R, e); if (R && e.k === 'skub') { const p = R.sim.racers.find((r) => r.id === e.by), q = R.sim.racers.find((r) => r.id === e.to), d = e.d < 0 ? -1 : 1; if (p && q && p !== q && !R.own(p) && Math.abs(p.s - q.s) < 25 && (!R.own(q) || R.sim.skubbet(q, d))) onSim('skub', p, { o: q, d }); return; } if (R && ITEMS[e.k] && typeof e.id === 'string' && ['s', 'x', 'y'].every((k) => Number.isFinite(e[k])) && R.sim.racers.some((r) => r.id === e.by)) { if (e.v < 0 && !e.b) for (const r of R.sim.racers) if (R.own(r) && r.id !== e.by && r.s > e.s - 4 && r.s < e.s + 9) e.s = r.s + 4; if (e.k === 'is') { const af = R.sim.racers.find((r) => r.id === e.by); for (const r of R.sim.racers) if (R.own(r) && r !== af && r.s < af.s && r.s > e.s - 2.5 && r.s < e.s + 11 && Math.abs(r.x - e.x) < 2.2) e.s = r.s + 3; } /* kastet bagud: nettet er lidt forsinket, og bolden skal ikke dukke op bag ved en */ R.sim.spawn({ ...e, v: clamp(+e.v || 0, e.b ? -260 : -40, 60), s: clamp(e.s, 0, R.track.length) }); onSim('brug', R.sim.racers.find((r) => r.id === e.by), e); } });
-  if (!G.choosing) lobbyScreen(); vaagen();
+  room.onEvent((e) => { const R = G.race; if (R && e.k === 'ramt') return netRamt(R, e); if (R && e.k === 'skub') { const p = R.sim.racers.find((r) => r.id === e.by), q = R.sim.racers.find((r) => r.id === e.to), d = e.d < 0 ? -1 : 1; if (p && q && p !== q && !R.own(p) && Math.abs(p.s - q.s) < 40 && (!R.own(q) || R.sim.skubbet(q, d))) onSim('skub', p, { o: q, d }); return; } if (R && ITEMS[e.k] && typeof e.id === 'string' && ['s', 'x', 'y'].every((k) => Number.isFinite(e[k])) && R.sim.racers.some((r) => r.id === e.by)) { if (e.v < 0 && !e.b) for (const r of R.sim.racers) if (R.own(r) && r.id !== e.by && r.s > e.s - 4 && r.s < e.s + 9) e.s = r.s + 4; if (e.k === 'is') { const af = R.sim.racers.find((r) => r.id === e.by); for (const r of R.sim.racers) if (R.own(r) && r !== af && r.s < af.s && r.s > e.s - 2.5 && r.s < e.s + 11 && Math.abs(r.x - e.x) < 2.2) e.s = r.s + 3; } /* kastet bagud: nettet er lidt forsinket, og bolden skal ikke dukke op bag ved en */ R.sim.spawn({ ...e, v: clamp(+e.v || 0, e.b ? -260 : -40, 60), s: clamp(e.s, 0, R.track.length) }); onSim('brug', R.sim.racers.find((r) => r.id === e.by), e); } });
+  if (!G.choosing) lobbyScreen(); else if (ui.screen === 'inviteret') inviteret(); vaagen();
 }
-const lobbyData = () => { const r = G.room, l = r.isHost ? G.lobbySet : { ...G.lobbySet, ...r.lobby }; return { players: r.players(), isHost: r.isHost, course: l.course, cup: l.cup, opts: { bots: l.bots, level: l.level }, courses: COURSES, waiting: r.waiting, off: !r.connected, name: r.name, invite: WEB ? inviteUrl() : '' }; };
+/** Har gæsten ikke lavet sig selv endnu, må de to ikke ligne hinanden */
+function andenFigur() { const r = G.room, p = G.players[0], ps = r.players().filter((q) => !q.me); if (r.isHost || ui.family().length || !ps.some((q) => q.host && q.char === p.char)) return; const c = CHARACTERS.find((x) => !ps.some((q) => q.char === x.id)); if (!c) return; Object.assign(p, { name: c.name, char: c.id }); r.setPlayer(netPlayer()); }
+/** Linket er åbnet: hvem inviterer, og ét tryk for at være med */
+function inviteret() { G.screen = 'setup'; const p = G.players[0], h = G.room?.players().find((q) => q.host && !q.me); ui.show('inviteret', { mig: { char: p.char, sled: p.sled, color: p.color }, vaert: h ? { name: h.name, char: h.char } : null }); }
+const lobbyData = () => { const r = G.room, l = r.isHost ? G.lobbySet : { ...G.lobbySet, ...r.lobby }; return { players: r.players(), isHost: r.isHost, course: l.course, cup: l.cup, opts: { bots: l.bots, level: l.level }, courses: COURSES, waiting: r.waiting, off: !r.connected, name: r.name, invite: WEB ? inviteUrl() : '', gaest: GUEST && !G.vaert }; };
 function lobbyScreen() { if (G.race) return; G.screen = 'lobby'; G.mode = 'menu'; ui.show('lobby', lobbyData()); }
 function startOnline(i) {
   const room = G.room; if (!room?.isHost) return; const idx = Math.max(0, i), cup = G.lobbySet.cup, ps = room.players(), seed = ((Math.random() * 1e9) | 0) * 4 + G.lobbySet.level; // farten ligger i de to nederste bit, så alle får den samme
@@ -483,7 +489,7 @@ function frame(now) {
   }
   if (G.mode === 'race' && G.race) raceFrame(dt, now); else if (G.mode === 'menu') menuFrame(dt, now);
 }
-if (GUEST) setTimeout(() => { if (G.mode === 'menu' && !G.players.length) { G.kind = 'online'; let d = false; try { d = sessionStorage.getItem('slaederaes.direkte'); sessionStorage.removeItem('slaederaes.direkte'); } catch {} if (d) { G.players = ui.savedPlayers(1); online(); } else { G.players = ui.savedPlayers(1); G.choosing = true; G.screen = 'setup'; webJoin(); setup(1); } } }, 0); // kom via et link: vælg figur og kør med
+if (GUEST) setTimeout(() => { if (G.mode === 'menu' && !G.players.length) { G.kind = 'online'; let d = false; try { d = sessionStorage.getItem('slaederaes.direkte'); sessionStorage.removeItem('slaederaes.direkte'); } catch {} if (d) { G.players = ui.savedPlayers(1); online(); } else { G.players = ui.savedPlayers(1); G.choosing = true; inviteret(); webJoin(); } } }, 0); // kom via et link: vælg figur og kør med
 try { Object.assign(G.opts, ui.savedOpts?.()); } catch {}
 window.__G = G; window.__R = renderer;
 if (Q.has('auto')) { // kun til afprøvning

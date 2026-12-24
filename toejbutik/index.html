@@ -35,7 +35,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 #clockp{text-align:right}
 #state{color:#ffb3b3}#state.on{color:#a6f0b8}
 #goal{margin:8px auto 0;max-width:430px;background:#fff;border-radius:14px;padding:8px 14px;font-weight:700;font-size:15px;line-height:1.25;text-align:center}
-#goal i{display:block;height:6px;border-radius:3px;background:#f1d5d8;margin-top:6px;overflow:hidden}
+#goal.go{pointer-events:auto;cursor:pointer;padding-right:40px;min-height:44px;display:grid;align-items:center;box-shadow:0 0 0 3px var(--sun)}#goal.go::after{content:'';position:absolute;right:15px;top:50%;width:9px;height:9px;border:solid var(--wine);border-width:3px 3px 0 0;transform:translateY(-50%) rotate(45deg)}#goal.go:active{transform:scale(.98)}#goal i{display:block;height:6px;border-radius:3px;background:#f1d5d8;margin-top:6px;overflow:hidden}
 #goal i u{display:block;height:100%;background:var(--wine2)}
 #grow{position:relative;z-index:2;display:flex;align-items:center;gap:10px;margin:6px auto 0;max-width:430px;width:100%;min-height:44px;border:0;border-radius:14px;background:#5e1431;color:#fff;padding:6px 14px 6px 10px;font:inherit;text-align:left;cursor:pointer;pointer-events:auto}
 #grow[hidden]{display:none}#grow svg{width:24px;height:24px;flex:none;fill:none;stroke:#ffd12e;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
@@ -60,10 +60,10 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 #act:active{transform:translateY(4px);box-shadow:0 1px 0 #b98c00}
 #act kbd{display:none}
 #drop,#mv{background:#fff;font-weight:700;padding:0 18px;border-radius:18px}
-#carry{position:absolute;left:calc(12px + var(--sl));right:calc(12px + var(--sr));bottom:calc(12px + var(--sb));background:var(--wine);color:#fff;border-radius:20px;padding:8px;display:grid;gap:7px;pointer-events:auto;max-width:372px;margin:auto}#carry[hidden]{display:none}
+#carry{position:absolute;left:calc(12px + var(--sl));right:calc(12px + var(--sr));bottom:calc(12px + var(--sb));background:var(--wine);color:#fff;border-radius:20px;padding:8px;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;pointer-events:auto;max-width:372px;margin:auto}#carry[hidden]{display:none}
 #carry header{display:flex;align-items:center;gap:8px;padding:0 2px 0 6px;min-height:44px}#carry header div{flex:1;min-width:0}#carry b{display:block;font-size:16px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#carry small{display:block;font-size:13px;font-weight:600;color:#ffd9d8}#carry .ku{background:#ffffff24;color:#fff;font-weight:700;font-size:14px;padding:0 14px;min-height:44px;border-radius:14px}
 .kg{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;max-height:118px;overflow-y:auto;touch-action:pan-y}.kg button{position:relative;background:#fff4f2;border-radius:14px;height:56px;padding:3px;min-height:0;border:3px solid transparent;display:grid;place-items:center}.kg img{height:46px;width:100%;object-fit:contain}.kg button[aria-pressed=true]{border-color:var(--sun);background:#fff}.kg .nej img{opacity:.35}.kg i{position:absolute;right:-1px;bottom:-1px;min-width:20px;font:800 12px/20px Outfit,system-ui,sans-serif;background:var(--wine);color:#fff;border-radius:10px;text-align:center}
-@media(max-aspect-ratio:1/1){#hud:has(#carry:not([hidden])) #acts{bottom:calc(24px + var(--kh,0px) + var(--sb))}}@media(min-aspect-ratio:1/1){#carry{bottom:calc(14px + var(--sb));max-width:min(420px,calc(100vw - 480px))}}@media(max-height:480px){.kg{max-height:56px}#carry{padding:6px}#carry header{min-height:36px}#carry .ku{min-height:36px}}#hud.attill #carry{display:none}
+@media(max-aspect-ratio:1/1){#hud:has(#carry:not([hidden])) #acts{bottom:calc(24px + var(--kh,0px) + var(--sb))}}@media(min-aspect-ratio:1/1){#carry{bottom:calc(14px + var(--sb));max-width:min(420px,calc(100vw - 480px))}}@media(max-height:480px){.kg{max-height:118px}#carry{padding:6px;right:auto;margin:0;max-width:none;width:206px}#carry header{min-height:36px}#carry .ku{min-height:36px}}#hud.attill #carry{display:none}
 #stick{position:absolute;width:120px;height:120px;border-radius:50%;background:#ffffff40;border:3px solid #ffffffa0;transform:translate(-50%,-50%)}
 #stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fff}
 #hint{position:absolute;left:calc(14px + var(--sl));bottom:calc(20px + var(--sb));background:#ffffffe8;border-radius:14px;padding:8px 14px;font-size:14px;font-weight:700;max-width:46vw}
@@ -139,7 +139,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 #fade{position:fixed;inset:0;background:#160818;opacity:0;pointer-events:none;transition:opacity .5s}
 @media(hover:hover) and (pointer:fine){#act kbd{display:inline-block;background:#0002;border-radius:7px;padding:1px 8px;margin-right:8px;font:inherit}}
 #repb{padding-bottom:0}#repb .go{margin:8px 0 14px;position:sticky;bottom:14px;z-index:1;box-shadow:0 0 0 14px #fff}.sheet header{flex:none}
-@media(max-width:620px){#toasts{left:calc(12px + var(--sl));transform:none;width:calc(100% - 96px - var(--sl) - var(--sr))}#goal{margin-left:0;margin-right:72px}#grow{margin-left:0;width:calc(100% - 72px)}.step{grid-template-columns:92px 1fr}.step .plan{width:92px;height:52px}.step .here{grid-column:2}}
+@media(max-width:620px){#toasts{left:calc(12px + var(--sl));justify-items:start;transform:none;width:calc(100% - 96px - var(--sl) - var(--sr))}#goal{margin-left:0;margin-right:72px}#grow{margin-left:0;width:calc(100% - 72px)}.step{grid-template-columns:92px 1fr}.step .plan{width:92px;height:52px}.step .here{grid-column:2}}
 @media(max-height:480px){#goal{margin-top:-46px;max-width:340px}#side{grid-auto-flow:column;top:calc(66px + var(--st))}#toasts{top:calc(64px + var(--st))}#start{align-items:flex-start}#start h1{font-size:26px}#start .box{gap:8px;padding:14px}#act{min-height:58px}}
 @media(max-height:480px){#grow{margin-left:0;margin-top:6px;max-width:250px;min-height:44px;padding:4px 10px 4px 8px}#toasts{top:calc(116px + var(--st));width:min(60vw,380px)}
 .sheet header{padding:4px 6px 4px 16px}.sheet h2{font-size:19px}#shop h2 small{display:none}#tabs{padding:4px 8px}#tabs button{min-width:64px;padding:2px 8px 4px;font-size:13px}#tabs img,#tabs svg{width:30px;height:30px}#tabs svg{padding:4px}
@@ -2130,7 +2130,7 @@ function nextDay(){if(sleeping)return;sleeping=true;$('fade').style.opacity=1;se
 function sendHome(){const back=[];for(const c of people){if(!c.paid)for(const it of c.items){const s=it.f.slots[it.i];if(fixtures.includes(it.f)&&s&&!s.item)setItem(it.f,it.i,it.p,it.c);else back.push([it.p,it.c,1])}release(c)}people=[];Q=[];paying=null;for(const f of fixtures)for(const s of f.slots)s.res=null;if(back.length)deliverMix(back)}
 function newDay(){{sleeping=false;S.money=Math.max(0,S.money-GROW[level()].rent-(S.help?WAGE:0));sendHome();$('rep').hidden=true;S.day++;S.min=OPEN;S.today=today();for(const b of booths){b.busy=null;b.open=1}
   const any=boxes.length||carry||fixtures.some(f=>f.slots.some(s=>s.item));if(!any&&S.money<200){S.money+=300;toast('Din familie giver dig 300 kr. til nye varer','good')}
-  standAt(-1.35,2.1);walk=null;pl.want=pl.h=Math.PI;yaw=0;paused=false;$('fade').style.opacity=0;toast('Godmorgen! Vend skiltet, når du er klar.','good');save();bump()}}
+  standAt(-1.35,2.1);walk=null;pl.say=null;pl.want=pl.h=Math.PI;yaw=0;paused=false;$('fade').style.opacity=0;toast('Godmorgen! Vend skiltet, når du er klar.','good');save();bump()}}
 
 /* ---------- Mål ---------- */
 const TUT=[
@@ -2142,14 +2142,15 @@ const TUT=[
 const GOALS=[['Sælg 10 varer',()=>S.tot.sold,10,200],['Sælg 5 par Nike-sko',()=>S.tot.nike,5,500],['Gør 3 festkunder klar med kjole og højhæle',()=>S.tot.party,3,600],['Sælg en designertaske',()=>S.tot.bags,1,800],['Sælg for 25.000 kr. i alt',()=>S.tot.earn,25000,1000],['Køb 6 nye møbler til butikken',()=>S.extra.filter(e=>!e.free).length+Math.max(0,S.own.length-(S.old?7:2)),6,1500],['Sælg 10 designertasker',()=>S.tot.bags,10,2500],['Sælg for 250.000 kr. i alt',()=>S.tot.earn,250000,10000],['Sælg 10 trøjer, du selv har designet',()=>S.tot.egen||0,10,2000],['Få 25 point i et modeshow',()=>S.bestShow||0,25,2500]];
 let goalK='';
 function goals(){
- let txt='',pc=-1;const late=!open&&!Q.length&&S.min>=1080;
+ let txt='',pc=-1;const late=!open&&!Q.length&&S.min>=1080,wait=S.tut>=TUT.length&&!helper&&!tillOn&&!!front();
  while(S.tut<TUT.length&&TUT[S.tut][1]()){S.tut++;sfx.win();bump()}
  if(late&&S.min>=CLOSE)txt='Dagen er slut. Gå til døren for at gå hjem';
  else if(S.tut<TUT.length)txt=TUT[S.tut][0];
+ else if(wait)txt=Q.length>1?Q.length+' kunder venter ved kassen':'En kunde venter ved kassen';
  else if(S.goal<GOALS.length){const g=GOALS[S.goal],v=g[1]();if(v>=g[2]){S.money+=g[3];S.goal++;sfx.win();toast('Mål nået! +'+kr(g[3]),'good')}txt=g[0];pc=Math.min(100,v/g[2]*100)}
  else txt='Du har nået alle mål. Butikken er din!';
  const k=txt+(pc|0);if(k!==goalK){goalK=k;const e=$('goal');e.textContent=txt;if(pc>=0){const i=document.createElement('i'),u=document.createElement('u');u.style.width=pc+'%';i.append(u);e.append(i)}}
- const q=late&&S.min>=CLOSE?[0,2.4,5.2]:S.tut<TUT.length?TUT[S.tut][2]():null;guide(q);arrow.visible=!!q&&Math.hypot(q[0]-pl.x,q[2]-pl.z)>1.5;if(q)arrow.position.set(q[0],q[1]+Math.sin(performance.now()/220)*.09,q[2])}
+ const q=late&&S.min>=CLOSE?[0,2.4,5.2]:S.tut<TUT.length?TUT[S.tut][2]():wait?[T.x,2.2,T.z-1]:null;goalQ=q;$('goal').classList.toggle('go',!!q||S.tut===4);guide(q);arrow.visible=!!q&&Math.hypot(q[0]-pl.x,q[2]-pl.z)>1.5;if(q)arrow.position.set(q[0],q[1]+Math.sin(performance.now()/220)*.09,q[2])}
 /* Pile på gulvet viser vej til det næste, du skal */
 const chev=(()=>{const s=new THREE.Shape();[[-.17,-.1],[0,.05],[.17,-.1],[.17,.02],[0,.17],[-.17,.02]].forEach((p,i)=>i?s.lineTo(...p):s.moveTo(...p));const m=new THREE.InstancedMesh(new THREE.ShapeGeometry(s).rotateX(-Math.PI/2).rotateY(Math.PI),new THREE.MeshBasicMaterial({color:'#ffd12e',transparent:true,opacity:.95,depthWrite:false}),22);m.frustumCulled=false;m.renderOrder=2;scene.add(m);return m})();
 let gPath=null,gT=0;
@@ -2183,17 +2184,17 @@ function findAction(){near=null;const L=[];const add=(d,max,label,fn,at,rep)=>{i
 function take(b){boxes.splice(boxes.indexOf(b),1);settle(b);carry=b;b.g.position.set(0,.92,.44);b.g.rotation.set(0,0,0);pl.body.add(b.g);pl.mode='box';sfx.box();bump()}
 function drop(){if(!carry)return;const b=carry;b.g.removeFromParent();const o={x:pl.x+Math.sin(pl.h)*.65,z:pl.z+Math.cos(pl.h)*.65};nudge(o,.3);if(area(o.x,o.z)!==area(pl.x,pl.z)||!los([pl.x,pl.z],[o.x,o.z])){o.x=pl.x;o.z=pl.z}placeBox(b,o.x,0,o.z);carry=null;pl.mode='';sfx.box();bump()}
 /* Kassens indhold: spilleren vælger selv varen og hænger den op, én ad gangen. Den valgte vare ligger forrest i listen */
-const kid=l=>l[0].id+'|'+l[1];let boxF=null,lastPut=null;
+const kid=l=>l[0].id+'|'+l[1];let boxF='',lastPut=null;
 const roomAt=()=>{let b=null,d=1.05;if(carry)for(const f of fixtures){const q=rd(f.box);if(q<d&&f.slots.some(s=>!s.item&&fits(s,carry.p))){d=q;b=f}}return b};
-const nearF=()=>{let b=null,d=1.05;for(const f of fixtures){const q=rd(f.box);if(q<d){d=q;b=f}}return b};
 function choose(k){const i=carry.list.findIndex(l=>kid(l)===k);if(i>0)carry.list.unshift(carry.list.splice(i,1)[0]);bump()}
-function boxTap(k){audio();if(paused||!carry||tillOn)return;walk=null;const new1=kid(carry.list[0])!==k;choose(k);const f=roomAt();if(f)stock(f);else{sfx.put();const n=nearF();if(n&&n.slots.some(s=>!s.item))toast(HVOR(carry.p),'bad');else if(n)toast('Her er fyldt. Find et andet sted til varen','bad');else if(!new1)toast(HVOR(carry.p))}}
+function boxTap(k){audio();if(paused||!carry||tillOn)return;walk=null;const new1=kid(carry.list[0])!==k;choose(k);const f=roomAt();if(f)stock(f);else{sfx.put();const n=nearAll();if(n.some(f=>f.slots.some(s=>!s.item)))toast(HVOR(carry.p),'bad');else if(n.length)toast('Her er fyldt. Find et andet sted til varen','bad');else if(!new1)toast(HVOR(carry.p))}}
 const HVOR=p=>p.t==='cloth'?'Hæng den på et stativ, eller læg den på et bord':'Stil den på en hylde eller et bord';
 function unPut(){if(!lastPut||!carry||carry!==lastPut.b||paused)return;const{f,i,p,c}=lastPut,s=f.slots[i];lastPut=null;if(fixtures.includes(f)&&s.item&&!s.res&&s.item.p===p&&s.item.c===c){clearItem(s);const l=carry.list.find(l=>l[0]===p&&l[1]===c);if(l)l[2]++;else carry.list.push([p,c,1]);choose(p.id+'|'+c);sfx.box()}bump()}
+const nearAll=()=>fixtures.filter(f=>f.slots.length&&rd(f.box)<1.05);
 function boxUI(){const C=$('carry');$('drop').hidden=C.hidden=!carry;if(!carry){C.k='';return}
- const f=boxF,key=carry.list.map(l=>kid(l)+l[2]).join()+(f?fixtures.indexOf(f):'')+(f?f.slots.filter(s=>!s.item).length:'')+(lastPut?.b===carry?1:0);if(C.k===key)return;C.k=key;const K=carry.list.map(kid);carry.ord=(carry.ord||[]).filter(k=>K.includes(k));for(const k of K)if(!carry.ord.includes(k))carry.ord.push(k);
+ const F=boxF?nearAll():[],f=F[0],key=carry.list.map(l=>kid(l)+l[2]).join()+F.map(f=>fixtures.indexOf(f)+'.'+f.slots.filter(s=>!s.item).length).join()+(lastPut?.b===carry?1:0);if(C.k===key)return;C.k=key;const K=carry.list.map(kid);carry.ord=(carry.ord||[]).filter(k=>K.includes(k));for(const k of K)if(!carry.ord.includes(k))carry.ord.push(k);
  const g=C.querySelector('.kg'),st=g?.scrollTop||0,h=el('header'),t=el('div'),A=areaFor(carry.p.w).map(a=>a.n).filter(Boolean)[0];t.append(el('b','',carry.p.name),el('small','',A?'Hører til i '+A:f&&roomAt()&&lastPut?.b!==carry?'Tryk på en vare, så kommer den op':carry.n===1?'Den sidste i kassen':carry.n+' varer i kassen'));h.append(t);if(lastPut?.b===carry){const u=el('button','ku','Fortryd');u.onclick=unPut;h.append(u)}
- const G=el('div','kg');for(const k of carry.ord){const l=carry.list.find(l=>kid(l)===k),b=el('button'),m=el('img');m.alt='';m.src=thumbs[l[0].id+l[1]];b.append(m);if(l[2]>1)b.append(el('i','',l[2]));b.setAttribute('aria-label',l[0].name);b.title=l[0].name;b.setAttribute('aria-pressed',k===K[0]);if(f&&!f.slots.some(s=>!s.item&&fits(s,l[0])))b.classList.add('nej');b.onclick=()=>boxTap(k);G.append(b)}
+ const G=el('div','kg');for(const k of carry.ord){const l=carry.list.find(l=>kid(l)===k),b=el('button'),m=el('img');m.alt='';m.src=thumbs[l[0].id+l[1]];b.append(m);if(l[2]>1)b.append(el('i','',l[2]));b.setAttribute('aria-label',l[0].name);b.title=l[0].name;b.setAttribute('aria-pressed',k===K[0]);if(f&&!F.some(f=>f.slots.some(s=>!s.item&&fits(s,l[0]))))b.classList.add('nej');b.onclick=()=>boxTap(k);G.append(b)}
  C.replaceChildren(h,G);G.scrollTop=st;$('hud').style.setProperty('--kh',C.offsetHeight+'px');$('hint').hidden=true}
 function stock(f,want){const ok=s=>s&&!s.item&&fits(s,carry.p),i=ok(f.slots[want])?want:f.slots.findIndex(ok);if(i<0)return;{const[p,c]=carry.list[0];lastPut={b:carry,f,i,p,c}}setItem(f,i,...carry.take());pl.at=slotAt(f,f.slots[i]);pl.reach=1;pl.want=Math.atan2(f.x-pl.x,f.z-pl.z);sfx.put();if(!carry.list.length){carry.g.removeFromParent();carry.dispose();carry=null;pl.mode='';toast('Papkassen er tom')}bump()}
 let held=false;
@@ -2208,7 +2209,7 @@ function hud(){
  if(hiB!==(action?.box||null)){if(hiB&&!hiB.fly)hiB.g.scale.setScalar(1);hiB=action?.box||null;if(hiB)hiB.g.scale.setScalar(1.07)}
  if(action&&!tillOn&&!show){ring.visible=true;ring.position.set(action.at[0],.015,action.at[1])}else ring.visible=false;
  const ck=clk(S.min);if($('clock').k!==ck)$('clock').textContent=$('clock').k=ck;
- if(!dirty)return;dirty=false;{const g=S.tut>=TUT.length&&nextUp(),b=$('grow');b.hidden=!g;if(g){const ok=S.money>=g.price;b.className=ok?'ready':'';$('growt').textContent=ok?'Du har råd til '+g.n+'!':'Næste: '+g.n;$('grown').textContent=ok?'Udvid':kr(S.money).replace(' kr.','')+' / '+kr(g.price);$('growu').style.width=Math.min(100,S.money/g.price*100)+'%'}}$('money').textContent=kr(S.money);$('smoney').textContent=kr(S.money);$('day').textContent='Dag '+S.day+' ·';$('state').textContent=open?'Åben':'Lukket';$('state').className=open?'on':'';
+ if(!dirty)return;dirty=false;{const g=S.tut>=TUT.length&&nextUp(),b=$('grow');b.hidden=!g;if(g){const ok=S.money>=g.price;b.className=ok?'ready':'';$('growt').textContent=ok?'Du har råd til mere plads!':g.n;$('grown').textContent=ok?'Udvid':kr(S.money).replace(' kr.','')+' / '+kr(g.price);$('growu').style.width=Math.min(100,S.money/g.price*100)+'%'}}$('money').textContent=kr(S.money);$('smoney').textContent=kr(S.money);$('day').textContent='Dag '+S.day+' ·';$('state').textContent=open?'Åben':'Lukket';$('state').className=open?'on':'';
  $('stars').textContent='★'.repeat(Math.round(S.rep))+'☆'.repeat(5-Math.round(S.rep))+' omtale';
  boxUI();
  osM.map=osM.emissiveMap=osT[+open]}
@@ -2228,7 +2229,7 @@ const pic=(im,k)=>{if(im.dataset.k===k)return;const first=!im.dataset.k;im.datas
 const FACE=[['#2f9a5b','M7 13.500q5 5 10 0'],['#7fb83a','M8 14.500q4 3 8 0'],['#f2a22e','M8 15.500h8'],['#d8323c','M8 16.500q4-3.500 8 0']];
 const mood=p=>{const r=priceOf(p)/p.sell;return r<=.9?[0,'Billigt! Kunderne elsker prisen']:r<=1.05?[1,'God pris, de fleste køber']:r<=1.25?[2,'Lidt dyrt, nogle siger nej']:[3,'Meget dyrt, mange siger nej']};
 const faceI=i=>`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="${FACE[i][0]}"/><circle cx="8.300" cy="9.500" r="1.500" fill="#fff"/><circle cx="15.700" cy="9.500" r="1.500" fill="#fff"/><path d="${FACE[i][1]}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`;
-function openShop(){if(!running||plan)return;paused=true;$('shop').hidden=false;calm('shop');detail=null;drawShop();$('list').scrollTop=0;if(tab==='grow')$('list').querySelector('.now')?.scrollIntoView({block:'start'});[...$('tabs').children].find(b=>b.dataset.k===tab)?.scrollIntoView({inline:'center',block:'nearest'})}
+function openShop(){if(!running||plan)return;paused=true;$('shop').hidden=false;calm('shop');detail=null;drawShop();$('list').scrollTop=0;if(tab==='grow'){$('list').querySelector('.now')?.scrollIntoView({block:'start'});$('list').querySelector('.next')?.scrollIntoView({block:'nearest'})};[...$('tabs').children].find(b=>b.dataset.k===tab)?.scrollIntoView({inline:'center',block:'nearest'})}
 function closeShop(){$('shop').hidden=true;$('det').hidden=true;paused=false;bump()}
 function dots(p,big){const w=el('div','sw'+(big?' big':''));p.col.forEach((h,i)=>{const b=el('button');b.setAttribute('aria-label','Farve '+(i+1));const x=el('i');x.style.background=h;b.append(x);b.onclick=e=>{e.stopPropagation();colr[p.id]=i;sync()};syncs.push(()=>b.setAttribute('aria-pressed',colr[p.id]===i));w.append(b)});return w}
 function counter(p,im){const d=el('div','cnt'),a=el('button','','−'),o=el('output'),b=el('button','','+');a.setAttribute('aria-label','Færre: '+p.name);b.setAttribute('aria-label','Flere: '+p.name);a.onclick=e=>{e.stopPropagation();addCart(p,colr[p.id],-1)};b.onclick=e=>{e.stopPropagation();addCart(p,colr[p.id],1,im)};d.append(a,o,b);
@@ -2356,6 +2357,11 @@ function movePlayer(dt){
  spin(pl,dt,8,4.8);pl.root.position.set(pl.x,0,pl.z);pl.root.rotation.y=pl.h;animate(pl,dt,sp)}
 /* Tryk på noget for at gå derhen og bruge det */
 let walk=null;const ray=new THREE.Raycaster();
+/* Et tryk på målet øverst fører spilleren hen til det næste, der skal gøres */
+let goalQ=null;
+function goalTap(){audio();if(paused||tillOn||plan||show)return;if(S.tut===4&&!goalQ)return openShop();const q=goalQ;if(!q)return;const near=(a,b)=>Math.abs(a-q[0])+Math.abs(b-q[2])<.05,b=!carry&&boxes.find(b=>near(b.x,b.z)),f=carry&&fixtures.find(f=>near(f.x,f.z));
+ if(b)goTo({b});else if(f)goTo({f});else if(q[2]>5&&S.tut!==2)goTo({to:[0,4.9],face:[0,7],act:/Gå hjem/});else if(S.tut===2)goTo({to:[SIGN.x,4.75],face:[SIGN.x,6],act:/Åbn butikken/});else goTo({to:[T.x,T.z-1.05],face:[T.x,T.z+1.2],act:/Scan|Tag imod/})}
+$('goal').onclick=goalTap;
 /* Den ledige plads, man peger på */
 function aimAt(f,R){let b=-1,d=1e9;const v=new THREE.Vector3();f.slots.forEach((s,i)=>{if(s.item||!fits(s,carry.p))return;v.set(...slotAt(f,s));v.y+=s.t==='cloth'?-.17:.08;const q=R.distanceSqToPoint(v);if(q<d){d=q;b=i}});return b<0?null:[f,b]}
 function tapAt(cx,cy){if(paused||tillOn)return;ray.setFromCamera(new THREE.Vector2(cx/innerWidth*2-1,1-cy/innerHeight*2),cam);const R=ray.ray,B=new THREE.Box3(),P3=new THREE.Vector3();let best=null,bd=1e9;
@@ -2368,12 +2374,14 @@ function tapAt(cx,cy){if(paused||tillOn)return;ray.setFromCamera(new THREE.Vecto
  if(S.left&&!carry)test([-8.5,-8.1,-1.2,0,1],2.5,{to:[-8.95,-.6],face:[-8.2,-.6],act:/modeshow/});
  if(!carry)test([.4+OX,1.2+OX,-10.05+OZ,-8.4+OZ],1.35,{to:[.1+OX,-9.22+OZ],face:[.8+OX,-9.22+OZ],act:/Design/});
  if(!carry)test([cat.x-.3,cat.x+.3,cat.z-.3,cat.z+.3],.6,{cat:1});
- let to,o=best||{};if(o.b){const dx=pl.x-o.b.x,dz=pl.z-o.b.z,d=Math.hypot(dx,dz)||1;to=o.b.s?[o.b.x+Math.sin(o.b.r)*.82,o.b.z+Math.cos(o.b.r)*.82]:d<1?[pl.x,pl.z]:[o.b.x+dx/d*.75,o.b.z+dz/d*.75];o.face=[o.b.x,o.b.z];o.act=/Saml/}
+ goTo(best||{},R)}
+/* Gå hen til en ting, og gør det, man kan gøre dér */
+function goTo(o,R){const P3=new THREE.Vector3();let to;if(o.b){const dx=pl.x-o.b.x,dz=pl.z-o.b.z,d=Math.hypot(dx,dz)||1;to=o.b.s?[o.b.x+Math.sin(o.b.r)*.82,o.b.z+Math.cos(o.b.r)*.82]:d<1?[pl.x,pl.z]:[o.b.x+dx/d*.75,o.b.z+dz/d*.75];o.face=[o.b.x,o.b.z];o.act=/Saml/}
  else if(o.f){const s=(o.f.stand.length?o.f.stand:[[o.f.x,o.f.box.z1+.6]]).slice().sort((a,b)=>Math.hypot(a[0]-pl.x,a[1]-pl.z)-Math.hypot(b[0]-pl.x,b[1]-pl.z));to=s[0];o.face=[o.f.x,o.f.z];o.act=/Hæng|Stil|Læg/}
  else if(o.cat){const d=pd(cat.x,cat.z)||1;to=d<1?[pl.x,pl.z]:[cat.x+(pl.x-cat.x)/d*.6,cat.z+(pl.z-cat.z)/d*.6];o.face=[cat.x,cat.z];o.act=/Klap/}
- else if(o.to)to=o.to;else{const p=R.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),P3);if(!p||p.distanceTo(R.origin)>26)return;to=[p.x,Math.min(ZF+3.4,p.z)]}
+ else if(o.to)to=o.to;else{if(!R)return;const p=R.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),P3);if(!p||p.distanceTo(R.origin)>26)return;to=[p.x,Math.min(ZF+3.4,p.z)]}
  const c=freeCell(...to);if(hit(...to,.28)||!reach[c]||cellAt(c).some((q,i)=>Math.abs(q-to[i])>.2))to=[GX0+(c%GW)*GC,GZ0+(c/GW|0)*GC];const path=route(pl.x,pl.z,...to);let L=0,q=[pl.x,pl.z];for(const p of path){L+=Math.hypot(p[0]-q[0],p[1]-q[1]);q=p}
- walk={path,aim:o.f&&carry?aimAt(o.f,R):null,face:o.face,act:o.act,b:o.b,t:L/1.2+2.5};tapM.position.set(to[0],.03,to[1]);tapM.t=1;$('hint').hidden=true}
+ walk={path,aim:o.f&&carry&&R?aimAt(o.f,R):null,face:o.face,act:o.act,b:o.b,t:L/1.2+2.5};tapM.position.set(to[0],.03,to[1]);tapM.t=1;$('hint').hidden=true}
 const tapM=new THREE.Mesh(new THREE.RingGeometry(.2,.28,28).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#fff',transparent:true,depthWrite:false}));tapM.t=0;tapM.renderOrder=2;scene.add(tapM);
 const look=new THREE.Vector3(),cp=new THREE.Vector3();
 function camera(dt,snap){
@@ -2382,6 +2390,7 @@ function camera(dt,snap){
  let k=1;const dx=x-pl.x,dz=z-pl.z;if(dx>0)k=Math.min(k,(R[1]-pl.x)/dx);if(dx<0)k=Math.min(k,(R[0]-pl.x)/dx);if(dz>0)k=Math.min(k,(R[3]-pl.z)/dz);if(dz<0)k=Math.min(k,(R[2]-pl.z)/dz);k=Math.max(0.05,k);
  x=pl.x+dx*k;z=pl.z+dz*k;const sq=1-k,desk=pl.z<T.z-.3&&pl.z>BZ&&Math.abs(pl.x-T.x)<2;y=Math.min(3.75,y+sq*(desk?.05:.75));if(pl.z>ZF)y=Math.min(5,y);
  t.x-=Math.sin(yaw)*sq*2.6;t.z-=Math.cos(yaw)*sq*2.6;if(desk)t.y=1.05;
+ if(sq>.02&&!desk){const h=Math.hypot(x-pl.x,z-pl.z),L=h+sq*2.6,A=Math.atan2(y-.95,h),v=(innerWidth>innerHeight?27:33)*Math.PI/180*.62,n=Math.max(Math.atan2(y-t.y,L),Math.min(1.35,A-v));t.y=y-Math.tan(n)*L}
  if(tillOn){const p=innerWidth<innerHeight;x=T.x-.68*T.k;y=2.02;z=Math.max(BZ+.16,T.z-1.8);if(p)x=T.x-.67*T.k;t.set(T.x-(p?.67:.5)*T.k,p?1.0:1.1,T.z+.6)}
  const a=snap?1:Math.min(1,dt*(tillOn?7:9));cp.lerp(new THREE.Vector3(x,Math.max(.4,y),z),a);look.lerp(t,snap?1:Math.min(1,dt*14));cam.position.copy(cp);for(const g of nicheG)g.visible=!tillOn&&!(cp.z<BZ+.5&&cp.x>g.userData.x[0]&&cp.x<g.userData.x[1]);cam.lookAt(look);pl.root.visible=!(tillOn&&cp.distanceTo(tmpV.set(x,y,z))<.8);
  const W=innerWidth,H=innerHeight,land=W>H,ox=tillOn&&land?Math.min(380,W*.46)/2:0,oy=tillOn&&!land?H*.17:0,q=snap?1:Math.min(1,dt*8);vo[0]+=(ox-vo[0])*q;vo[1]+=(oy-vo[1])*q;{const f=land?54:66+19*vo[1]/(H*.17);if(Math.abs(f-cam.fov)>.05){cam.fov=f;cam.updateProjectionMatrix()}}if(Math.abs(vo[0])+Math.abs(vo[1])>1){cam.setViewOffset(W,H,vo[0],vo[1],W,H);cam.vo=1}else if(cam.vo){cam.vo=0;cam.clearViewOffset()}}
@@ -2392,7 +2401,7 @@ function step(dt){
  S.min+=dt*1.2;if(S.min>=CLOSE&&open)setOpen(false,true);if(S.min>1410)S.min=1410;
  movePlayer(dt);levTick(dt);catTick(dt);stepPeople(dt);payTick(dt);tillTick(dt);
  if(helper){helper.t-=dt;if(front()&&!paying&&helper.t<=0){serve(helper);helper.t=2.2}helper.root.position.set(helper.x,0,helper.z);helper.root.rotation.y=0;animate(helper,dt,0)}
- action=findAction();{const f=carry?nearF():null;if(f!==boxF){boxF=f;bump()}}
+ action=findAction();{const f=carry?nearAll().map(f=>f.id).join():'';if(f!==boxF){boxF=f;bump()}}
  for(const b of booths){const k=b.open?.25:1;b.m.scale.x+=(k-b.m.scale.x)*Math.min(1,dt*7);b.m.position.x=b.x-.8*(1-b.m.scale.x)}
  let near=false;for(const o of[pl,...people])if(!o.walk&&Math.abs(o.x)<1.6&&Math.abs(o.z-ZF)<1.7&&(o===pl||open||o.inside))near=true;doorOpen+=((near?1:0)-doorOpen)*Math.min(1,dt*6);for(const d of doors)d.position.x=d.s*(.6+doorOpen*1.08);
  for(const f of fixtures)for(const s of f.slots)if(s.pop>0){s.pop-=dt*4;poseItem(f,s,1+Math.sin(Math.max(0,s.pop)*Math.PI)*.22)}
@@ -2419,7 +2428,7 @@ function begin(s,isNew){
  pl=npc({staff:1,f:S.who!=='m'},-1.35,2.1);Object.assign(pl.st,{arm:.85,step:1,wide:.012,hip:.6,bob:1,lean:.01,el:.15,out:.09});standAt(-1.35,2.1);pl.h=pl.want=Math.PI;yaw=0;catHome();
  if(S.help)hire();if(S.open&&S.min<CLOSE){open=true;flipTo+=Math.PI}
  {const u=new Set();for(const f of fixtures)for(const q of f.slots)if(q.item)u.add(q.item.p.id+q.item.c);[...u].slice(0,60).forEach(k=>thumbs[k])}
- $('start').hidden=true;$('hud').hidden=false;const h=$('hint');h.hidden=false;h.textContent=touch?'Tryk på en ting for at gå derhen. Du kan også trække i venstre side for at gå og i højre side for at se dig om.':'Klik på en ting for at gå derhen, eller gå med WASD. Træk med musen for at se dig om.';
+ $('start').hidden=true;$('hud').hidden=false;const h=$('hint');h.hidden=false;setTimeout(()=>h.hidden=true,25000);h.textContent=touch?'Tryk på en ting eller på den hvide boks foroven for at gå derhen. Træk i højre side for at se dig om.':'Klik på en ting for at gå derhen, eller gå med WASD. Træk med musen for at se dig om.';
  setTimeout(()=>h.hidden=true,14000);running=true;paused=false;camera(0,true);bump();save()}
 let who='k';
 for(const b of $('who').children)b.onclick=()=>{who=b.dataset.w;for(const x of $('who').children)x.setAttribute('aria-pressed',x===b)};

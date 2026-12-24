@@ -37,14 +37,14 @@ const mem = {}, store = (k, v) => { if (v !== undefined) mem[k] = String(v); try
 
 const input = createInput(document.getElementById('ui'));
 const ui = createUI(document.getElementById('ui'), {
-  onTitle: toTitle, onMenu() { if (G.race?.lesson) store('ovet', 1); toTitle(); }, // stopper man øvebakken, bliver man ikke sendt tilbage på den
-  onQuick() { G.kind = 'solo'; G.face = false; G.players = ui.savedPlayers(1); if (!store('ovet')) return practice(); start(); },
+  onTitle() { glemGaest(); toTitle(); }, onMenu() { glemGaest(); if (G.race?.lesson) store('ovet', 1); toTitle(); }, // stopper man øvebakken, bliver man ikke sendt tilbage på den
+  onQuick() { fuld(); G.kind = 'solo'; G.face = false; G.players = ui.savedPlayers(1); if (!store('ovet')) return practice(); start(); },
   onFigure() { G.kind = 'solo'; G.figur = true; setup(1); }, onPersonDone() { G.kind = 'solo'; G.players = ui.savedPlayers(1); start(); }, onStart() { start(); },
   onPractice() { practice(); }, onPracticeSkip() { practiceDone(true); }, onPracticeDone() { practiceDone(); },
   onLocal(n, face) { G.kind = 'local'; G.face = !!face; setup(n); },
-  onOnline() { G.kind = 'online'; G.face = false; G.players = ui.savedPlayers(1); online(); }, // figuren skiftes med blyanten på holdet
+  onOnline() { G.vaert = true; G.kind = 'online'; G.face = false; G.players = ui.savedPlayers(1); online(); }, // figuren skiftes med blyanten på holdet
   onInviter() { G.vaert = true; lobbyScreen(); }, // kom via et link, men vil selv invitere
-  onKoerMed() { G.choosing = false; if (G.room) { G.room.setPlayer(netPlayer()); lobbyScreen(); } else online(); },
+  onKoerMed() { fuld(); G.choosing = false; if (G.room) { G.room.setPlayer(netPlayer()); lobbyScreen(); } else online(); },
   onSound(n) { audio.sfx(n); },
   onSetupDone(ps) {
     G.players = ps.map((p, i) => ({ ...p, color: p.color || PLAYER_COLORS[i] }));
@@ -52,14 +52,14 @@ const ui = createUI(document.getElementById('ui'), {
   },
   async onCreateRoom() { try { joined(await G.net.create({ name: G.players[0].name, player: netPlayer() })); } catch (e) { console.warn('net', e); online(); } },
   async onJoinRoom(id) { try { joined(await G.net.join(id, netPlayer())); } catch (e) { console.warn('net', e); online(); } },
-  onLobbyStart() { startOnline(G.lobbySet.cup ? 0 : -1); },
+  onLobbyStart() { fuld(); startOnline(G.lobbySet.cup ? 0 : -1); },
   onLobbyCourse(id) { G.lobbySet = { ...G.lobbySet, course: id === 'cup' ? COURSES[0].id : id, cup: id === 'cup' }; G.room?.setLobby(G.lobbySet); lobbyScreen(); },
   onLobbyEdit() { G.screen = 'setup'; G.choosing = true; G.room?.setPlayer({ ready: false }); setup(1); },
-  onLeave() { leaveRoom(); if (!WEB && G.kind === 'online' && G.players.length && G.mode === 'menu') online(); else toTitle(); },
+  onLeave() { glemGaest(); leaveRoom(); if (!WEB && G.kind === 'online' && G.players.length && G.mode === 'menu') online(); else toTitle(); },
   onOpts(o) { G.opts = { bots: clamp(o.bots | 0, 0, 7), level: clamp(o.level | 0, 0, 2) }; if (G.room?.isHost) { G.lobbySet = { ...G.lobbySet, ...G.opts }; G.room.setLobby(G.lobbySet); lobbyScreen(); } },
   onNext: next, onAgain: again,
   onShort: () => showShort(G.code, brokers()), // kort kode til den der sidder ved siden af
-  async onCode(c) { const f = await findShort(c, brokers()); if (!f) return false; if (f === G.code) return true; try { sessionStorage.setItem('slaederaes.direkte', '1'); } catch {} leaveRoom(); location.hash = f; return true; }, // siden henter selv det nye hold
+  async onCode(c) { const f = await findShort(c, brokers()); if (!f) return false; if (f === G.code) return true; try { sessionStorage.setItem('slaederaes.direkte', '1'); } catch {} leaveRoom(); try { sessionStorage.setItem('slaederaes.gaest', f); location.reload(); } catch { location.hash = f; } return true; }, // siden henter selv det nye hold
   onPause(b) { if (G.kind === 'online') return; G.paused = b; if (G.race && !b) G.race.startAt = performance.now() - G.race.t * 1000; audio.slide(0, 0, false); },
   onMute(b) { audio.unlock(); audio.setMuted(b); },
   onPreview(p) { if (p) preview(p); },
@@ -99,6 +99,9 @@ function preview(p) { if (!G.stage) return; clearTimeout(pvT); pvT = setTimeout(
 function killStage() {
   const S = G.stage; if (!S) return; for (const o of S.views) if (o) o.v.dispose(); S.fx.dispose(); S.st.dispose(); G.stage = null;
 }
+const glemGaest = () => { try { sessionStorage.removeItem('slaederaes.gaest'); } catch {} }; // gået hjem med vilje: næste genindlæsning åbner forsiden
+/** Android: væk med adresselinjen, når løbet går i gang. På iPhone og iPad kræver det hjemmeskærmen */
+function fuld() { if (/Android/.test(navigator.userAgent) && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); }
 function toTitle() { G.figur = false; leaveRoom(); endRace(); G.cup = null; G.paused = false; G.mode = 'menu'; if (G.stage && G.stage.key !== familyKey()) killStage(); ensureStage(); input.setViews([]); audio.music('menu'); audio.slide(0, 0, false); ui.show('title', { muted: audio.muted, courses: COURSES, kendt: !!store('ovet'), kode: WEB }); }
 function setup(n) { G.setupN = n; const old = G.players;
   const ps = []; for (let i = 0; i < n; i++) ps.push(old[i] || { name: '', char: CHARACTERS[i].id, sled: SLEDS[i].id, helper: false, color: PLAYER_COLORS[i] });
@@ -405,8 +408,8 @@ function ensureNet() {
   G.net.onRooms((r) => { G.rooms = r; if (G.screen === 'online') online(); else if (G.choosing && !G.room) webJoin(); else if (WEB && G.room && !G.race) mergeRooms(); }); G.net.onStatus(() => { if (G.screen === 'online') online(); else if (G.choosing) webJoin(); }); G.net.init();
 }
 // Netversionen: linket er holdet. Koden står efter # og huskes, så familien altid har det samme link.
-const WEB = location.hostname.endsWith('.github.io') || Q.has('relay'), GUEST = WEB && !!okCode(location.hash.slice(1));
-if (WEB) { try { G.code = okCode(location.hash.slice(1)) || okCode(localStorage.getItem('slaederaes.hold')); } catch {} G.code ||= newCode(); try { localStorage.setItem('slaederaes.hold', G.code); } catch {} addEventListener('hashchange', () => { if (okCode(location.hash.slice(1)) && location.hash.slice(1) !== G.code) location.reload(); }); }
+const WEB = location.hostname.endsWith('.github.io') || Q.has('relay'), KODE = okCode(location.hash.slice(1)) || (() => { try { return okCode(sessionStorage.getItem('slaederaes.gaest')); } catch { return null; } })(), GUEST = WEB && !!KODE;
+if (WEB) { try { G.code = KODE || okCode(localStorage.getItem('slaederaes.hold')); if (GUEST) { sessionStorage.setItem('slaederaes.gaest', KODE); if (location.hash) history.replaceState(null, '', location.pathname + location.search); } /* koden huskes her, så adressen er kort, og en genindlæsning stadig finder holdet */ } catch {} G.code ||= newCode(); try { localStorage.setItem('slaederaes.hold', G.code); } catch {} addEventListener('hashchange', () => { if (okCode(location.hash.slice(1))) location.reload(); }); }
 const inviteUrl = () => location.origin + location.pathname + location.search + '#' + G.code;
 if (!WEB || GUEST) ensureNet();
 let webT = 0;

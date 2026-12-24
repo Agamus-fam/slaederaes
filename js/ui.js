@@ -130,12 +130,23 @@ export function createUI(root, handlers = {}) {
     closeHelp(); const foer = { course: course || lbane(), ...fixOpts(opts || savedOpts()) }, o = { ...foer };
     const raekke = (t, k, cls, items) => el('div.vr', null, el('h3', null, t), el('div.vrv.' + cls, null, items.map(([v, pic, n]) => { const b = el('button.vb', { type: 'button', 'aria-label': n, 'aria-pressed': String(v === o[k]), on: () => { snd('vaelg'); o[k] = v; for (const q of b.parentNode.children) q.setAttribute('aria-pressed', String(q === b)); } }, ic(pic), el('span', null, n)); return b; })));
     const me = el('div.ov.valgark', { role: 'dialog', 'aria-label': 'Valg', on: (e) => { if (e.target === e.currentTarget) closeHelp(); } }, el('div.ovi', null, sign('Valg'),
-      el('div.vk.scroll', null, raekke('Bane', 'course', 'v4', baner()), raekke(ekstra ? 'Flere med i løbet' : 'Modstandere', 'bots', 'v5', BOTS.map((n) => [n, crowdPic(n), n ? String(n) : 'Ingen'])), raekke('Fart', 'level', 'v3', SPEED.map(([i, t], n) => [n, icon(i), t]))),
+      el('div.vk.scroll', null, raekke('Bane', 'course', 'v4', baner()), raekke(ekstra ? 'Flere med i løbet' : 'Modstandere', 'bots', 'v5', BOTS.map((n) => [n, crowdPic(n), n ? String(n) : 'Ingen'])), raekke('Fart', 'level', 'v3', SPEED.map(([i, t], n) => [n, icon(i), t])), kanApp() && !ekstra && btn('blaa.fuldk', icon('hjem'), 'Spil i fuld skærm', hjemme)),
       el('div.raekke', null, muteBtn(), round(icon('hjaelp'), 'Sådan gør du', () => { closeHelp(); openHelp(); }), btn('groen.stor', icon('ok'), 'Færdig', closeHelp))));
     root.append(helpEl = me); helpDone = () => {
       if (o.course !== foer.course) { store({ bane: o.course }); if (onCourse) onCourse(o.course); }
       if (o.bots !== foer.bots || o.level !== foer.level) { const n = { bots: o.bots, level: o.level }; store({ opts: n }); call('onOpts', n); }
     };
+  }
+  // Som app på hjemmeskærmen er der ingen adresselinje
+  const APP = !!navigator.standalone || !!(window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches), IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+  let spoerg = null; listen(window, 'beforeinstallprompt', (e) => { e.preventDefault(); spoerg = e; });
+  const kanApp = () => TOUCH && !APP && /^https?:$/.test(location.protocol);
+  function hjemme() {
+    store({ hjemme: 1 }); if (spoerg) { const e = spoerg; spoerg = null; closeHelp(); e.prompt(); return; }
+    const DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="#1f7ae0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9H6v12h12V9h-2M12 15V3M8.500 6 12 2.500 15.500 6"/></svg>', PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="#0a2545" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>', PRIK = '<svg viewBox="0 0 24 24" fill="#0a2545"><circle cx="5" cy="12" r="2.200"/><circle cx="12" cy="12" r="2.200"/><circle cx="19" cy="12" r="2.200"/></svg>';
+    const inde = IOS && !/Safari\//.test(navigator.userAgent), trin = inde ? [[PRIK, 'Åbn først siden i Safari']] : []; // åbnet inde i en anden app
+    trin.push(...(IOS ? [[DEL, 'Tryk på Del. Kan du ikke se den, så tryk først på de tre prikker'], [PLUS, 'Rul ned, og vælg “Føj til hjemmeskærm”'], [`<img src="billeder/ikon.png" alt="">`, 'Tryk “Tilføj”, og åbn spillet på ikonet']] : [[PRIK, 'Tryk på menuen med de tre prikker'], [PLUS, 'Vælg “Føj til startskærm”'], [`<img src="billeder/ikon.png" alt="">`, 'Åbn spillet på ikonet']]));
+    closeHelp(); root.append(helpEl = el('div.ov.hjemme', { role: 'dialog', 'aria-label': 'Spil i fuld skærm', on: (e) => { if (e.target === e.currentTarget) closeHelp(); } }, el('div.ovi', null, sign('Spil i fuld skærm'), el('div.kmk', null, el('p', null, 'Læg spillet på hjemmeskærmen, så forsvinder adresselinjen'), el('ol.trin3', null, trin.map(([p, t]) => el('li', null, ic(p), el('span', null, t))))), btn('groen.stor', icon('ok'), 'Forstået', closeHelp))));
   }
   const valgKnap = (o) => round(icon('valg'), 'Valg', () => valg(o));
   /** Et ark med store billeder. Et tryk vælger og lukker. */
@@ -273,7 +284,7 @@ export function createUI(root, handlers = {}) {
       const pts = (r) => (r.live === false ? 'På vej hjem' : cup && r.total != null ? `${r.total} point` : fmtTime(r.time));
       const pod = [1, 0, 2].map((k) => rows[k] && el('div.pod.p' + (k + 1) + (rows[k].me ? '.mig' : ''), { css: { '--pc': okColor(rows[k].color, k) } }, k === 0 && !one && ic(icon(final && cup ? 'pokal' : 'krone'), 'top1'), face(rows[k].char), el('span.pn', null, cleanName(rows[k].name)), el('div.trin', null, !one && el('b', null, String(k + 1)), el('small', null, pts(rows[k])))));
       const next = data.canContinue && !final, guestWait = !data.waiting && cup && !final && !data.canContinue;
-      mount('results', el('div.top.c', null, sign(head), data.rekord === true && !(one && !cup) && el('div.lob.rek', null, 'Ny bedste tid!'), typeof data.duel === 'string' && data.duel && el('div.lob.duel', null, cleanName(data.duel, 60)), cup && el('div.lob', null, `Bane ${cup.race} af ${cup.of}`)),
+      mount('results', el('div.top.c', null, sign(head), data.rekord === true && !(one && !cup) && el('div.lob.rek', null, 'Ny bedste tid!'), typeof data.duel === 'string' && data.duel && el('div.lob.duel', null, cleanName(data.duel, 60)), cup && el('div.lob', null, `Bane ${cup.race} af ${cup.of}`), kanApp() && !load().hjemme && !data.waiting && !cup && btn('blaa.fuldk', icon('hjem'), 'Spil i fuld skærm', hjemme)),
         el('div.podie' + (one ? '.ene' : ''), null, pod),
         el('div.bakke' + (data.snemand ? '.medsne' : ''), null, snowman(data.snemand), rows.length > 3 && el('div.liste.scroll', null, rows.slice(3).map((r, i) => el('div.rk' + (r.me ? '.mig' : ''), { css: { '--pc': okColor(r.color, i + 3) } }, el('b', null, String(r.place || i + 4)), face(r.char), el('span', null, cleanName(r.name)), el('small', null, pts(r))))),
           data.waiting || guestWait ? el('div.raekke', null, round(icon('hjem'), 'Til forsiden', () => call('onMenu')), el('div.vent', null, el('span', null, guestWait ? 'Værten starter næste bane' : 'Venter på de andre'))) :

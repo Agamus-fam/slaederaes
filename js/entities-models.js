@@ -85,6 +85,11 @@ export const goose = () => merge([ball(.5, C.white, { s: [.85, .75, 1.35], seg: 
 export const wing = () => merge([rbox(1.2, .1, .75, C.white, { p: [.6, 0, 0], rad: .05 }), rbox(.55, .08, .55, '#c9d3df', { p: [1.35, 0, .08], rad: .04 })]);
 export const snowball = () => merge([ball(.42, C.snow, { seg: 12, glow: .25 }), ball(.2, C.snowBlue, { p: [.22, .2, .15], seg: 7, rows: 5, glow: .2 }), ball(.2, C.snowBlue, { p: [-.2, -.15, -.2], seg: 7, rows: 5, glow: .2 })]);
 
+/** Risengrød med smørklat og kanel */
+export const groed = () => merge([ball(.44, '#fff0cf', { s: [1.15, .8, 1.15], seg: 12, glow: .2 }), ...[[.42, .1, .2], [-.4, -.05, .28], [.1, -.12, -.45], [-.25, .1, -.35], [.3, -.15, .42]].map(([x, y, z]) => ball(.2, '#fbe3b0', { p: [x, y, z], seg: 8, rows: 6, glow: .2 })), rbox(.3, .14, .3, C.yellow, { p: [0, .36, 0], r: [0, .5, .1], rad: .05, glow: .6 }), ...[[.22, .28, .2], [-.24, .28, .14], [.05, .27, -.27]].map(([x, y, z]) => ball(.06, '#a8602c', { p: [x, y, z], seg: 6, rows: 4 }))]);
+/** Byttegaven: lilla med gult bånd */
+export const byttegave = () => merge([rbox(1, .85, 1, '#9b4dff', { rad: .12, glow: .4 }), rbox(1.12, .26, 1.12, '#b97aff', { p: [0, .42, 0], rad: .1, glow: .4 }), box(.24, .9, 1.04, C.yellow, { glow: .6 }), box(1.04, .9, .24, C.yellow, { glow: .6 }), torus(.2, .08, C.yellow, { p: [.22, .7, 0], r: [0, 0, .5], seg: 10, glow: .6 }), torus(.2, .08, C.yellow, { p: [-.22, .7, 0], r: [0, 0, -.5], seg: 10, glow: .6 })]);
+
 /** Vejviser i gaflen: to store pile på en rødhvid pæl. Billederne lægges på bagefter (se entities.js). */
 export const vejviser = () => { const p = [ball(1, C.snow, { s: [1.25, .6, 1.25] })];
   for (let i = 0; i < 9; i++) p.push(cyl(.24, .24, .72, i % 2 ? C.white : C.red, { p: [0, .36 + i * .7, 0], seg: 10, glow: .2 }));

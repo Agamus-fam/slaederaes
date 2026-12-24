@@ -139,6 +139,7 @@ export function createFx(scene, quality = 'high') {
     for (let i = n(cnt); i > 0; i--) { const a = Math.random() * 6.283, q = Math.sqrt(Math.random()), h = q * sp, cc = Array.isArray(c) ? c[(Math.random() * c.length) | 0] : c;
       P(type, add, cc, p.x + Math.cos(a) * rad * q, p.y + lift + R(0.2), p.z + Math.sin(a) * rad * q, Math.cos(a) * h, U(0.35, 1) * up, Math.sin(a) * h, life * U(0.7, 1.25), s0 * U(0.7, 1.3), s1 * U(0.7, 1.3), drag, grav, R(spin)); }
   }
+  const CREME = ['#fff0cf', '#fbe3b0', '#ffd982'].map((c) => new THREE.Color(c));
   const BURST = {
     fri(p) { pop(16, T.PUF, 0, HVID, p, 5, 5, 0.8, 0.5, 1.5, 2.4, 7, 2); pop(26, T.BLOED, 0, KLUMP, p, 8, 8, 0.9, 0.3, 0.14, 0.8, 15); },
     sne(p, c) { pop(16, T.PUF, 0, c || HVID, p, 5, 4.5, 0.75, 0.35, 1.3, 2.6, 7, 2); pop(14, T.BLOED, 0, KLUMP, p, 6, 7, 0.8, 0.16, 0.08, 1, 14); },
@@ -154,6 +155,8 @@ export function createFx(scene, quality = 'high') {
     hale(p) { for (let i = 0; i < 2; i++) P(T.PUF, 0, HVID, p.x + R(0.3), p.y + R(0.3), p.z + R(0.3), R(0.8), R(0.8), R(0.8), 0.5, 0.85, 0.25, 2, 0.5, R(3)); P(T.BLOED, 1, ISB, p.x, p.y, p.z, 0, 0, 0, 0.28, 1.5, 0.5, 1, 0); if (Math.random() < 0.4) P(T.GNIST, 1, HVID, p.x + R(0.5), p.y + R(0.5), p.z + R(0.5), R(1), 1, R(1), 0.5, 0.6, 0.2, 1, 1, 3); },
     fjer(p) { if (Math.random() < 0.6) P(T.BLOED, 0, HVID, p.x + R(0.6), p.y + R(0.4), p.z + R(0.6), R(1), 0.5, R(1), 0.8, 0.4, 0.2, 1.5, 1.5); if (Math.random() < 0.5) P(T.GNIST, 1, GULD, p.x + R(0.6), p.y + R(0.4), p.z + R(0.6), 0, 0, 0, 0.5, 0.6, 0.2, 1, 0, 3); },
     fjerbold(p) { pop(30, T.BLOED, 0, HVID, p, 6, 6, 1.3, 0.55, 0.25, 2, 4, 0, 1.4); pop(12, T.GNIST, 1, GULD, p, 5, 6, 0.9, 0.8, 0.2, 2, 3, 3, 1.4); P(T.RING, 1, GULD, p.x, p.y + 1.4, p.z, 0, 0, 0, 0.45, 0.6, 5.5, 1, 0); },
+    klask(p) { P(T.BLOED, 0, CREME[0], p.x, p.y, p.z, 0, 0, 0, 0.25, 2, 5, 1, 0); P(T.RING, 1, GULD, p.x, p.y, p.z, 0, 0, 0, 0.4, 0.6, 5, 1, 0); pop(36, T.BLOED, 0, CREME, p, 9, 9, 1.0, 0.5, 0.2, 0.9, 16, 0, 0); pop(10, T.PUF, 0, CREME, p, 5, 5, 0.7, 0.5, 1.4, 2.4, 6, 2, 0, 0.4); },
+    dryp(p) { P(T.BLOED, 0, CREME[(Math.random() * 3) | 0], p.x + R(0.7), p.y + R(0.3), p.z + R(0.5), R(2), 3, R(2), 0.7, 0.24, 0.12, 0.9, 14); },
     splat(p) { P(T.BLOED, 1, HVID, p.x, p.y, p.z, 0, 0, 0, 0.22, 3, 7.5, 1, 0); P(T.RING, 0, HVID, p.x, p.y, p.z, 0, 0, 0, 0.45, 0.8, 8, 1, 0); P(T.RING, 1, ISB, p.x, p.y, p.z, 0, 0, 0, 0.6, 0.5, 6, 1, 0, 0, 0.07); pop(26, T.PUF, 0, HVID, p, 9, 7, 0.9, 0.7, 2.2, 2.4, 6, 2, 0, 0.5); pop(34, T.BLOED, 0, KLUMP, p, 11, 10, 1.0, 0.42, 0.18, 0.8, 16, 0, 0); pop(12, T.GNIST, 1, [ISB, HVID], p, 8, 8, 0.7, 0.9, 0.2, 2, 3, 3, 0); },
     boost(p, c) { P(T.BLOED, 1, c || ILD, p.x, p.y + 0.6, p.z, 0, 0, 0, 0.3, 1.5, 4, 1, 0); P(T.RING, 1, c || GULD, p.x, p.y + 0.7, p.z, 0, 0, 0, 0.4, 0.8, 5, 1, 0); pop(16, T.STRIBE, 1, [GULD, ILD], p, 9, 7, 0.5, 0.4, 0.15, 2, 3, 0, 0.5); pop(12, T.PUF, 0, HVID, p, 6, 2.5, 0.6, 0.4, 1.4, 3, 2, 2, 0.1); },
     stjerner(p, c) { pop(18, T.GNIST, 1, c ? [c, GULD, ILD] : [GULD, ILD, FEST[5], FEST[3]], p, 5, 7, 1.1, 0.85, 0.25, 2, 3, 3, 1); P(T.RING, 1, c || GULD, p.x, p.y + 1, p.z, 0, 0, 0, 0.4, 0.5, 4, 1, 0); },

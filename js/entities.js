@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OB, entityX, clamp } from './defs.js';
 import { C, box, rbox, ball, cyl, prism, merge, toyMaterial, uTime } from './entities-geo.js';
-import { MODELS, vejviser, goose, wing, snowball } from './entities-models.js';
+import { MODELS, vejviser, goose, wing, snowball, groed, byttegave } from './entities-models.js';
 
 const BEHIND = 14, PI = Math.PI;
 const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -143,18 +143,23 @@ export function createEntities(scene, track, entities, theme = 'by', quality = '
 }
 
 export function createItemViews(scene, track) {
-  const root = new THREE.Group(); scene.add(root); const toy = toyMaterial(0), gB = snowball(), gG = goose(), gW = wing(), gI = new THREE.PlaneGeometry(3.4, 3.4).rotateX(-PI / 2), tI = iceTex(), mI = new THREE.MeshBasicMaterial({ map: tI, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), live = new Map(), pool = { snebold: [], is: [], gaas: [] }; let n = 0;
+  const root = new THREE.Group(); scene.add(root); const toy = toyMaterial(0), gB = snowball(), gR = groed(), gY = byttegave(), gG = goose(), gW = wing(), gI = new THREE.PlaneGeometry(3.4, 3.4).rotateX(-PI / 2), tI = iceTex(), mI = new THREE.MeshBasicMaterial({ map: tI, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), live = new Map(), pool = { snebold: [], is: [], gaas: [], groed: [], bytte: [], kugle: [], klat: [] }; let n = 0;
   const make = (kind) => { const g = new THREE.Group(); g.rotation.order = 'YXZ';
     if (kind === 'gaas') { const b = new THREE.Group(); b.add(new THREE.Mesh(gG, toy)); const w1 = new THREE.Mesh(gW, toy), w2 = new THREE.Mesh(gW, toy); w1.position.set(.3, .15, 0); w2.position.set(-.3, .15, 0); w2.rotation.y = PI; b.add(w1, w2); b.scale.setScalar(1.9); g.add(b); g.userData = { b, w1, w2 }; }
-    else g.add(new THREE.Mesh(kind === 'is' ? gI : gB, kind === 'is' ? mI : toy)); return g; };
+    else g.add(new THREE.Mesh(kind === 'is' ? gI : kind === 'groed' || kind === 'klat' ? gR : kind === 'bytte' ? gY : gB, kind === 'is' ? mI : toy)); return g; };
   return {
     sync(items, t, dt, fx) { n++;
       for (const it of items) { if (!pool[it.kind]) continue; let L = live.get(it.id); if (!L) { const g = pool[it.kind].pop() || make(it.kind); root.add(g); L = { g, kind: it.kind, n, t0: t }; live.set(it.id, L); } L.n = n;
-        const g = L.g, y = it.y || 0; track.place(g, it.s, it.x, it.kind === 'is' ? y + .08 : y + (it.kind === 'snebold' ? .7 : 0), true);
+        const g = L.g, y = it.y || 0; track.place(g, it.s, it.x, it.kind === 'is' ? y + .08 : y + (it.kind === 'snebold' || it.kind === 'groed' ? .7 : it.kind === 'kugle' ? it.R || 1 : it.kind === 'bytte' ? .5 : 0), true);
         const age = t - L.t0, k = age < .3 ? 1.35 * Math.sin(clamp(age / .3, .1, 1) * 1.9) : 1 + Math.sin(t * 5) * .03;
         if (it.kind === 'snebold') { g.children[0].rotation.x = (it.v < 0 ? 1 : -1) * t * 14; g.scale.setScalar(1.75); g.position.y += Math.sin(clamp(age / .55, 0, 1) * PI) * 1.1; }  else if (it.kind === 'is') g.scale.set(k, 1, k);
-        else { const f = Math.sin(t * 15), u = g.userData; u.w1.rotation.z = f * .75; u.w2.rotation.z = -f * .75; u.b.position.y = -f * .12; u.b.rotation.z = Math.sin(t * 3) * .12; }  if (fx && it.kind !== 'is') fx.burst(it.kind === 'gaas' ? 'fjer' : 'hale', g.position); }
+        else if (it.kind === 'groed') { g.children[0].rotation.x = -t * 7; g.scale.setScalar(1.5); g.position.y += Math.sin(clamp(age / .6, 0, 1) * PI) * 1.8; }
+        else if (it.kind === 'bytte') { g.children[0].rotation.y = t * 9; g.scale.setScalar(1.15); g.position.y += 1 + Math.sin(t * 8) * .25; }
+        else if (it.kind === 'kugle') { const R = it.R || 1; g.scale.setScalar(R / .42); g.children[0].rotation.x -= it.v * dt / R; }
+        else if (it.kind === 'gaas') { const f = Math.sin(t * 15), u = g.userData; u.w1.rotation.z = f * .75; u.w2.rotation.z = -f * .75; u.b.position.y = -f * .12; u.b.rotation.z = Math.sin(t * 3) * .12; }  if (fx && it.kind !== 'is') it.kind !== 'kugle' && fx.burst(it.kind === 'gaas' || it.kind === 'bytte' ? 'fjer' : it.kind === 'groed' ? 'dryp' : 'hale', g.position); }
       for (const [id, L] of live) if (L.n !== n) { root.remove(L.g); pool[L.kind].push(L.g); live.delete(id); } },
-    dispose() { scene.remove(root); for (const d of [toy, gB, gG, gW, gI, tI, mI]) d.dispose(); live.clear(); },
+    /** Risengrød på dem, der er ramt: en klat på slæden, som bliver mindre, efterhånden som den rystes af */
+    klatter(racers, views, t) { for (const r of racers) { const v = views.get(r.id); if (!v) continue; const k = clamp(r.groedT / .5, 0, 1); if (!v.klat && k <= 0) continue; const m = v.klat ||= (() => { const q = new THREE.Mesh(gR, toy); v.v.group.add(q); return q; })(); m.visible = k > 0; if (k > 0) { m.position.set(Math.sin(t * 11) * .05, .55, -.95); m.scale.set(1.5 * k, (1.15 + Math.sin(t * 9) * .12) * k, 1.3 * k); } } },
+    dispose() { scene.remove(root); for (const d of [toy, gB, gR, gY, gG, gW, gI, tI, mI]) d.dispose(); live.clear(); },
   };
 }

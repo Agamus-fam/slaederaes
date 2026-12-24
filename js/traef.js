@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { icon } from './icons.js';
 import { clamp } from './defs.js';
 
-const ORD = { fryse: ['BONK!', '#2f9bff'], glid: ['HOV!', '#19b8c8'], gaasland: ['RAP!', '#ff8a1f'], skjoldvaek: ['PUF!', '#2fbf5b'], blok: ['PUF!', '#8fa6c8'], bump: ['BUM!', '#ff4b3e'] };
+const ORD = { fryse: ['BONK!', '#2f9bff'], glid: ['HOV!', '#19b8c8'], gaasland: ['RAP!', '#ff8a1f'], groed: ['KLASK!', '#e09a24'], byttet: ['BYT!', '#9b4dff'], kuglet: ['BUM!', '#2f9bff'], skjoldvaek: ['PUF!', '#2fbf5b'], blok: ['PUF!', '#8fa6c8'], bump: ['BUM!', '#ff4b3e'] };
 const DISP = '"Lilita One", ui-rounded, system-ui, sans-serif', MORK = '#152451';
 
 function laerred(w, h, draw) {
@@ -24,7 +24,7 @@ export function createTraef(scene, antal) {
     bund(); tex.set('s' + k, t = new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; ikon(k, (im) => { g.drawImage(im, 44, 42, 104, 104); t.needsUpdate = true; }); } return t; };
   const sprite = (order) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false })); s.renderOrder = order; s.visible = false; scene.add(s); return s; };
   for (let i = 0; i < 6; i++) pops.push({ s: sprite(40), t: 9, at: null }); for (let i = 0; i < antal; i++) sigter.push({ s: sprite(30), on: null, t: 0 });
-  for (const k in ORD) ord(k); sigte('snebold'); sigte('gaas');
+  for (const k in ORD) ord(k); sigte('snebold'); sigte('gaas'); sigte('groed'); sigte('bytte');
   return {
     /** Et mærke, der følger med gruppen, der blev ramt */
     vis(kind, group) { const p = pops[n++ % pops.length]; p.s.material.map = ord(kind); p.s.material.needsUpdate = true; p.t = 0; p.at = group; },

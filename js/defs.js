@@ -54,6 +54,9 @@ export const ITEMS = {
   troje:   { name: 'Striktrøje', gor: 'Tag på' },     // skjold
   is:      { name: 'Glat is', gor: 'Læg' },        // lægges bag slæden
   nordlys: { name: 'Nordlys', gor: 'Flyv' },        // autopilot, uovervindelig, meget hurtig
+  groed:   { name: 'Risengrød', gor: 'Kast' },      // klistrer til slæden og bremser, til man har rystet den af
+  bytte:   { name: 'Byttegaven', gor: 'Byt' },      // bytter plads med den foran
+  kugle:   { name: 'Kæmpesnebold', gor: 'Rul' },    // vokser ned ad vejen og vælter alle i sporet
   gaas:    { name: 'Gåsen', gor: 'Send' },          // flyver hen og sætter sig på den der fører
 };
 

@@ -190,6 +190,10 @@ function onSim(kind, r, d) {
   const S = (n) => near && audio.sfx(n, { vol, pan: 0 }), B = (k, c) => near && R.fx.burst(k, p, c);
   switch (kind) {
     case 'hop': S('hop'); B('sne'); break;
+    case 'husind': S('hus'); B('sne'); break;
+    case 'husud': S('hop'); B('sne'); if (loc) B('stjerner'); break;
+    case 'skub': { const o = R.views.get(d.o.id), q = d.o; if (!o) break; v.skub = -d.d * 0.6; o.skub = d.d * 2; if (near || q.kind === 'local') { audio.sfx('skub', { vol: loc || q.kind === 'local' ? 1 : 0.35 }); R.tm.vis('skub', o.v.group); R.fx.burst('stoed', R.track.toWorld((r.s + q.s) / 2 + 1, (r.x + q.x) / 2, q.y + 0.5, tmp)); } if (loc) { shake(r, 0.15); ui.message(r.view, 'Du skubbede ' + q.name + '!', 'godt', { char: q.char }); } if (q.kind === 'local') { shake(q, 0.35); if (!loc) ui.message(q.view, r.name + ' skubbede dig!', 'av', { char: r.char }); }
+      if (G.room && d.fjern && R.own(r)) G.room.event({ k: 'skub', by: r.id, to: q.id, d: d.d }); break; }
     case 'stoed': { const o = R.views.get(d.o.id), me = [r, d.o].find((q) => q.kind === 'local'); if (!o || !me) break; v.skub = -d.d; o.skub = d.d; audio.sfx('stoed'); R.fx.burst('stoed', R.track.toWorld((r.s + d.o.s) / 2 + 2, (r.x + d.o.x) / 2, Math.max(r.y, d.o.y) + 0.4, tmp)); for (const q of [r, d.o]) if (q.kind === 'local') shake(q, 0.14); break; }
     case 'land': S('land'); if (d.hard) B('land'); break;
     case 'duk': if (loc) S('duk'); break;
@@ -264,7 +268,7 @@ function camera(R, i, dt) {
     if (!u.off) { u.off = c.position.clone().sub(g); u.at0 = T.toWorld(r.ds + 10, r.dx, r.dy + 1.5, new THREE.Vector3()).sub(g); u.to = new THREE.Vector3(); u.see = new THREE.Vector3(); }
     const mig = R.world.home.seats[R.views.get(r.id).seat % R.world.home.seats.length], mx = mig ? lerp(F.x, mig.x, 0.35 + tall * 0.25) : F.x; T.toWorld(F.s, mx, 0, tmp); u.to.set(tmp.x - Math.sin(h - a) * d, tmp.y + 5 + tall * 1.4, tmp.z + Math.cos(h - a) * d); tmp.y += 1.1; u.see.copy(g).add(u.at0); tmp.lerpVectors(u.see, tmp.clone(), k); u.see.copy(g).add(u.off); c.position.lerpVectors(u.see, u.to, k); }
   else { // hvor vejen deler sig, bliver kameraet på ens egen side, også til det selv er forbi øen
-    const oe = Math.max(T.island(r.ds - back), T.island(r.ds - back + 5), T.island(r.ds)); if (T.island(r.ds) > 0 || !oe) u.side = r.dx < 0 ? -1 : 1; u.kx = damp(u.kx || 0, oe > 0 ? u.side * Math.max(u.side * u.x, oe + 0.8) - u.x : 0, 4.5, dt); const cx = u.x + u.kx;
+    const oe = Math.max(T.island(r.ds - back), T.island(r.ds - back + 5), T.island(r.ds)); if (T.island(r.ds) > 0 || !oe) u.side = r.dx < 0 ? -1 : 1; u.kx = damp(u.kx || 0, r.husInd ? r.dx * 0.8 - u.x : oe > 0 ? u.side * Math.max(u.side * u.x, oe + 0.8) - u.x : 0, 4.5, dt); const cx = u.x + u.kx;
     T.toWorld(r.ds - back, cx, u.y + up, c.position); T.toWorld(r.ds + 7, cx, u.y * 0.8 + 0.4 + tall * 0.3, tmp);
     // hvor meget af vejen ses ved slæden? Kameraet følger kun så meget med, at yderkanten kan være der. Resten af flytningen ses på skærmen, lige under fingeren
     u.vis = Math.tan(c.fov * Math.PI / 360) * Math.hypot(back, up) * asp; u.f = damp(u.f ?? 0.6, clamp(1 - (u.vis - 1.35) / Math.max(2, T.halfWidth(r.ds) - 0.95), 0.3, 0.86), 3, dt); }
@@ -290,7 +294,7 @@ function finger(R, i, a) {
     if (!u.rest) return null; if (a.steer || r.stunT > 0 || r.frozenT > 0 || r.hit || sim_byt(R, r) || Math.abs(u.goal - r.x) < 0.06 || (Math.abs(r.vx) < 0.4 && Math.abs(u.goal - r.x) > 0.8)) { u.rest = false; return null; } return (u.goal = clamp(u.goal, -W, W)); }
   if (u.dragId !== a.dragId) { u.dragId = a.dragId; u.goal = r.x; u.drag = 0; }
   u.goal += (a.drag - u.drag) * Math.min(1.75 * (u.vis || 4) / (1 - (u.f ?? 0.6)), TOUCH ? 0.042 * innerWidth * G.views[i].rect.w : 99) + a.edge * 0.14; u.drag = a.drag; // ved skærmkanten bliver slæden ved helt ud
-  if (r.stunT > 0 || r.frozenT > 0 || r.hit || sim_byt(R, r)) u.goal = r.x; // væltet: begynd forfra, hvor slæden er, så den ikke rykkes tilbage bagefter
+  if (r.stunT > 0 || r.frozenT > 0 || r.hit || r.skubT > 0 || sim_byt(R, r)) u.goal = r.x; // væltet: begynd forfra, hvor slæden er, så den ikke rykkes tilbage bagefter
   else if (Math.abs(r.vx) < 0.4 && Math.abs(u.goal - r.x) > 0.8) u.goal += (r.x - u.goal) * 0.2; // noget står i vejen: spænd ikke op til et ryk
   return (u.goal = clamp(u.goal, -W, W));
 }
@@ -342,6 +346,7 @@ function raceFrame(dt, now) {
 }
 // Alle slæder ses altid, men navneskilte helt tæt på kameraet dækker for vejen. Kun hvis en flyver lige ind i kameraet, springes den over i netop det billede.
 function clearView(R, i) {
+  { const m = R.locals[i]; for (const o of R.world.huse || []) { const h = o.hus; o.tag.visible = !(m.husInd && m.husH === h) && !(m.s >= h.s1 && m.s < h.s1 + 22 && m.x * h.side > R.track.husVaeg(h, h.s1) - 1); } } // taget er af, mens man er i huset, og til kameraet også er ude
   const me = R.locals[i], c = R.cams[i].position; for (const r of R.sim.racers) { const g = R.views.get(r.id).v.group; const d2 = g.position.distanceToSquared(c); g.visible = r === me || me.finished || d2 > 3.5; const tag = R.views.get(r.id).v.labelSprite; if (tag) tag.visible = r !== me && (me.finished || d2 > 100); }
 }
 /** Hvem er lige bag mig, men uden for billedet? Vises som et lille ansigt i bunden */
@@ -419,7 +424,7 @@ function joined(room) {
   if (room.isHost) room.setLobby(G.lobbySet);
   room.onChange(() => { if (G.room !== room) return; if (G.screen === 'lobby') lobbyScreen(); }); room.onHost(() => { if (G.room === room) { if (G.screen === 'lobby') lobbyScreen(); takeBots(); if (G.race?.results) showResults(G.race); } });
   room.onStart((i) => { if (G.room === room) netStart(i); });
-  room.onEvent((e) => { const R = G.race; if (R && e.k === 'ramt') return netRamt(R, e); if (R && ITEMS[e.k] && typeof e.id === 'string' && ['s', 'x', 'y'].every((k) => Number.isFinite(e[k])) && R.sim.racers.some((r) => r.id === e.by)) { if (e.v < 0 && !e.b) for (const r of R.sim.racers) if (R.own(r) && r.id !== e.by && r.s > e.s - 4 && r.s < e.s + 9) e.s = r.s + 4; if (e.k === 'is') { const af = R.sim.racers.find((r) => r.id === e.by); for (const r of R.sim.racers) if (R.own(r) && r !== af && r.s < af.s && r.s > e.s - 2.5 && r.s < e.s + 11 && Math.abs(r.x - e.x) < 2.2) e.s = r.s + 3; } /* kastet bagud: nettet er lidt forsinket, og bolden skal ikke dukke op bag ved en */ R.sim.spawn({ ...e, v: clamp(+e.v || 0, e.b ? -260 : -40, 60), s: clamp(e.s, 0, R.track.length) }); onSim('brug', R.sim.racers.find((r) => r.id === e.by), e); } });
+  room.onEvent((e) => { const R = G.race; if (R && e.k === 'ramt') return netRamt(R, e); if (R && e.k === 'skub') { const p = R.sim.racers.find((r) => r.id === e.by), q = R.sim.racers.find((r) => r.id === e.to), d = e.d < 0 ? -1 : 1; if (p && q && p !== q && !R.own(p) && Math.abs(p.s - q.s) < 25 && (!R.own(q) || R.sim.skubbet(q, d))) onSim('skub', p, { o: q, d }); return; } if (R && ITEMS[e.k] && typeof e.id === 'string' && ['s', 'x', 'y'].every((k) => Number.isFinite(e[k])) && R.sim.racers.some((r) => r.id === e.by)) { if (e.v < 0 && !e.b) for (const r of R.sim.racers) if (R.own(r) && r.id !== e.by && r.s > e.s - 4 && r.s < e.s + 9) e.s = r.s + 4; if (e.k === 'is') { const af = R.sim.racers.find((r) => r.id === e.by); for (const r of R.sim.racers) if (R.own(r) && r !== af && r.s < af.s && r.s > e.s - 2.5 && r.s < e.s + 11 && Math.abs(r.x - e.x) < 2.2) e.s = r.s + 3; } /* kastet bagud: nettet er lidt forsinket, og bolden skal ikke dukke op bag ved en */ R.sim.spawn({ ...e, v: clamp(+e.v || 0, e.b ? -260 : -40, 60), s: clamp(e.s, 0, R.track.length) }); onSim('brug', R.sim.racers.find((r) => r.id === e.by), e); } });
   if (!G.choosing) lobbyScreen(); vaagen();
 }
 const lobbyData = () => { const r = G.room, l = r.isHost ? G.lobbySet : { ...G.lobbySet, ...r.lobby }; return { players: r.players(), isHost: r.isHost, course: l.course, cup: l.cup, opts: { bots: l.bots, level: l.level }, courses: COURSES, waiting: r.waiting, off: !r.connected, name: r.name, invite: WEB ? inviteUrl() : '' }; };

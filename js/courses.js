@@ -86,10 +86,13 @@ function builder(c, seed, level) {
       RUTE[(m < 0 ? f.left : f.right).stil](f, m, C, O);
     }
   }
+  /** Genvejshuset: en smal port med fart og en gave indenfor. Udenfor er der god plads og flere pebernødder */
+  function hus(h) { const s = h.s0, W = base(s), m = h.side, ind = m * (W - 2.25), ud = -m * W * .3; for (let i = 0; i < 6; i++) add('kage', s - 27 + i * 4.4, ind * Math.min(1, .35 + i * .15)); add('fartpil', s + 9, ind); kager(s + 16, ind, 4); add('gave', h.s1 - 5, ind); kager(s + 4, ud, 6); add('gave', h.s1 - 5, ud); }
   /** Frie stræk = samlet vej uden platforme, start, mål og luft omkring vejgaflerne */
   function spans() {
     const no = c.forks.map((f) => [f.s0 - 38, f.s1 + 18]); // hårdt: intet farligt her
     for (const p of c.platforms) if (!c.forks.some((f) => p.s0 > f.s0 && p.s1 < f.s1)) no.push([p.s0 - (p.rampIn || 0) - 20, p.s1 + 22]);
+    for (const h of c.huse || []) no.push([h.s0 - 36, h.s1 + 16]);
     no.sort((a, b) => a[0] - b[0]); const res = []; let s = 76; const keep = (x) => Math.max(x, s);
     for (const [a, b] of no) { if (a - s > 2) res.push([s, a]); s = keep(b); }
     const e = total - 104; if (e > s) res.push([s, e]);
@@ -97,7 +100,7 @@ function builder(c, seed, level) {
     return res.map(([a, b]) => { const f = c.forks.find((q) => Math.abs(q.s1 + 18 - a) < .1); return [f ? Math.max(a, f.s1 - 36 + G) : a, b]; })
       .map(([a, b]) => { const f = c.forks.find((q) => Math.abs(q.s0 - 38 - b) < .1); return [a, f ? Math.min(b, f.s0 + 46 - G) : b]; }).filter(([a, b]) => b >= a);
   }
-  return { add, kager, gaver, top, fill, gaffel, spans, level, done: () => out.filter((e) => e.type !== 'kage' || !out.some((o) => o !== e && GODT[o.type] && (o.type !== 'kage' || o.id < e.id) && Math.abs(o.s - e.s) < GODT[o.type] && Math.abs(o.x - e.x) < (o.type === 'fartpil' ? 2.6 : 1.8) && Math.abs(o.y - e.y) < 1.8)).sort((a, b) => a.s - b.s || a.id - b.id) };
+  return { hus, add, kager, gaver, top, fill, gaffel, spans, level, done: () => out.filter((e) => e.type !== 'kage' || !out.some((o) => o !== e && GODT[o.type] && (o.type !== 'kage' || o.id < e.id) && Math.abs(o.s - e.s) < GODT[o.type] && Math.abs(o.x - e.x) < (o.type === 'fartpil' ? 2.6 : 1.8) && Math.abs(o.y - e.y) < 1.8)).sort((a, b) => a.s - b.s || a.id - b.id) };
 }
 /** Banen tilpasset n slæder: segmenter, platforme og ting følger samme bredde. Alle i et løb bruger samme n. */
 function tilpas(raw, n) {
@@ -107,7 +110,7 @@ function tilpas(raw, n) {
     const f = raw.forks.find((q) => p.s0 > q.s0 && p.s1 < q.s1), m = Math.sign(p.x0 + p.x1); let w = Math.abs(p.x1 - p.x0) * Math.min(1.3, Math.max(.95, B));
     let ud = f ? W + f.half * .98 - .2 : Math.max(Math.abs(p.x0), Math.abs(p.x1)) * B; const luft = 9.2 * B - ud; if (!f && luft > 0 && luft < 2.8) { ud += luft; w += luft; } const a = m * ud, b = m * (ud - w); return { ...p, x0: Math.min(a, b), x1: Math.max(a, b) };
   });
-  c.entities = (seed, level = 1) => { const b = builder(c, seed, level); b.kager(28, 0, 6); for (const f of c.forks) b.gaffel(f); c.ekstra(b, c); b.fill(b.spans()); return b.done(); };
+  c.entities = (seed, level = 1) => { const b = builder(c, seed, level); b.kager(28, 0, 6); for (const f of c.forks) b.gaffel(f); for (const h of c.huse || []) b.hus(h); c.ekstra(b, c); b.fill(b.spans()); return b.done(); };
   return c;
 }
 function bane(raw) { const c = tilpas(raw, 4); c.til = (n) => tilpas(raw, n); return c; }
@@ -123,6 +126,7 @@ const by = bane({
     [210, 14, .15], [110, -62, .13], [90, 0, .18], [80, 30, .13], [130, 10, .08, 10.3]]),
   forks: [{ s0: 440, s1: 622, half: 6, left: { navn: 'Gaden', stil: 'gade' }, right: { navn: 'Tagene', stil: 'tag' } },
     { s0: 1348, s1: 1532, half: 6, left: { navn: 'Skoven', stil: 'skov' }, right: { navn: 'Markedet', stil: 'marked' } }],
+  huse: [{ s0: 812, s1: 850, side: -1 }, { s0: 1085, s1: 1123, side: 1 }],
   platforms: [
     { s0: 490, s1: 528, x0: 10.7, x1: 15.2, y: 3.0, rampIn: 14, solid: true, kind: 'tag' },
     { s0: 533, s1: 574, x0: 10.7, x1: 15.2, y: 2.0, rampIn: 0, solid: true, kind: 'tag' },
@@ -143,6 +147,7 @@ const havn = bane({
     [120, 0, .18], [110, -56, .14], [90, 20, .12], [140, 0, .08, 10.3]]),
   forks: [{ s0: 362, s1: 546, half: 6.5, left: { navn: 'Fjorden', stil: 'is' }, right: { navn: 'Markedet', stil: 'marked' } },
     { s0: 1204, s1: 1386, half: 6, left: { navn: 'Tagene', stil: 'tag' }, right: { navn: 'Skoven', stil: 'skov' } }],
+  huse: [{ s0: 600, s1: 638, side: 1 }, { s0: 1036, s1: 1074, side: -1 }],
   platforms: [
     { s0: 936, s1: 980, x0: -8.6, x1: -4, y: 3.0, rampIn: 15, solid: false, kind: 'bro' },
     { s0: 1254, s1: 1292, x0: -15.2, x1: -10.7, y: 3.0, rampIn: 14, solid: true, kind: 'tag' },
@@ -164,6 +169,7 @@ const tivoli = bane({
   forks: [{ s0: 342, s1: 524, half: 6, left: { navn: 'Bølgerne', stil: 'bolger' }, right: { navn: 'Lysene', stil: 'lys' } },
     { s0: 934, s1: 1116, half: 6, left: { navn: 'Markedet', stil: 'marked' }, right: { navn: 'Tagene', stil: 'tag' } },
     { s0: 1508, s1: 1688, half: 6, left: { navn: 'Lysene', stil: 'lys' }, right: { navn: 'Bølgerne', stil: 'bolger' } }],
+  huse: [{ s0: 222, s1: 260, side: 1 }, { s0: 1262, s1: 1300, side: -1 }],
   platforms: [
     { s0: 984, s1: 1022, x0: 10.7, x1: 15.2, y: 3.0, rampIn: 14, solid: true, kind: 'tag' },
     { s0: 1027, s1: 1068, x0: 10.7, x1: 15.2, y: 2.0, rampIn: 0, solid: true, kind: 'tag' }],
@@ -182,6 +188,7 @@ const skov = bane({
     [110, 66, .13], [90, -30, .17], [90, 0, .19], [130, -12, .08, 10.3]]),
   forks: [{ s0: 358, s1: 540, half: 6, left: { navn: 'Skoven', stil: 'skov' }, right: { navn: 'Søen', stil: 'is' } },
     { s0: 1174, s1: 1356, half: 6, left: { navn: 'Tagene', stil: 'tag' }, right: { navn: 'Lysene', stil: 'lys' } }],
+  huse: [{ s0: 596, s1: 634, side: -1 }, { s0: 1406, s1: 1444, side: 1 }],
   platforms: [
     { s0: 1224, s1: 1262, x0: -15.2, x1: -10.7, y: 3.0, rampIn: 14, solid: true, kind: 'tag' },
     { s0: 1267, s1: 1308, x0: -15.2, x1: -10.7, y: 2.0, rampIn: 0, solid: false, kind: 'bro' }],

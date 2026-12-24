@@ -78,6 +78,7 @@ export function atlas() {
   cell('flag', 74, 56, (w, h) => { g.fillStyle = '#d2202f'; g.fillRect(-2, -2, w + 4, h + 4); g.fillStyle = '#fff'; g.fillRect(24, -2, 9, h + 4); g.fillRect(-2, h / 2 - 4.5, w + 4, 9); });
   cell('pil', 104, 104, (w, h) => { g.fillStyle = '#ffcf2b'; g.fillRect(-2, -2, w + 4, h + 4); g.strokeStyle = '#d2282e'; g.lineWidth = 24; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); g.moveTo(36, 22); g.lineTo(70, 52); g.lineTo(36, 82); g.stroke(); });
   cell('ur', 104, 104, (w) => { g.fillStyle = '#d9a93a'; g.fillRect(-2, -2, w + 4, w + 4); circ(52, 52, 46, '#fff8e4'); for (let i = 0; i < 12; i++) circ(52 + Math.sin(i * Math.PI / 6) * 36, 52 - Math.cos(i * Math.PI / 6) * 36, 3.4, '#3a2c50'); g.strokeStyle = '#3a2c50'; g.lineCap = 'round'; g.lineWidth = 7; g.beginPath(); g.moveTo(52, 52); g.lineTo(38, 34); g.stroke(); g.lineWidth = 5; g.beginPath(); g.moveTo(52, 52); g.lineTo(52, 20); g.stroke(); });
+  sign('GENVEJ', 'GENVEJ', '#1f7a4d', '#fff6dc', 250, 60);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   if (cy + rowH > S) console.warn('atlas fuldt', cy + rowH); return atlasShared = tex;
 }

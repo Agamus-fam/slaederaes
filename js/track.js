@@ -5,7 +5,7 @@ import { clamp, smooth } from './defs.js';
 export class Track {
   /** segments: [{len, turn (grader, + = højre), slope (fald pr. meter), width (halv vejbredde)}] */
   constructor(course) {
-    this.course = course; this.platforms = course.platforms || [];
+    this.course = course; this.platforms = course.platforms || []; this.huse = course.huse || [];
     const curv = [], slope = [], width = [];
     for (const g of course.segments) for (let i = 0; i < g.len; i++) {
       curv.push(((g.turn || 0) * Math.PI / 180) / g.len); slope.push(g.slope ?? 0.12); width.push(g.width ?? 7);
@@ -33,6 +33,10 @@ export class Track {
   forkT(f, s) { return s <= f.s0 || s >= f.s1 ? 0 : smooth(Math.min((s - f.s0) / f.taper, (f.s1 - s) / f.taper)); }
   /** Øens halve bredde ved s (øen ligger fra -v til +v), 0 hvor vejen er samlet */
   island(s) { for (const f of this.forks) if (s > f.s0 && s < f.s1) return f.half * this.forkT(f, s); return 0; }
+  /** Genvejshuse på vejen: huset fylder den yderste del af vejen i den ene side (side -1/1) */
+  hus(s) { for (const h of this.huse) if (s > h.s0 && s < h.s1) return h; return null; }
+  /** Hvor langt fra midten står husets inderste væg? */
+  husVaeg(h, s) { return this.halfWidth(s) - 4.8; }
   curvature(s) { return this.curv[this._i(s)[0]]; }
   baseY(s) { const [i, f] = this._i(s); return this.py[i] + (this.py[i + 1] - this.py[i]) * f; }
   /** Banekoordinater til verden. Fortsætter lige ud før start og efter mål. */

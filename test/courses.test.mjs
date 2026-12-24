@@ -69,6 +69,7 @@ for (const c of COURSES.filter((q) => !process.argv[2] || q.id === process.argv[
         for (let i = 0; i < NX; i++) { const x = X(i); let free = Math.abs(x) <= hw - .5 && (!isl || Math.abs(x) >= isl + .5);
           for (let q = k; free && q < byS.length && byS[q].s < s + 6; q++) { const e = byS[q], o = OB[e.type]; if (e.y === 0 && Math.abs(e.s - s) < o.d / 2 + .8 && Math.abs(entityX(e, t) - x) < wd(e) / 2 + R) free = false; }
           if (free) for (const p of c.platforms) if (p.solid && s > p.s0 - (p.rampIn || 0) - 1 && s < p.s1 + 1 && x > p.x0 - R && x < p.x1 + R) free = false;
+          { const h = tr.hus(s); if (free && h && Math.abs(x * h.side - tr.husVaeg(h, s)) < R) free = false; }
           if (free) { run += .25; if (run > best) best = run; } else run = 0;
           if (free) for (let j = Math.max(0, i - reach); j <= Math.min(NX - 1, i + reach); j++) if (ok[j]) { nx[i] = 1; break; } }
         if (best + 2 * R - .25 < (level < 2 ? 4 : 2.8)) fail(c.id, 'ingen fri bane', s);

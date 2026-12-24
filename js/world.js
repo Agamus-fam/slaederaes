@@ -1,4 +1,5 @@
 // Verdenen: himmel, lys, vej, terræn, by, landemærker, start og mål. Alt er lavet i kode.
+import { byg as bygHuse } from './world-huse.js';
 import * as THREE from 'three';
 import { rng, clamp, lerp, smooth } from './defs.js';
 import { Kit, materials, rgb, mix, mul, disposeTree } from './world-kit.js';
@@ -250,10 +251,11 @@ export function createWorld(scene, renderer, track, course, quality = 'high', ho
     for (let i = 0; i < 9; i++) { const s = 260 + i * 185, p = W(s, (i % 2 ? 1 : -1) * (29 + hw(s))); if (!free(p[0], p[2], 3) || s > FIN) continue; const y = hAt(p[0], p[2]); k.chunk(s); k.at(p[0], y, p[2], yaw(s) + (i % 2 ? -1 : 1), () => P.telt(k, r, 8)); } }
 
   const snowman = createFamilySnowman(root, { quality, mats }); snowman.group.position.set(...W(L + 1, 6.6, .1)); snowman.group.rotation.y = yaw(L) - .35; snowman.group.scale.setScalar(1.05); far.push([snowman.group, L]);
+  const huse = track.huse?.length ? bygHuse(k, root, mats, track, theme) : [];
   const chunks = k.build(root).concat(roads), reach = T.fogR[1] + 8; for (const c of chunks) { const s = (c.id + .5) * 80, p = W(clamp(s, S0, S1), 0); c.p = new THREE.Vector3(p[0], p[1], p[2]); }
   far.forEach(([o, s]) => chunks.push({ group: o, p: new THREE.Vector3(...W(s, 0)) }));
   return {
-    root, snowman, home: { seats, fire: { s: FS, x: FX } }, // seats: yaw lægges til track.yaw(s), så slæden vender mod bålet
+    root, snowman, huse, home: { seats, fire: { s: FS, x: FX } }, // seats: yaw lægges til track.yaw(s), så slæden vender mod bålet
     update(dt, t, cameras) { mats.time.value = t % 4000; sky.update(t); for (const a of anim) a(t); snowman.update(dt, t); if (cameras && cameras.length) for (const c of chunks) { let v = false; let near = false; for (const m of cameras) { const e = m.matrixWorld.elements, dx = c.p.x - m.position.x, dy = c.p.y - m.position.y, dz = c.p.z - m.position.z, d = dx * dx + dy * dy + dz * dz; if (d < reach * reach && -(dx * e[8] + dy * e[9] + dz * e[10]) > -62) { v = true; if (d < 150 * 150) near = true; } } c.group.visible = v; if (c.group.userData.crowd) c.group.userData.crowd.visible = near; } },
     dispose() { snowman.dispose(); scene.remove(root); disposeTree(root); sky.dispose(); offLights(); mats.dispose(); roadMat.dispose(); roadTex.dispose(); extras.forEach((m) => m.dispose()); scene.fog = null; scene.background = null; },
   };

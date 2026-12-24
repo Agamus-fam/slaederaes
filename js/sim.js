@@ -69,6 +69,7 @@ export class Sim {
     // ingen usynlige kræfter: slæden bliver i sit spor, også i sving
     // med en finger følger slæden den tæt; med taster bygges svinget op
     if (inp && inp.goal !== null && inp.goal !== undefined && !out && !r.finished) { const g = r.slipT > 0 && !star ? 1.6 : r.grounded ? 34 : 14; r.vx += (clamp((inp.goal - r.x) * 13, -19, 19) - r.vx) * (1 - Math.exp(-g * dt)); }
+    else if (inp && !out && !r.finished) { const g = r.slipT > 0 && !star ? 1.6 : !r.grounded ? 9 : Math.abs(ctl.steer * 13) < Math.abs(r.vx) ? 15 : 14; r.vx += (ctl.steer * 13 - r.vx) * (1 - Math.exp(-g * dt)); } // taster og joystick: svinget slutter, når man slipper
     else r.vx += (r.steer * 13 - r.vx) * (1 - Math.exp(-grip * dt));
     const ps = r.s; r.s += r.speed * dt; r.x += r.vx * dt;
     const W = tr.halfWidth(r.s) - 0.95;

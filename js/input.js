@@ -9,12 +9,18 @@ const MULTI = [
 const SOLO = [{ l: ['ArrowLeft', 'KeyA'], r: ['ArrowRight', 'KeyD'], u: ['ArrowUp', 'KeyW'], d: ['ArrowDown', 'KeyS'], i: ['Space', 'Enter', 'KeyE'], n: ['KeyN', 'ShiftLeft', 'ShiftRight'] }];
 const UI_HIT = 'button:not([data-item]):not([data-nitro]),input,a,.scr,.ov';
 
+/** Et billedes tast-styring. holdt: sekunder tasten har været nede */
+export function taste(key, want, holdt, dt) {
+  const q = Math.min(1, holdt / 0.5), maal = want * (0.42 + 0.58 * q * q * (3 - 2 * q));
+  return key + (maal - key) * (1 - Math.exp(-(want === 0 || key * want < 0 ? 20 : 16) * dt));
+}
+
 export function createInput(element) {
   let nextDrag = 1, views = [], map = {}, padSeen = false, padT = -1, pads = [];
   const P = [], fingers = new Map();
   const now = () => performance.now();
   const blank = () => ({ jump: false, item: false, nitro: false, duckUntil: 0, duckStart: 0, duckFinger: null,
-    l: false, r: false, d: false, key: 0, last: 0, pj: false, pi: false, own: null, out: { steer: 0, jump: false, duck: false, item: false, nitro: false, drag: null, dragId: 0 } });
+    l: false, r: false, d: false, key: 0, holdt: 0, vej: 0, last: 0, pj: false, pi: false, own: null, out: { steer: 0, jump: false, duck: false, item: false, nitro: false, drag: null, dragId: 0 } });
 
   function setViews(v) {
     views = v || []; P.length = 0; fingers.clear(); map = {};
@@ -116,8 +122,9 @@ export function createInput(element) {
     const p = P[i]; if (!p) return NONE;
     const t = now(), dt = Math.min(0.05, (t - p.last) / 1000), o = p.out; p.last = t;
     const want = p.l && p.r ? p.lastDir || 0 : p.l ? -1 : p.r ? 1 : 0;
-    const rate = dt * (want === 0 ? 11 : 8); // blød tast-styring
-    p.key += Math.max(-rate, Math.min(rate, want - p.key));
+    // et kort tryk flytter slæden lidt, et langt bygger svinget jævnt op, og slip standser den blødt, hvor den er
+    p.holdt = want && want === p.vej ? p.holdt + dt : 0; p.vej = want;
+    p.key = taste(p.key, want, p.holdt, dt);
     let steer = p.key, duck = p.d;
     if (t < p.duckUntil || (p.duckFinger !== null && t - p.duckStart < DUCK_MAX)) duck = true;
     pollPads(t);
@@ -137,7 +144,7 @@ export function createInput(element) {
   }
   function clear() {
     fingers.clear();
-    for (const p of P) { p.own = null; p.jump = p.item = p.nitro = p.l = p.r = p.d = false; p.key = 0; p.duckUntil = 0; p.duckFinger = null; }
+    for (const p of P) { p.own = null; p.jump = p.item = p.nitro = p.l = p.r = p.d = false; p.key = p.holdt = p.vej = 0; p.duckUntil = 0; p.duckFinger = null; }
   }
   const padOn = () => { padSeen = true; }, hid = () => { if (document.hidden) clear(); };
   const L = [['pointerdown', down], ['pointermove', move], ['pointerup', up], ['pointercancel', up], ['keydown', key], ['keyup', key], ['blur', clear], ['gamepadconnected', padOn]];

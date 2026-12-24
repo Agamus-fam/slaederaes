@@ -19,9 +19,10 @@ function builder(c, seed, level) {
   const total = acc - 1, base = (s) => { let w = 99; for (const q of [s - 12, s, s + 12]) w = Math.min(w, (ends.find((e) => q < e[0]) || ends[ends.length - 1])[1]); return w; };
   const r2 = (v) => Math.round(v * 100) / 100, flip = () => (R() < .5 ? -1 : 1), pick = (a) => a[Math.floor(R() * a.length)];
   const add = (type, s, x = 0, y = 0, o) => { const e = { id: id++, type, s: r2(s), x: r2(x), y: r2(y), ...o }; out.push(e); return e; };
-  const kager = (s, x, n = 5, x2 = x, y = 0, step = 3.6) => { for (let i = 0; i < n; i++) add('kage', s + i * step, x + (x2 - x) * (n > 1 ? i / (n - 1) : 0), y); };
+  const kager = (s, x, n = 5, x2 = x, y = 0, step = 3.6) => { for (let i = 0; i < n; i++) add('kage', s + i * step, x + (x2 - x) * (n > 1 ? i / (n - 1) : 0) + (x === x2 && !y && n > 4 ? Math.sin(i / (n - 1) * 6.283) * 0.7 : 0), y); }; // lige rækker bugter sig blødt, så man glider og ikke hopper mellem spor
   const bue = (s, x, len, top, n = 5) => { for (let i = 0; i < n; i++) { const p = i / (n - 1) * 2 - 1; add('kage', s + p * len / 2, x, top * (1 - p * p)); } };
-  const gaver = (s, n = 4, mid = 0, gap = 3.6 * K) => { for (let i = 0; i < n; i++) add('gave', s, mid + (i - (n - 1) / 2) * gap); };
+  const gaver = (s, n = 4, mid = (R() - .5) * 1.8, gap = 3.6 * K) => { // ikke samme fire spor hver gang
+    for (let i = 0; i < n; i++) add('gave', s, mid + (i - (n - 1) / 2) * gap); };
   const top = (p, what) => { const x = (p.x0 + p.x1) / 2, n = Math.max(2, Math.floor((p.s1 - p.s0 - 14) / 3.6)); kager(p.s0 + 3, x, n, x, p.y); if (what) add(what, p.s1 - 6, x, p.y); };
   const soft = () => pick(c.soft), hard = () => pick(c.hard);
 

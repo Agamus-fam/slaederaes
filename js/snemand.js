@@ -4,11 +4,14 @@ import { Kit, materials } from './world-kit.js';
 
 export const SNEMAND = ['Den store kugle', 'Maven', 'Hovedet', 'Øjne, næse og smil', 'Halstørklædet', 'Arme og vanter', 'Hatten', 'Lyskæden', 'Nissen på hatten', 'Guldstjernen'].map((name) => ({ name }));
 
-const W = '#ffffff', B = '#b9cdf2', COAL = '#2a2540', RED = '#e5383b', GOLD = '#ffc93a', WOOD = '#6b4030', LYS = ['#ffd257', '#ff5a4a', '#59d98a', '#5ab8ff', '#ff8ad0'];
+// Uden for vinteren er figuren af noget andet: buskmand, sandmand eller halmmand
+const STOF = { vinter: ['#ffffff', '#b9cdf2'], foraar: ['#a6e06a', '#5fae44'], sommer: ['#ffe6ac', '#dcae62'], efteraar: ['#ffd878', '#c8902f'] };
+let W = '#ffffff', B = '#b9cdf2';
+const COAL = '#2a2540', RED = '#e5383b', GOLD = '#ffc93a', WOOD = '#6b4030', LYS = ['#ffd257', '#ff5a4a', '#59d98a', '#5ab8ff', '#ff8ad0'];
 const FRONT = (y, r, a, b) => [Math.sin(a) * Math.cos(b) * r, y + Math.sin(b) * r, Math.cos(a) * Math.cos(b) * r]; // punkt på en kugle
 const PARTS = [ // hver del: [omdrejningspunkt y, tegn(k)]
   [0, (k) => { k.sph(0, 0, 0, 2.3, B, { sy: .22, top: W }, 14); for (const [x, z, r] of [[-1.7, .9, .5], [1.6, 1, .42], [.4, 1.9, .36]]) k.sph(x, .15, z, r, B, { top: W }, 8);
-    k.at(-2.25, 0, 1.5, .3, () => { k.box(0, -.2, 0, .14, 1.5, .14, WOOD); k.box(0, .95, .05, 2.2, .62, .1, WOOD); k.tex('VORES', 0, 1.26, .12, 2.1, .52); k.soft(0, 1.54, .05, 2.3, .2, .3, W); }); }],
+    k.at(-2.25, 0, 1.5, .3, () => { k.box(0, -.2, 0, .14, 1.5, .14, WOOD); k.box(0, .95, .05, 2.2, .62, .1, WOOD); k.tex(k.bar ? 'HJEM' : 'VORES', 0, 1.26, .12, 2.1, .52); k.soft(0, 1.54, .05, 2.3, .2, .3, W); }); }],
   [1.5, (k) => { k.sph(0, 1.5, 0, 1.55, B, { top: W, sy: .95 }, 18); }],
   [3.4, (k) => { k.sph(0, 3.35, 0, 1.14, B, { top: W, sy: .95 }, 16); for (const b of [.25, -.15, -.5]) k.sph(...FRONT(3.35, 1.13, 0, b), .11, COAL, {}, 6); }],
   [4.8, (k) => { k.sph(0, 4.8, 0, .88, B, { top: W, sy: .97 }, 16); }],
@@ -24,7 +27,7 @@ const PARTS = [ // hver del: [omdrejningspunkt y, tegn(k)]
 export function createFamilySnowman(parent, { quality = 'high', mats = null } = {}) {
   const own = !mats, m = mats || materials(), group = new THREE.Group(), body = new THREE.Group(); parent.add(group); group.add(body);
   let base = null, neu = null, clock = 0, level = -1, pivot = 0;
-  const make = (from, to) => { const k = new Kit(m), g = new THREE.Group(); for (let i = from; i <= to; i++) PARTS[i][1](k); k.build(g); body.add(g); return g; };
+  const make = (from, to) => { [W, B] = STOF[m.aar] || STOF.vinter; const k = new Kit(m), g = new THREE.Group(); for (let i = from; i <= to; i++) PARTS[i][1](k); k.build(g); body.add(g); return g; };
   const drop = (g) => { if (g) { body.remove(g); g.traverse((o) => o.geometry?.dispose()); } return null; };
   const api = {
     group, get level() { return level; },

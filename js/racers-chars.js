@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mix } from './racers-build.js';
 import { famParts } from './defs.js';
+import { aar } from './aarstid.js';
 import { buildFamily } from './racers-family.js';
 
 const HY = 0.98, TAU = Math.PI * 2;
@@ -237,7 +238,7 @@ export function buildChar(B, id, pc) { const v = famParts(id); if (v) buildFamil
 
 // Ting der kun vises indimellem: sne, stjerner, gås
 export function buildExtras(B, pc) {
-  const w = '#f3faff', T = B.info.top, G = '#ffffff', o = '#ff9626';
+  const w = { foraar: '#8a5c38', sommer: '#7fd0ff', efteraar: '#c6cc5a' }[aar.nu] || '#f3faff', T = B.info.top, G = '#ffffff', o = '#ff9626';
   B.add(B.ball(1, 14, 10), 'snowHead', w, 0, HY, -.04, { sx: .56, sy: .5, sz: .56, ao: .15 });
   for (const [x, y, z, r] of [[-.3, .3, .1, .2], [.28, .33, 0, .22], [0, .42, .12, .2], [.35, -.1, .25, .2], [-.38, -.05, .2, .2]]) B.add(B.ball(r, 8, 6), 'snowHead', w, x, HY + y, z);
   for (const s of [-1, 1]) {

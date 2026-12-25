@@ -1,6 +1,10 @@
 // De seks slæder. y=0 er sneen, -Z er fremad.
 import * as THREE from 'three';
 import { mix } from './racers-build.js';
+import { aar } from './aarstid.js';
+import { SEATS_AAR, SLED_AAR } from './racers-aar.js';
+/** Pladsen på slæden i den årstid, der er sat lige nu */
+export const saede = (id) => SEATS_AAR[aar.nu]?.[id] || SEATS[id];
 
 // duck: hvor meget rytteren synker, feet: hvor højt fødderne hviler, flame: flammernes plads, gad: dimsens omdrejningspunkt
 export const SEATS = {
@@ -89,7 +93,7 @@ const SLED = {
   },
 };
 export function buildSled(B, id, pc) {
-  (SLED[id] || SLED.klassisk)(B, pc);
+  (SLED_AAR[aar.nu]?.[id] || SLED[id] || SLED.klassisk)(B, pc);
 }
 export function buildFlames(B, f) {
   B.both(B.cone(.13, .7, 7), 'flame', '#ff7a1a', f[0], f[1], f[2] + .3, { rx: H, glow: 1 });

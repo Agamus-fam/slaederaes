@@ -469,7 +469,7 @@ export function createNet(opts = {}) {
     init() {
       return started ||= new Promise((done) => {
         const un = stH.add((s) => { if (s !== 'connecting') { un(); done(s); } });
-        setTimeout(() => { if (status === 'connecting') set(o.code ? 'offline' : 'unavailable'); done(status); }, 12000);
+        setTimeout(() => { if (status === 'connecting') set(opts.code ? 'offline' : 'unavailable'); done(status); }, 12000);
         find().then((r) => { if (r) light(r); else set('unavailable'); }, () => set('unavailable'));
       });
     },

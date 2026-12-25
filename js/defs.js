@@ -83,6 +83,8 @@ export const OB = {
   rampe:    { w: 4.6, d: 5.0, y0: 0,   y1: 1.4, effect: 'ramp' },                   // hop
   trampolin:{ w: 4.0, d: 3.0, y0: 0,   y1: 0.8, effect: 'bounce' },                 // markise/trampolin, meget højt hop
   gave:     { w: 1.8, d: 1.8, y0: 0.2, y1: 2.0, effect: 'gift' },                   // giver genstand
+  bladbunke:{ w: 3.8, d: 2.6, y0: 0,   y1: 1.3, effect: 'blade' },                  // blød bunke at brage igennem, nogle gemmer noget
+  hvirvel:  { w: 3.4, d: 3.4, y0: 0,   y1: 5.0, effect: 'bounce' },                 // hvirvelvind, der løfter slæden
   kage:     { w: 1.4, d: 1.4, y0: 0.2, y1: 1.6, effect: 'cookie' },                 // pebernød, samles
 };
 

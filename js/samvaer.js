@@ -1,10 +1,11 @@
 // Samværet i løbet: slæderne kigger på hinanden, vinker, driller og siger små ting. Rent pynt, rører aldrig kørslen.
 import { clamp, damp } from './defs.js';
+import { aar } from './aarstid.js';
 
 const FORBI = ['Hej hej!', 'Kan du fange mig?', 'Jeg vinker!', 'Nu er jeg foran!', 'Kom så, følg med!', 'Tut tut!'];
 const OVERHALET = ['Vent på mig!', 'Hov, hvad nu?', 'Jeg kommer igen!', 'Flot kørt!', 'Ej, du er hurtig!'];
-const SNART = ['Jeg kan se huset!', 'Vi er snart hjemme!', 'Kakaoen er min!', 'Nu gælder det!'];
-const START = ['Vi ses hjemme!', 'Den sidste hjem laver kakao!', 'Er du klar?'];
+const snart = () => ['Jeg kan se huset!', 'Vi er snart hjemme!', aar.N.drik[0] + ' er min!', 'Nu gælder det!'];
+const startord = () => ['Vi ses hjemme!', `Den sidste hjem henter ${aar.N.drik[1]}!`, 'Er du klar?'];
 
 /** racers: sim.racers, views: Map(id -> {st}), locals: dem på denne skærm, ui: til taleboblerne */
 export function makeSamvaer(racers, views, locals, ui, finish, sidst) { // sidst: {navn, mig} vinderen af forrige løb
@@ -24,8 +25,8 @@ export function makeSamvaer(racers, views, locals, ui, finish, sidst) { // sidst
         passes.set(k, (passes.get(k) || 0) + 1); if (Math.abs(d) > 9) continue; const f = now > 0 ? o : me, b = now > 0 ? me : o, F = M.get(f.id), B = M.get(b.id);
         F.cheer = 1.6; F.wave = Math.max(F.wave, 1.2); B.worry = 1.1; speak(me, o, now > 0 ? FORBI : OVERHALET, t);
       }
-      const me = locals[0]; if (t > 2 && t < 9 && !say) { const h = hilsen(), o = h?.[0] || racers.find((q) => q.kind === 'bot' && Math.abs(q.s - me.s) < 14); if (o) { next = 0; speak(me, o, h ? h[1] : START, t); } }
-      if (!near && !me.finished && me.s > finish * 0.82) { near = true; const o = racers.filter((q) => q.kind === 'bot' && !q.finished).sort((a, b) => Math.abs(a.s - me.s) - Math.abs(b.s - me.s))[0]; if (o && Math.abs(o.s - me.s) < 26) { next = Math.min(next, t); speak(me, o, SNART, t); } }
+      const me = locals[0]; if (t > 2 && t < 9 && !say) { const h = hilsen(), o = h?.[0] || racers.find((q) => q.kind === 'bot' && Math.abs(q.s - me.s) < 14); if (o) { next = 0; speak(me, o, h ? h[1] : startord(), t); } }
+      if (!near && !me.finished && me.s > finish * 0.82) { near = true; const o = racers.filter((q) => q.kind === 'bot' && !q.finished).sort((a, b) => Math.abs(a.s - me.s) - Math.abs(b.s - me.s))[0]; if (o && Math.abs(o.s - me.s) < 26) { next = Math.min(next, t); speak(me, o, snart(), t); } }
       for (const r of racers) {
         const m = M.get(r.id), st = views.get(r.id).st; let b = null, bd = 9;
         for (const o of racers) if (o !== r) { const d = Math.hypot(o.s - r.s, o.x - r.x); if (d < bd) { bd = d; b = o; } }

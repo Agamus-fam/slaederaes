@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp, damp, lerp, smooth, SLEDS } from './defs.js';
 import { Builder, racerMaterial, mix } from './racers-build.js';
 import { buildChar, buildExtras, HEAD_Y } from './racers-chars.js';
-import { buildSled, buildFlames, SEATS } from './racers-sleds.js';
+import { buildSled, buildFlames, SEATS, saede } from './racers-sleds.js';
 export { racerIcon } from './racers-icons.js';
 
 const TAU = Math.PI * 2;
@@ -62,7 +62,7 @@ function skeleton(info, S) {
 
 export function createRacerView({ char = 'nisse', sled = 'klassisk', color = '#ff4b3e', name = '', quality = 'high', label = true } = {}) {
   if (!SEATS[sled]) sled = SLEDS[0].id;
-  const S = SEATS[sled], B = new Builder(quality === 'low' ? .6 : .76), group = new THREE.Group();
+  const S = saede(sled), B = new Builder(quality === 'low' ? .6 : .76), group = new THREE.Group();
   // boneIdx skal kendes før geometrien; navnene er faste
   B.info = { feet: S.feet, eyeY: HEAD_Y, eyeZ: -.4, mouthY: HEAD_Y - .2, mouthZ: -.4, top: HEAD_Y + .4, label: 2.3 };
   skeleton(B.info, S).forEach((b, i) => { B.boneIdx[b[0]] = i; });

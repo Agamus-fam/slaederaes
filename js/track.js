@@ -1,6 +1,7 @@
 // Banen som en kurve. Alt i spillet bor i banekoordinater: s = meter fra start, x = til højre, y = over vejen.
 import * as THREE from 'three';
 import { clamp, smooth } from './defs.js';
+import { stromX, stille } from './courses.js';
 
 export class Track {
   /** segments: [{len, turn (grader, + = højre), slope (fald pr. meter), width (halv vejbredde)}] */
@@ -18,6 +19,7 @@ export class Track {
     for (const f of this.forks) for (let i = Math.max(0, f.s0 | 0); i < Math.min(n, f.s1); i++) width[i] += (f.half * 0.98 + (f.ekstra || 0)) * this.forkT(f, i);
     const c = blur(blur(curv, 9), 9), sl = blur(blur(slope, 10), 10); this.width = blur(blur(width, 6), 6);
     this.curv = c; this.slope = sl;
+    this.skaal = course.skaal || 0; this.toppe = course.toppe || []; this.pace = 1;
     this.start = 12; this.finish = this.length - 60; // startlinje og mållinje
     this.px = new Float32Array(n); this.py = new Float32Array(n); this.pz = new Float32Array(n); this.th = new Float32Array(n);
     let x = 0, y = 0, z = 0, th = 0;
@@ -39,11 +41,20 @@ export class Track {
   husVaeg(h, s) { return this.halfWidth(s) - 4.8; }
   curvature(s) { return this.curv[this._i(s)[0]]; }
   baseY(s) { const [i, f] = this._i(s); return this.py[i] + (this.py[i + 1] - this.py[i]) * f; }
+  /** Vandrutsjen er en skål: siderne buer op, og ydersiden af et sving hæver sig. 0 på alle andre baner */
+  rejs(s, x) { if (!this.skaal) return 0; const W = this.halfWidth(s), u = clamp(x / W, -1, 1), k = clamp(-this.curvature(s) * 52, -1, 1), e = smooth(Math.min((s - 20) / 40, (this.finish - 6 - s) / 40)); return e * (this.skaal * Math.abs(u * u * u) + k * u * 1.15 + Math.abs(k) * .5 * u * u); }
+  /** Hvor meget fladen hælder til siden ved x (radianer) */
+  krumning(s, x) { return this.skaal ? Math.atan((this.rejs(s, x + .4) - this.rejs(s, x - .4)) / .8) : 0; }
+  /** Åens hurtige bånd: midten ved s, eller null */
+  strom(s) { return this.course.strom && s > 60 && s < this.finish - 30 && !stille(this.course, s) ? stromX(s, this.halfWidth(s)) : null; }
+  /** Strandens bølger ruller ned ad banen i venstre side. Afstand fra s frem til nærmeste bølgetop (negativ = toppen er bagved), eller null */
+  get boelgeFart() { return 34 * this.pace; }
+  boelge(s, t) { if (!this.course.boelger || s < 60 || s > this.finish - 30 || stille(this.course, s)) return null; const G = 128, d = (((this.boelgeFart * t - s) % G) + G) % G; return d > G / 2 ? d - G : d; }
   /** Banekoordinater til verden. Fortsætter lige ud før start og efter mål. */
   toWorld(s, x = 0, y = 0, out = new THREE.Vector3()) {
     const [i, f] = this._i(s), h = this.th[i] + (this.th[i + 1] - this.th[i]) * f;
     out.set(this.px[i] + (this.px[i + 1] - this.px[i]) * f + Math.cos(h) * x,
-      this.py[i] + (this.py[i + 1] - this.py[i]) * f + y,
+      this.py[i] + (this.py[i + 1] - this.py[i]) * f + y + (this.skaal ? this.rejs(s, x) : 0),
       this.pz[i] + (this.pz[i + 1] - this.pz[i]) * f + Math.sin(h) * x);
     const over = s < 0 ? s : s > this.length ? s - this.length : 0;
     if (over) { out.x += Math.sin(h) * over; out.z -= Math.cos(h) * over; }
@@ -56,7 +67,7 @@ export class Track {
   /** Sæt et Object3D på banen: -Z fremad, +X højre */
   place(obj, s, x = 0, y = 0, followSlope = true) {
     this.toWorld(s, x, y, obj.position); obj.rotation.order = 'YXZ';
-    obj.rotation.set(followSlope ? this.pitch(s) : 0, this.yaw(s), 0); return obj;
+    obj.rotation.set(followSlope ? this.pitch(s) : 0, this.yaw(s), followSlope ? this.krumning(s, x) : 0); return obj;
   }
   /** Platformens overflade (over vejen) ved s, eller null. {s0,s1,x0,x1,y,rampIn,solid,kind} */
   platformY(p, s, x) {

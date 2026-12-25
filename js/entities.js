@@ -1,7 +1,9 @@
 // Tegner alt på banen: forhindringer, gaver, pebernødder, fartfelter, tage og broer.
 import * as THREE from 'three';
 import { OB, entityX, clamp } from './defs.js';
-import { C, box, rbox, ball, cyl, prism, merge, toyMaterial, uTime } from './entities-geo.js';
+import { aar } from './aarstid.js';
+import { AARMODEL, FAELLES, KAST, PYT } from './entities-aar.js';
+import { sne, C, box, rbox, ball, cyl, prism, merge, toyMaterial, uTime } from './entities-geo.js';
 import { MODELS, vejviser, goose, wing, snowball, groed, byttegave } from './entities-models.js';
 
 const BEHIND = 14, PI = Math.PI;
@@ -10,9 +12,9 @@ const radial = () => canvasTex(64, 64, (g) => { const r = g.createRadialGradient
 const chevronTex = () => { const t = canvasTex(128, 128, (g) => { g.fillStyle = '#1398d8'; g.fillRect(0, 0, 128, 128); g.lineJoin = 'round';
   g.strokeStyle = '#8ff6ff'; g.lineWidth = 34; g.beginPath(); g.moveTo(6, 106); g.lineTo(64, 48); g.lineTo(122, 106); g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = 14; g.stroke(); });
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
-const iceTex = () => canvasTex(256, 256, (g) => { g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * PI * 2, r = 116 + 9 * Math.sin(a * 5) + 5 * Math.sin(a * 9 + 1); g.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } g.closePath();
-  g.fillStyle = 'rgba(96,196,240,.86)'; g.fill(); g.lineWidth = 9; g.strokeStyle = 'rgba(240,252,255,.95)'; g.stroke(); g.clip(); g.lineCap = 'round';
-  g.strokeStyle = 'rgba(255,255,255,.75)'; for (const [x, y, l, w] of [[50, 110, 70, 12], [80, 126, 40, 8], [130, 190, 80, 12], [150, 70, 60, 10], [120, 206, 36, 7]]) { g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y - l * .7); g.stroke(); } });
+const iceTex = (F = PYT[aar.nu] || ['rgba(96,196,240,.86)', 'rgba(240,252,255,.95)', 'rgba(255,255,255,.75)']) => canvasTex(256, 256, (g) => { g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * PI * 2, r = 116 + 9 * Math.sin(a * 5) + 5 * Math.sin(a * 9 + 1); g.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } g.closePath();
+  g.fillStyle = F[0]; g.fill(); g.lineWidth = 9; g.strokeStyle = F[1]; g.stroke(); g.clip(); g.lineCap = 'round';
+  g.strokeStyle = F[2]; for (const [x, y, l, w] of [[50, 110, 70, 12], [80, 126, 40, 8], [130, 190, 80, 12], [150, 70, 60, 10], [120, 206, 36, 7]]) { g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y - l * .7); g.stroke(); } });
 
 /** tager en geometri i lokale (x, y, z=-s) og bøjer den efter banen */
 function bend(track, geo, s0) {
@@ -29,7 +31,7 @@ function strip(track, s0, s1, x0, x1, yOf, vLen, pos, uv, idx) {
 
 const HOUSE = [['#d8492f', '#fff3dc'], ['#e9a92c', '#fff3dc'], ['#2f9c95', '#fff3dc'], ['#e7779a', '#fff3dc']];
 // små billeder til vejviseren: hvad er der på hver rute?
-const ORDER = ['gade', 'tag', 'is', 'skov', 'marked', 'bolger', 'lys'], CELL = 128;
+const ORDER = ['gade', 'tag', 'is', 'skov', 'marked', 'bolger', 'lys', 'kfart', 'kgave', 'khop', 'kblad'], CELL = 128, NC = 12;
 const IKON = {
   gade(g, R) { [['#e8352b', 12, 44], ['#ffc533', 48, 34], ['#1fa39a', 84, 44]].forEach(([c, x, y]) => { R(c, x, y + 14, 32, 104 - y); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 4, y + 16); g.lineTo(x + 16, y - 8); g.lineTo(x + 36, y + 16); g.fill(); R('#fff3b0', x + 9, y + 26, 14, 18); }); },
   tag(g, R) { R('#e8352b', 10, 74, 46, 50); R('#ffc533', 74, 88, 46, 36); R('#fff', 6, 66, 54, 12); R('#fff', 70, 80, 54, 12); R('#fff3b0', 24, 88, 18, 20); R('#fff3b0', 88, 100, 18, 16); g.strokeStyle = '#8ff6ff'; g.lineWidth = 9; g.setLineDash([12, 10]); g.beginPath(); g.moveTo(14, 48); g.quadraticCurveTo(64, -14, 104, 62); g.stroke(); g.setLineDash([]); },
@@ -39,7 +41,10 @@ const IKON = {
   bolger(g) { g.lineCap = 'round'; for (const [y, c] of [[92, '#8ff6ff'], [66, '#fff']]) { g.strokeStyle = c; g.lineWidth = 17; g.beginPath(); g.moveTo(8, y); g.bezierCurveTo(28, y - 62, 42, y - 62, 62, y); g.bezierCurveTo(78, y + 34, 90, y - 52, 120, y - 44); g.stroke(); } },
   lys(g) { g.lineJoin = g.lineCap = 'round'; for (const [y, c] of [[108, '#8ff6ff'], [76, '#ffe36b'], [44, '#fff']]) { g.strokeStyle = c; g.lineWidth = 17; g.beginPath(); g.moveTo(26, y); g.lineTo(64, y - 32); g.lineTo(102, y); g.stroke(); } },
 };
-const ikonTex = () => canvasTex(CELL * 8, CELL, (g) => ORDER.forEach((k, i) => { g.save(); g.beginPath(); g.rect(i * CELL, 0, CELL, CELL); g.clip(); g.translate(i * CELL, 0); IKON[k](g, (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }); g.restore(); }));
+IKON.kfart = IKON.lys; IKON.khop = IKON.tag && ((g, R) => { g.fillStyle = '#ffc533'; g.beginPath(); g.moveTo(10, 116); g.lineTo(78, 116); g.lineTo(78, 78); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 11; g.lineCap = 'round'; g.setLineDash([14, 18]); g.beginPath(); g.moveTo(66, 60); g.quadraticCurveTo(96, 0, 116, 70); g.stroke(); g.setLineDash([]); });
+IKON.kgave = (g, R) => { R('#fff', 22, 54, 84, 62); R('#fff', 14, 38, 100, 24); R('#e8352b', 55, 38, 18, 78); g.strokeStyle = '#ffe36b'; g.lineWidth = 10; for (const m of [-1, 1]) { g.beginPath(); g.ellipse(64 + m * 17, 26, 16, 11, m * .5, 0, 7); g.stroke(); } };
+IKON.kblad = (g) => { for (const [x, y, c, a] of [[42, 76, '#ffb52e', -.5], [86, 70, '#e8432c', .5], [64, 42, '#ff8a34', 0]]) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = c; g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, -36); g.quadraticCurveTo(30, 0, 0, 34); g.quadraticCurveTo(-30, 0, 0, -36); g.fill(); g.stroke(); g.beginPath(); g.moveTo(0, -20); g.lineTo(0, 44); g.stroke(); g.restore(); } };
+const ikonTex = () => canvasTex(CELL * NC, CELL, (g) => ORDER.forEach((k, i) => { g.save(); g.beginPath(); g.rect(i * CELL, 0, CELL, CELL); g.clip(); g.translate(i * CELL, 0); IKON[k](g, (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }); g.restore(); }));
 
 /** Platforme i lokale koordinater (z = -(s - s0)), delt i 2 m stykker så de kan bøjes */
 function platformGeo(p, k, track) {
@@ -74,6 +79,7 @@ function platformGeo(p, k, track) {
 }
 
 export function createEntities(scene, track, entities, theme = 'by', quality = 'high') {
+  sne.med = aar.vinter; const AM = { ...FAELLES, ...AARMODEL[aar.nu] };
   const AHEAD = quality === 'low' ? 125 : 165;
   const root = new THREE.Group(); scene.add(root); const dispose = [], keep = (o) => { dispose.push(o); return o; };
   const toy = keep(toyMaterial(theme === 'tivoli' || theme === 'skov' ? 1 : 0)), list = entities.slice().sort((a, b) => a.s - b.s), N = list.length, byId = new Map();
@@ -82,7 +88,7 @@ export function createEntities(scene, track, entities, theme = 'by', quality = '
   // --- vejvisere i gaflerne ---
   if (track.forks?.length) { const P = [], U = [], I = [], w = new THREE.Vector3(), sg = keep(vejviser());
     for (const f of track.forks) { const m = new THREE.Mesh(sg, toy); track.place(m, f.s0 + 15, 0, 0, false); m.updateMatrix(); m.updateMatrixWorld(); m.matrixAutoUpdate = false; root.add(m);
-      for (const [side, r, y] of [[-1, f.left, 5.05], [1, f.right, 4.45]]) { const k = Math.max(0, ORDER.indexOf(r.stil)), b = P.length / 3; for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { w.set(side * 2.35 + a * 1.02, y + c * 1.02, .47).applyMatrix4(m.matrixWorld); P.push(w.x, w.y, w.z); U.push((k + .5 + a * .5) / 8, .5 + c * .5); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); } }
+      for (const [side, r, y] of [[-1, f.left, 5.05], [1, f.right, 4.45]]) { const k = Math.max(0, ORDER.indexOf(r.stil)), b = P.length / 3; for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { w.set(side * 2.35 + a * 1.02, y + c * 1.02, .47).applyMatrix4(m.matrixWorld); P.push(w.x, w.y, w.z); U.push((k + .5 + a * .5) / NC, .5 + c * .5); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); } }
     const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); const m = new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ map: keep(ikonTex()), transparent: true, depthWrite: false }))); m.matrixAutoUpdate = false; root.add(m); }
   // --- fartpile: ét samlet net med rullende tekstur ---
   const cv = keep(chevronTex()), pos = [], uv = [], idx = [];
@@ -93,7 +99,7 @@ export function createEntities(scene, track, entities, theme = 'by', quality = '
   // --- instanser ---
   const types = {}, inst = (geo, mat, n) => { const m = new THREE.InstancedMesh(keep(geo), mat, Math.max(1, n)); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; root.add(m); dispose.push(m); return m; };
   const count = {}; for (const e of list) count[e.type] = (count[e.type] || 0) + 1;
-  for (const t in count) if (MODELS[t]) types[t] = inst(MODELS[t](), toy, count[t]);
+  for (const t in count) { const f = AM[t] || MODELS[t]; if (f) types[t] = inst(f(), toy, count[t]); }
   const flat = () => new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2);
   if (count.is) types.is = inst(flat(), keep(new THREE.MeshBasicMaterial({ map: keep(iceTex()), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), count.is);
   const rad = keep(radial());
@@ -101,8 +107,9 @@ export function createEntities(scene, track, entities, theme = 'by', quality = '
   const halo = inst(new THREE.PlaneGeometry(1, 1), keep(new THREE.MeshBasicMaterial({ map: rad, transparent: true, opacity: theme === 'tivoli' || theme === 'skov' ? .55 : .24, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })), N);
   // --- pr. ting: fast grundstilling ---
   const o = new THREE.Object3D(), rec = list.map((e) => { const r = { e, mesh: types[e.type] || null, base: new THREE.Vector3(), q: new THREE.Quaternion(), rx: Math.cos(track.heading(e.s)), rz: Math.sin(track.heading(e.s)), gone: 0, mode: 0, ph: (e.id * 1.7) % 6.28 };
-    track.place(o, e.s, 0, e.y, true); r.base.copy(o.position); r.q.copy(o.quaternion); byId.set(e.id, r); return r; });
+    track.place(o, e.s, 0, e.y, true); r.base.copy(o.position); if (track.skaal) { r.base.y -= track.rejs(e.s, 0); if (!e.motion) { o.rotation.z = track.krumning(e.s, e.x); } } r.q.copy(o.quaternion); byId.set(e.id, r); return r; });
   const q2 = new THREE.Quaternion(), qa = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), m4 = new THREE.Matrix4(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+  const skaal = (r, x) => { if (!track.skaal) return; v.y += track.rejs(r.e.s, x); };
   const put = (mesh, p, q, s) => { if (mesh.count < mesh.instanceMatrix.count) mesh.setMatrixAt(mesh.count++, m4.compose(p, q, s)); };
   const all = [...Object.values(types), shadow, halo], colors = { gave: new THREE.Color('#ff8fc0'), kage: new THREE.Color('#ffb347'), fartpil: new THREE.Color('#35d6ff') };
   for (let i = 0; i < N; i++) halo.setColorAt(i, colors.kage);
@@ -111,10 +118,10 @@ export function createEntities(scene, track, entities, theme = 'by', quality = '
 
   function draw(r, t) {
     const e = r.e, ob = OB[e.type]; let k = 1, lift = 0;
-    if (r.mode) { const a = clock - r.gone, back = r.mode === 2 ? 8 : 5; if (a < .28) { const p = a / .28; k = r.mode === 2 ? (1 - p) * (1 + p) : 1 + p * .8 - p * p * 1.8; lift = r.mode === 2 ? 0 : p * 1.4; } else if (a < back) return; else if (a < back + .35) { const p = (a - back) / .35; k = p * (1 + .5 * Math.sin(p * PI)); } else r.mode = 0; }
+    if (r.mode) { const a = clock - r.gone, back = e.type === 'bladbunke' ? 14 : r.mode === 2 ? 8 : 5; if (a < .28) { const p = a / .28; k = r.mode === 2 ? (1 - p) * (1 + p) : 1 + p * .8 - p * p * 1.8; lift = r.mode === 2 ? 0 : p * 1.4; } else if (a < back) return; else if (a < back + .35) { const p = (a - back) / .35; k = p * (1 + .5 * Math.sin(p * PI)); } else r.mode = 0; }
     if (k <= .01) return;
     const x = entityX(e, t), hw = track.halfWidth(e.s); if (e.motion?.kind === 'cross') k *= clamp((hw + 2.2 - Math.abs(x)) / 1.6, 0, 1); if (k <= .01) return;
-    v.copy(r.base); v.x += r.rx * x; v.z += r.rz * x; sc.setScalar(k); const wide = e.type === 'snor' ? hw / 9.6 : (e.w || ob.w) / ob.w;
+    v.copy(r.base); v.x += r.rx * x; v.z += r.rz * x; skaal(r, x); sc.setScalar(k); const wide = e.type === 'snor' ? hw / 9.6 : (e.w || ob.w) / ob.w;
     if (e.type !== 'fartpil' && e.type !== 'is' && e.type !== 'snor' && e.type !== 'rampe') { const g = v.y; v.y += .05; const w = e.type === 'port' || e.type === 'kage' ? 1 : 1.35; sc.set(ob.w * wide * w * k, 1, ob.d * w * k); put(shadow, v, r.q, sc); v.y = g; sc.setScalar(k); }
     if (e.type === 'fartpil') { v.y += .5; sc.set(6, 3.4, 1); halo.setColorAt(halo.count, colors.fartpil); put(halo, v, r.q, sc); return; }
     if (e.type === 'is') { v.y += .05; sc.set(ob.w * wide * 1.06, 1, ob.d * 1.06); put(r.mesh, v, r.q, sc); return; }
@@ -126,6 +133,8 @@ export function createEntities(scene, track, entities, theme = 'by', quality = '
     else if (e.type === 'plov') { const d = entityX(e, t + .1) - x; q2.multiply(qa.setFromAxisAngle(Y, clamp(d * 1.1, -.5, .5))); v.y += Math.abs(Math.sin(t * 16)) * .035; }
     else if (e.type === 'snemand') q2.multiply(qa.setFromAxisAngle(Z, Math.sin(t * 2 + r.ph) * .05));
     else if (e.type === 'tonde' || e.type === 'kasser') q2.multiply(qa.setFromAxisAngle(Y, r.ph * .1));
+    else if (e.type === 'hvirvel') { q2.multiply(qa.setFromAxisAngle(Y, -t * 5)); }
+    else if (e.type === 'bladbunke') sc.y *= 1 + Math.sin(t * 2 + r.ph) * .03;
     else if (e.type === 'trampolin') sc.y *= 1 + Math.sin(t * 5) * .06;
     put(r.mesh, v, q2, sc);
   }
@@ -143,10 +152,11 @@ export function createEntities(scene, track, entities, theme = 'by', quality = '
 }
 
 export function createItemViews(scene, track) {
-  const root = new THREE.Group(); scene.add(root); const toy = toyMaterial(0), gB = snowball(), gR = groed(), gY = byttegave(), gG = goose(), gW = wing(), gI = new THREE.PlaneGeometry(3.4, 3.4).rotateX(-PI / 2), tI = iceTex(), mI = new THREE.MeshBasicMaterial({ map: tI, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), live = new Map(), pool = { snebold: [], is: [], gaas: [], groed: [], bytte: [], kugle: [], klat: [] }; let n = 0;
+  sne.med = true; const K = KAST[aar.nu], gL = K ? K.stor() : null, gB1 = K?.is?.() || null;
+  const root = new THREE.Group(); scene.add(root); const toy = toyMaterial(0), gB = K ? K.lille() : snowball(), gR = groed(K?.klat), gY = byttegave(), gG = goose(), gW = wing(), gI = new THREE.PlaneGeometry(3.4, 3.4).rotateX(-PI / 2), tI = iceTex(), mI = new THREE.MeshBasicMaterial({ map: tI, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), live = new Map(), pool = { snebold: [], is: [], gaas: [], groed: [], bytte: [], kugle: [], klat: [] }; let n = 0;
   const make = (kind) => { const g = new THREE.Group(); g.rotation.order = 'YXZ';
     if (kind === 'gaas') { const b = new THREE.Group(); b.add(new THREE.Mesh(gG, toy)); const w1 = new THREE.Mesh(gW, toy), w2 = new THREE.Mesh(gW, toy); w1.position.set(.3, .15, 0); w2.position.set(-.3, .15, 0); w2.rotation.y = PI; b.add(w1, w2); b.scale.setScalar(1.9); g.add(b); g.userData = { b, w1, w2 }; }
-    else g.add(new THREE.Mesh(kind === 'is' ? gI : kind === 'groed' || kind === 'klat' ? gR : kind === 'bytte' ? gY : gB, kind === 'is' ? mI : toy)); return g; };
+    else g.add(new THREE.Mesh(kind === 'is' ? gB1 || gI : kind === 'kugle' && gL ? gL : kind === 'groed' || kind === 'klat' ? gR : kind === 'bytte' ? gY : gB, kind === 'is' && !gB1 ? mI : toy)); return g; };
   return {
     sync(items, t, dt, fx) { n++;
       for (const it of items) { if (!pool[it.kind]) continue; let L = live.get(it.id); if (!L) { const g = pool[it.kind].pop() || make(it.kind); root.add(g); L = { g, kind: it.kind, n, t0: t }; live.set(it.id, L); } L.n = n;
@@ -161,6 +171,6 @@ export function createItemViews(scene, track) {
       for (const [id, L] of live) if (L.n !== n) { root.remove(L.g); pool[L.kind].push(L.g); live.delete(id); } },
     /** Risengrød på dem, der er ramt: en klat på slæden, som bliver mindre, efterhånden som den rystes af */
     klatter(racers, views, t) { for (const r of racers) { const v = views.get(r.id); if (!v) continue; const k = clamp(r.groedT / .5, 0, 1); if (!v.klat && k <= 0) continue; const m = v.klat ||= (() => { const q = new THREE.Mesh(gR, toy); v.v.group.add(q); return q; })(); m.visible = k > 0; if (k > 0) { m.position.set(Math.sin(t * 11) * .05, .55, -.95); m.scale.set(1.5 * k, (1.15 + Math.sin(t * 9) * .12) * k, 1.3 * k); } } },
-    dispose() { scene.remove(root); for (const d of [toy, gB, gR, gY, gG, gW, gI, tI, mI]) d.dispose(); live.clear(); },
+    dispose() { scene.remove(root); gL?.dispose(); gB1?.dispose(); for (const d of [toy, gB, gR, gY, gG, gW, gI, tI, mI]) d.dispose(); live.clear(); },
   };
 }

@@ -138,6 +138,54 @@ export const SONGS = {
       A: ['Dm|Bb|F|C|Dm|Bb|A|Dm', 'D5:1.5 F5:1.5 A5:1 G5:1 F5:1 E5:1 F5:1|D5:3 F5:1 Bb5:2 A5:2|A5:1.5 F5:1.5 C5:1 F5:1 G5:1 A5:1 F5:1|G5:3 E5:1 C5:4|D5:1.5 F5:1.5 A5:1 D6:2 C6:1 A5:1|Bb5:1.5 A5:1.5 G5:1 F5:2 D5:2|E5:1.5 A5:1.5 G5:1 E5:1 G5:1 E5:1 C#5:1|D5:4 r:2 D5:.5 E5:.5 F5:.5 G5:.5'],
       B: ['Bb|C|Am|Dm|Bb|C|A|A', 'F5:1 F5:1 Bb5:2 A5:1 F5:1 D5:2|G5:1 G5:1 C6:2 Bb5:1 G5:1 E5:2|A5:1.5 C6:1.5 A5:1 E5:2 A5:2|D6:1.5 C6:1.5 A5:1 F5:2 r:1 D5:1|F5:1 Bb5:1 D6:2 C6:1 Bb5:1 F5:2|G5:1 C6:1 E6:2 D6:1 C6:1 G5:2|C#6:1.5 A5:1.5 E5:1 A5:2 C#6:2|E5:1 A5:1 C#6:1 A5:1 G5:2 E5:2'],
       C: ['Gm|Dm|Bb|A', 'Bb5:2 G5:2 D5:2 G5:2|A5:2 F5:2 D5:4|F5:2 D5:2 Bb4:2 D5:2|E5:1 A5:1 E5:1 A5:1 C#6:.5 C#6:.5 C#6:.5 C#6:.5 C#6:.5 C#6:.5 C#6:.5 C#6:.5'] } },
+  // foråret: lys og hoppende
+  eng: { bpm: 162, div: 2, bar: 8, groove: 'jagt', pynt: 'blok', form: [
+      ['A', 'marimba', 2], ['A', 'klarinet', 3], ['B', 'horn', 3], ['C', 'glock', 0], ['B', 'sav', 3], ['A', 'klarinet', 2], ['C', 'marimba', 0]],
+    finale: [['B', 'sav', 4, 2], ['A', 'sav', 4, 2]],
+    sec: {
+      A: ['D|G|D|A|Bm|G|A|D', 'F#5:1.5 A5:1.5 D6:1 C#6:1 D6:1 A5:2|B5:1.5 G5:1.5 B5:1 A5:1 G5:1 D5:2|F#5:1 G5:1 A5:2 D5:1 F#5:1 A5:2|E5:3 C#5:1 A4:4|D5:1.5 F#5:1.5 B5:1 A5:1 F#5:1 D5:2|G5:1.5 B5:1.5 D6:1 B5:2 G5:2|A5:1 C#6:1 E6:1 C#6:1 A5:1 G5:1 E5:1 C#5:1|D5:4 r:2 D5:.5 E5:.5 F#5:.5 G5:.5'],
+      B: ['G|A|F#m|Bm|G|A|D|A', 'B5:3 G5:1 B5:2 D6:2|C#6:3 A5:1 C#6:2 E6:2|A5:1.5 C#6:1.5 A5:1 F#5:2 A5:2|B5:1.5 A5:1.5 F#5:1 D5:4|G5:1 B5:1 D6:2 B5:1 G5:1 B5:2|A5:1 C#6:1 E6:2 C#6:1 A5:1 C#6:2|D6:1.5 A5:1.5 F#5:1 A5:2 D6:2|E5:1 A5:1 C#6:1 A5:1 E5:2 C#5:2'],
+      C: ['Em|Bm|G|A', 'E5:2 G5:2 B5:2 G5:2|D5:2 F#5:2 B5:4|B5:2 G5:2 D5:2 G5:2|A5:1 C#6:1 A5:1 C#6:1 E6:.5 E6:.5 E6:.5 E6:.5 E6:.5 E6:.5 E6:.5 E6:.5'] } },
+  aa: { bpm: 154, div: 3, bar: 6, groove: 'storm', pynt: 'blok', form: [
+      ['A', 'klarinet', 2], ['A', 'sav', 3], ['B', 'horn', 3], ['C', 'marimba', 0], ['A', 'harmonika', 2], ['B', 'sav', 3], ['A', 'horn', 3], ['C', 'glock', 0], ['B', 'klarinet', 3]],
+    finale: [['B', 'sav', 4, 2], ['A', 'sav', 4, 2], ['B', 'sav', 4, 2]],
+    sec: {
+      A: ['F|Bb|C|F|Dm|Bb|C|F', 'A5:2 C6:1 A5:2 F5:1|Bb5:2 D6:1 Bb5:2 F5:1|G5:1 A5:1 Bb5:1 C6:2 G5:1|A5:4 r:1 C5:1|D5:2 F5:1 A5:2 F5:1|G5:2 Bb5:1 D6:3|C6:1 Bb5:1 A5:1 G5:1 E5:1 G5:1|F5:4 r:2'],
+      B: ['Bb|C|Am|Dm|Bb|C|F|C', 'D6:3 Bb5:2 D6:1|E6:3 C6:2 G5:1|C6:2 A5:1 E5:2 A5:1|F5:1 A5:1 D6:1 A5:3|Bb5:1 Bb5:1 Bb5:1 D6:2 Bb5:1|C6:1 C6:1 C6:1 E6:2 C6:1|F6:2 C6:1 A5:2 C6:1|G5:1 C6:1 E6:1 C6:3'],
+      C: ['Gm|Dm|Bb|C', 'D5:3 G5:3|F5:3 A5:3|Bb5:3 D6:3|C6:1 C6:1 C6:1 E6:1 E6:1 E6:1'] } },
+  // sommeren: calypso på stranden og surf i vandrutsjen
+  strand: { bpm: 170, div: 2, bar: 8, groove: 'sol', pynt: 'blok', form: [
+      ['A', 'marimba', 2], ['A', 'horn', 3], ['B', 'marimba', 3], ['C', 'glock', 0], ['B', 'sav', 3], ['A', 'harmonika', 2], ['C', 'marimba', 0]],
+    finale: [['B', 'sav', 4, 2], ['A', 'horn', 4, 2]],
+    sec: {
+      A: ['C|F|G|C|Am|F|G|C', 'E5:1.5 G5:1.5 C6:1 r:1 C6:1 B5:1 G5:1|A5:1.5 C6:1.5 A5:1 r:1 A5:1 G5:1 F5:1|D5:1.5 G5:1.5 B5:1 r:1 B5:1 A5:1 G5:1|E5:1.5 G5:1.5 E5:1 C5:4|A5:1.5 C6:1.5 E6:1 r:1 E6:1 D6:1 C6:1|A5:1.5 F5:1.5 A5:1 C6:2 A5:2|G5:1 A5:1 B5:1 D6:1 r:1 B5:1 A5:1 G5:1|C6:3 G5:1 C6:2 r:2'],
+      B: ['F|G|Em|Am|F|G|C|G', 'C6:3 A5:1 F5:2 A5:2|D6:3 B5:1 G5:2 B5:2|B5:1.5 G5:1.5 E5:1 G5:2 B5:2|C6:1.5 B5:1.5 A5:1 E5:4|F5:1 A5:1 C6:2 r:1 A5:1 C6:2|G5:1 B5:1 D6:2 r:1 B5:1 D6:2|E6:1.5 C6:1.5 G5:1 C6:2 E6:2|D6:1 B5:1 G5:1 B5:1 D5:2 G5:2'],
+      C: ['Dm|Am|F|G', 'D5:2 F5:2 A5:2 F5:2|C5:2 E5:2 A5:4|A5:2 C6:2 F5:2 A5:2|B5:1 D6:1 B5:1 D6:1 G5:.5 G5:.5 G5:.5 G5:.5 G5:.5 G5:.5 G5:.5 G5:.5'] } },
+  rutsj: { bpm: 176, div: 2, bar: 8, groove: 'jagt', pynt: 'hat', form: [
+      ['A', 'orgel', 2], ['A', 'sav', 3], ['B', 'horn', 3], ['C', 'marimba', 0], ['B', 'orgel', 3], ['A', 'sav', 3], ['C', 'glock', 0]],
+    finale: [['B', 'sav', 4, 2], ['A', 'sav', 4, 2]],
+    sec: {
+      A: ['Am|G|F|E|Am|C|G|Am', 'A5:.5 A5:.5 A5:.5 A5:.5 C6:1 A5:1 E5:1 G5:1 A5:2|G5:.5 G5:.5 G5:.5 G5:.5 B5:1 G5:1 D5:1 F5:1 G5:2|F5:.5 F5:.5 F5:.5 F5:.5 A5:1 F5:1 C5:1 E5:1 F5:2|E5:1 G#5:1 B5:2 G#5:2 E5:2|A5:1.5 C6:1.5 E6:1 D6:1 C6:1 A5:2|G5:1.5 C6:1.5 E6:1 C6:2 G5:2|B5:1 D6:1 B5:1 G5:1 D5:1 G5:1 B5:2|A5:4 r:4'],
+      B: ['C|G|Am|F|C|G|F|E', 'E6:3 C6:1 G5:2 C6:2|D6:3 B5:1 G5:2 B5:2|C6:1.5 E6:1.5 C6:1 A5:2 C6:2|A5:1.5 C6:1.5 A5:1 F5:4|G5:1 C6:1 E6:2 C6:1 G5:1 E5:2|G5:1 B5:1 D6:2 B5:1 G5:1 D5:2|F5:1 A5:1 C6:1 A5:1 F5:2 C6:2|B5:2 G#5:2 E5:2 B5:2'],
+      C: ['Dm|Am|F|E', 'A5:2 F5:2 D5:2 F5:2|C6:2 A5:2 E5:4|F5:2 A5:2 C6:2 A5:2|E5:1 G#5:1 B5:1 G#5:1 B5:.5 B5:.5 B5:.5 B5:.5 B5:.5 B5:.5 B5:.5 B5:.5'] } },
+  // efteråret: spillemand på marken og blæst i skoven
+  majs: { bpm: 166, div: 2, bar: 8, groove: 'jagt', pynt: 'blok', form: [
+      ['A', 'harmonika', 2], ['A', 'sav', 3], ['B', 'horn', 3], ['C', 'marimba', 0], ['A', 'harmonika', 3], ['B', 'sav', 3], ['C', 'boks', 0]],
+    finale: [['B', 'sav', 4, 2], ['A', 'sav', 4, 2]],
+    sec: {
+      A: ['Dm|Dm|C|C|Dm|F|A|Dm', 'D5:1 F5:1 A5:1 F5:1 D6:1 A5:1 F5:1 A5:1|D5:1 F5:1 A5:1 D6:1 C6:1 A5:1 F5:2|C5:1 E5:1 G5:1 E5:1 C6:1 G5:1 E5:1 G5:1|C6:1 B5:1 G5:1 E5:1 G5:2 E5:2|D5:1 F5:1 A5:1 F5:1 D6:1 A5:1 D6:1 E6:1|F6:1.5 E6:1.5 C6:1 A5:2 C6:2|C#6:1 A5:1 E5:1 A5:1 C#6:1 E6:1 C#6:1 A5:1|D6:3 A5:1 D5:2 r:2'],
+      B: ['Bb|F|C|Dm|Bb|F|A|A', 'D6:2 D6:1 Bb5:1 F5:2 Bb5:2|C6:2 C6:1 A5:1 F5:2 A5:2|E6:2 E6:1 C6:1 G5:2 C6:2|F6:1.5 E6:1.5 D6:1 A5:4|Bb5:1 D6:1 F6:2 D6:1 Bb5:1 F5:2|A5:1 C6:1 F6:2 C6:1 A5:1 F5:2|E6:1.5 C#6:1.5 A5:1 C#6:2 E6:2|E5:1 A5:1 C#6:1 A5:1 G5:2 E5:2'],
+      C: ['Gm|Dm|Bb|A', 'G5:2 Bb5:2 D6:2 Bb5:2|F5:2 A5:2 D6:4|D6:2 Bb5:2 F5:2 Bb5:2|A5:1 C#6:1 A5:1 C#6:1 E6:.5 E6:.5 E6:.5 E6:.5 E6:.5 E6:.5 E6:.5 E6:.5'] } },
+  blad: { bpm: 160, div: 2, bar: 8, groove: 'jagt', pynt: 'hat', form: [
+      ['A', 'klarinet', 2], ['A', 'horn', 3], ['B', 'sav', 3], ['C', 'glock', 0], ['B', 'horn', 3], ['A', 'harmonika', 2], ['C', 'marimba', 0]],
+    finale: [['B', 'sav', 4, 2], ['A', 'sav', 4, 2]],
+    sec: {
+      A: ['Bm|G|D|A|Bm|G|F#|Bm', 'F#5:1.5 B5:1.5 D6:1 C#6:2 B5:2|D6:1.5 B5:1.5 G5:1 B5:2 D6:2|A5:1.5 D6:1.5 F#6:1 E6:1 D6:1 A5:2|C#6:3 A5:1 E5:4|B5:1 C#6:1 D6:1 B5:1 F#5:2 B5:2|G5:1 A5:1 B5:1 G5:1 D5:2 G5:2|A#5:1.5 C#6:1.5 F#6:1 E6:1 C#6:1 A#5:2|B5:4 r:2 F#5:1 A5:1'],
+      B: ['G|A|F#m|Bm|G|A|F#|F#', 'B5:3 D6:1 B5:2 G5:2|C#6:3 E6:1 C#6:2 A5:2|C#6:1.5 A5:1.5 F#5:1 A5:2 C#6:2|D6:1.5 C#6:1.5 B5:1 F#5:4|G5:1 B5:1 D6:1 B5:1 G5:2 D6:2|A5:1 C#6:1 E6:1 C#6:1 A5:2 E6:2|F#6:1.5 C#6:1.5 A#5:1 C#6:2 F#6:2|E6:1 C#6:1 A#5:1 C#6:1 F#5:2 A#5:2'],
+      C: ['Em|Bm|G|F#', 'G5:2 B5:2 E6:2 B5:2|F#5:2 B5:2 D6:4|B5:2 D6:2 G5:2 B5:2|A#5:1 C#6:1 A#5:1 C#6:1 F#5:.5 F#5:.5 F#5:.5 F#5:.5 A#5:.5 A#5:.5 C#6:.5 C#6:.5'] } },
+  'menu-foraar': { bpm: 136, div: 2, bar: 8, groove: 'jagt', pynt: 'blok', af: 'eng', form: [['A', 'marimba', 1], ['A', 'klarinet', 1], ['B', 'glock', 1], ['A', 'boks', 1], ['B', 'klarinet', 1]] },
+  'menu-sommer': { bpm: 142, div: 2, bar: 8, groove: 'sol', pynt: 'blok', af: 'strand', form: [['A', 'marimba', 1], ['A', 'glock', 1], ['B', 'marimba', 1], ['A', 'harmonika', 1], ['B', 'glock', 1]] },
+  'menu-efteraar': { bpm: 134, div: 2, bar: 8, groove: 'jagt', pynt: 'blok', af: 'blad', form: [['A', 'klarinet', 1], ['A', 'marimba', 1], ['B', 'harmonika', 1], ['A', 'glock', 1], ['B', 'klarinet', 1]] },
   sejr: { bpm: 132, div: 2, bar: 8, groove: 'pop', key: 'D', acc: ['G#'], loopFrom: 1, form: [
       ['I', 'horn', 3], ['A', 'glock', 1], ['A', 'marimba', 2], ['B', 'horn', 2], ['A', 'glock', 3], ['B', 'klarinet', 2], ['A', 'horn', 3]],
     sec: {
@@ -149,6 +197,7 @@ const chordTones = (name) => { const r = noteNum(name.replace('m', '') + '3'), m
 const GROOVE = { // [ottendedel, styrke]; lag: 0 altid, 1.. = sektionens energi, 'i' = kun ved høj intensitet
   // løbsrytmer. n: mindste skridt, bas: galoperende grundtone, o: hop en oktav op, stoed: hele orkestret slår til
   jagt: { ny: 1, n: 0.5, bas: [0, 1, 1.5, 2, 3, 3.5, 4, 5, 5.5, 6, 7, 7.5], o: [3, 7], stoed: [0, 3, 6], kick: [0, 2, 4, 6], ekstra: [3.5], smaek: [2, 6], aaben: [1, 3, 5, 7] },
+  sol: { ny: 1, n: 0.5, bas: [0, 1.5, 3, 4, 5.5, 6, 7], o: [3, 7], stoed: [0, 1.5, 3, 5, 6], kick: [0, 4], ekstra: [2.5, 6.5], smaek: [2, 6], aaben: [1, 3, 5, 7] },
   storm: { ny: 1, n: 1, bas: [0, 2, 3, 5], o: [5], stoed: [0, 3], kick: [0, 3], ekstra: [2], smaek: [3], aaben: [2, 5] },
   pop: { bas: [[0, 0], [3, 0], [4, 2], [6, 1]], ak: [2, 3, 6, 7], bj: [0, 2, 4, 6], dr: [['tromme', 0, 1, 1], ['tromme', 4, 1, 1], ['tromme', 3, 0.5, 2], ['lille', 2, 0.7, 1], ['lille', 6, 0.7, 1], ['hat', 1, 0.5, 2], ['hat', 3, 0.5, 2], ['hat', 5, 0.5, 2], ['hat', 7, 0.5, 2]] },
 };
@@ -193,7 +242,7 @@ function compileNy(S) {
       if (e >= 2) { for (const q of G.smaek) add(b0 + q, 'smaek', 0, 1, 1); if (e > 2 || b % 2) for (const q of G.ekstra) add(b0 + q, 'spark', 0, 1, 0.65); }
       if (e >= 1) for (const q of G.aaben) add(b0 + q, e === 1 ? 'hat' : 'aaben', 0, 1, 0.9);
       if (e >= 2) for (let q = 0; q < B; q += G.n) if (!G.aaben.includes(q)) add(b0 + q, 'hat', 0, 1, Number.isInteger(q) ? 0.7 : 0.45);
-      if (e !== 2) for (const q of G.kick) add(b0 + q, 'bjaelde', 0, 1, q ? 0.6 : 1); // slædens klokker
+      if (e !== 2) for (const q of G.kick) add(b0 + q, S.pynt || 'bjaelde', 0, 1, q ? 0.6 : 1); // slædens klokker, og uden for vinteren træklodser
       if (e >= 2 && b === 0) add(b0, 'baekken', 0, 1, 1); else if (e >= 3 && b === N / 2) add(b0, 'baekken', 0, 1, 0.7);
       if (e >= 3 && b % 2) add(b0 + B * 0.75, 'hej', 0, 1, 1);
       if (last && e === 0) { for (let q = 0; q < B; q += G.n) add(b0 + q, 'smaek', 0, 1, 0.2 + 0.7 * q / B); }

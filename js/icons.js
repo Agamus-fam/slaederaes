@@ -1,5 +1,7 @@
 // Alle ikoner er tegnet her som SVG. Ingen three.js og ingen eksterne filer.
 import { famParts, HUD, HAARFARVE, TROJE } from './defs.js';
+import { aar } from './aarstid.js';
+import { AARIKON, GAVEIKON, SAEDEIKON, BANEBILLED } from './icons-aar.js';
 const N = '#14264d', W = '#fffdf6', R = '#e5392f', Y = '#ffc62b', G = '#2fae57', B = '#3f8fe0', K = '#f6c9a0', T = '#a8692f';
 const st = (w = 4) => `stroke="${N}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
 const svg = (b, v = '0 0 64 64', c = '') => `<svg class="ic ${c}" viewBox="${v}" aria-hidden="true" focusable="false">${b}</svg>`;
@@ -56,7 +58,9 @@ const I = {
   kugle: `<path d="M3 60L61 43V61H3Z" fill="#a9cdea" ${st(3)}/><circle cx="33" cy="28" r="24" fill="${W}" ${st()}/><path d="M17 38Q34 53 50 36" fill="none" stroke="#a9cdea" stroke-width="7" stroke-linecap="round"/><circle cx="25" cy="19" r="4" fill="#cfe5f5"/><circle cx="40" cy="22" r="3" fill="#cfe5f5"/><path d="M47 9L56 3M53 17L61 15" ${st(5)}/>`,
   gaas: `<path d="M9 37Q13 58 36 56Q58 55 58 35Q48 42 40 34Q33 31 33 20Q34 7 22 7Q12 8 13 18Q19 24 17 30Q10 31 9 37Z" fill="${W}" ${st()}/><path d="M13 13L2 18L13 22Z" fill="#ff8a1f" ${st(3)}/><circle cx="21" cy="15" r="2.8" fill="${N}"/><path d="M28 43Q38 51 49 43" fill="none" ${st(3.5)}/><path d="M15 27Q24 32 33 26" fill="none" stroke="${R}" stroke-width="6"/>`,
 };
-export const icon = (id, cls) => svg(I[id] || I.kage, undefined, cls);
+/** Gaver og sæder skifter udseende med årstiden */
+const korPaa = () => { const s = (SAEDEIKON[aar.nu] || {}).klassisk; return s ? `<g transform="rotate(8 32 34)"><path d="M20 36Q19 18 31 18Q42 18 42 36Z" fill="${B}" ${st(4)}/>${head(31, 13, 7, R)}<g transform="translate(8 26) scale(.72 .6)">${s}</g></g><path d="M1 24H9M0 34H5" stroke="${W}" stroke-width="4" stroke-linecap="round"/>` : I.kor; };
+export const icon = (id, cls) => (id === 'kor' ? svg(korPaa(), undefined, cls) : id === 'saede' ? sledIcon('klassisk') : svg(AARIKON[id] || (GAVEIKON[aar.nu] || {})[id] || I[id] || I.kage, undefined, cls));
 
 // Figurer (reserve, indtil racers.js leverer portrætter)
 const eyes = (x1, x2, y, r = 3.4) => `<g fill="${N}"><circle cx="${x1}" cy="${y}" r="${r}"/><circle cx="${x2}" cy="${y}" r="${r}"/></g><g fill="#fff"><circle cx="${x1 + 1}" cy="${y - 1}" r="1.2"/><circle cx="${x2 + 1}" cy="${y - 1}" r="1.2"/></g>`;
@@ -92,7 +96,7 @@ const S = {
   gryde: `<path d="M9 24H55V43Q55 56 42 56H22Q9 56 9 43Z" fill="${B}" ${st()}/><path d="M9 32H2M55 32H62" ${st(8)}/><ellipse cx="32" cy="24" rx="23" ry="7" fill="#ff9d3b" ${st()}/><circle cx="25" cy="23" r="3" fill="${G}"/><circle cx="38" cy="25" r="3" fill="${R}"/><path d="M41 21L52 5" ${st(7)}/><path d="M41 21L52 5" stroke="#d99b58" stroke-width="3" stroke-linecap="round"/>`,
   brod: `<ellipse cx="32" cy="34" rx="28" ry="20" fill="#dd9443" ${st()}/><path d="M32 34Q38 29 38 36Q33 43 25 38Q19 29 31 24Q47 22 48 36Q44 50 27 47Q11 43 13 29" fill="none" stroke="#a65f22" stroke-width="4" stroke-linecap="round"/><path d="M14 26Q24 34 31 25T49 25M18 42Q28 47 35 39T50 41" fill="none" stroke="${W}" stroke-width="4.5" stroke-linecap="round"/>`,
 };
-export const sledIcon = (id) => svg(S[id] || S.klassisk, '0 0 64 64', 'sl');
+export const sledIcon = (id) => svg((SAEDEIKON[aar.nu] || S)[id] || S[id] || S.klassisk, '0 0 64 64', 'sl');
 
 // Banebilleder
 const hill = `<path d="M0 78Q40 60 80 74T160 66V110H0Z" fill="#fff"/><path d="M66 110Q92 92 78 82Q66 74 88 70L96 70Q82 76 96 83Q116 94 108 110Z" fill="#bcdcf3"/>`;
@@ -105,12 +109,16 @@ const P = {
   skov: `<rect width="160" height="110" fill="#12405f"/><path d="M-4 40Q26 6 58 30T120 20T168 30V46Q138 34 116 42T58 50T-4 58Z" fill="#4be3a6" opacity=".75"/><path d="M-4 30Q30 0 62 20T124 10T168 18V26Q136 18 118 28T58 36T-4 44Z" fill="#a58bff" opacity=".55"/>${flakes}${hill}${gran(26, 88, 1.45)}${gran(136, 90, 1.6)}${gran(52, 78, .8)}${gran(110, 76, .85)}`,
   tivoli: `<rect width="160" height="110" fill="#1d3a7a"/>${flakes}<circle cx="46" cy="42" r="29" fill="none" stroke="#ffc62b" stroke-width="4"/><path d="M46 13V71M17 42H75M26 22L66 62M66 22L26 62" stroke="#ffe28a" stroke-width="2"/>${[[46, 13], [75, 42], [66, 62], [26, 62], [17, 42], [26, 22], [66, 22]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="6" fill="${[R, '#2fae57', '#ff7ac0', '#19c8c8'][i % 4]}" ${st(2)}/>`).join('')}<path d="M104 46H150V74H104Z" fill="#fff" ${st(2.5)}/><path d="M110 46H119V74H110ZM128 46H137V74H128Z" fill="${R}"/><path d="M98 47L127 18L156 47Z" fill="${R}" ${st(2.5)}/><path d="M127 18L118 47H136Z" fill="#fff"/><path d="M127 18V7L138 11L127 15" fill="#ffc62b" ${st(2)}/>${hill}`,
 };
-export const coursePic = (theme) => svg(P[theme] || P.by, '0 0 160 110', 'pic').replace('<svg ', '<svg preserveAspectRatio="xMidYMid slice" ');
+export const coursePic = (theme) => svg(P[theme] || BANEBILLED[theme] || P.by, '0 0 160 110', 'pic').replace('<svg ', '<svg preserveAspectRatio="xMidYMid slice" ');
+
+/** Et lille billede af hver årstid */
+export const aarPic = (a) => coursePic({ foraar: 'eng', sommer: 'strand', efteraar: 'blad' }[a] || 'by');
 
 // Logo: bogstavskeletter med tyk maling og sne på toppen
 const L = { S: [60, 'M50 20C46 4 10 3 10 22C10 41 51 37 51 58C51 78 13 79 8 61'], L: [52, 'M12 8V72H46'], 'Æ': [84, 'M9 72L35 8H77M46 8V72H77M46 40H70M23 50H46'],
   D: [62, 'M12 8V72H24C62 72 62 8 24 8Z'], E: [54, 'M47 8H12V72H47M12 40H41'], R: [60, 'M12 72V8H30C55 8 55 43 30 43H12M31 43L51 72'] };
 const COL = ['#f04438', '#ffc62b', '#2fbf6b', '#f04438', '#3aa0f2'];
+const TOP = { vinter: ['#b9dcf5', '#fff'], foraar: ['#3f9a3a', '#8fdc5a'], sommer: ['#e0a848', '#ffeab0'], efteraar: ['#b8501c', '#ffa53c'] }; // sne, græs, sand eller blade oven på bogstaverne
 let uid = 0;
 export function logo(stacked) {
   const id = 'lg' + (++uid), rows = stacked ? ['SLÆDE', 'RÆS'] : ['SLÆDERÆS'];
@@ -123,7 +131,7 @@ export function logo(stacked) {
       defs += `<clipPath id="${id}${n}"><path d="M-20-30H${w + 20}V${11}Q${w} ${20} ${w * .8} ${11}T${w * .52} ${12}T${w * .24} ${11}T-20 14Z"/></clipPath>`;
       parts[0].push(`<g ${t}>${p(N, 38)}${p(N, 38, 'transform="translate(0 9)"')}</g>`);
       parts[1].push(`<g ${t}>${p('#0003', 24, 'transform="translate(0 7)"')}${p(COL[n % 5], 24)}<g transform="translate(-3 -4)" opacity=".5">${p('#fff', 4)}</g></g>`);
-      parts[2].push(`<g ${t}><g clip-path="url(#${id}${n})"><g transform="translate(0 -4)">${p('#b9dcf5', 30, 'transform="translate(0 4)"')}${p('#fff', 29)}</g></g></g>`);
+      parts[2].push(`<g ${t}><g clip-path="url(#${id}${n})"><g transform="translate(0 -4)">${p(TOP[aar.nu][0], 30, 'transform="translate(0 4)"')}${p(TOP[aar.nu][1], 29)}</g></g></g>`);
       x += w + 13; n++; maxW = Math.max(maxW, x);
     });
     if (stacked && ri) parts[3].push(`<g transform="translate(${x + 4} 146) rotate(8) scale(1.42)">${I.kor.replace(/stroke="#fffdf6" stroke-width="4" stroke-linecap/, 'stroke="#fff" stroke-width="4" stroke-linecap')}</g>`);

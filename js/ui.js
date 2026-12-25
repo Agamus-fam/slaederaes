@@ -1,6 +1,7 @@
 // Al DOM: menuer, HUD, pause, resultater. Tegningerne kommer fra icons.js.
 import { okChar, famParts, famId, FAM, HUD, HAARFARVE, TROJE, CHARACTERS, SLEDS, PLAYER_COLORS, ITEMS, clamp, damp } from './defs.js';
-import { icon, charIcon, sledIcon, coursePic, logo, helpPic, hintPic, seatPic, crowdPic, lessonPic, keyPic } from './icons.js';
+import { icon, charIcon, sledIcon, coursePic, aarPic, logo, helpPic, hintPic, seatPic, crowdPic, lessonPic, keyPic } from './icons.js';
+import { AAR, aar, kalender, okAar, gaveNavn, slaedeNavn } from './aarstid.js';
 
 const KEY = 'slaederaes.v1', NAME_MAX = 14;
 const SL = new Set(SLEDS.map((s) => s.id));
@@ -96,7 +97,7 @@ export function createUI(root, handlers = {}) {
   if (load().opts) later(() => call('onOpts', savedOpts()), 0);
 
   // ---------- familien: navne og udseende gemmes kun på denne telefon ----------
-  const FAM_MAX = 8, KATEGORI = [['hvem', 'hue', 'Hvem'], ['hud', 'hud', 'Hud'], ['haar', 'haar', 'Hår'], ['haarfarve', 'haarfarve', 'Hårfarve'], ['ansigt', 'ansigt', 'Ansigt'], ['hue', 'kvast', 'Hue'], ['troje', 'troje', 'Trøje'], ['sled', 'slaede', 'Slæde']];
+  const FAM_MAX = 8, KATEGORIER = [['hvem', 'hue', 'Hvem'], ['hud', 'hud', 'Hud'], ['haar', 'haar', 'Hår'], ['haarfarve', 'haarfarve', 'Hårfarve'], ['ansigt', 'ansigt', 'Ansigt'], ['hue', 'kvast', 'Hue'], ['troje', 'troje', 'Trøje'], ['sled', 'slaede', 'Slæde']];
   // [alder, hud, hår, hårfarve, ansigt, hue, trøje]
   const ROLLER = [['Barn', [0, 1, 5, 2, 0, 2, 3]], ['Mor', [1, 1, 1, 1, 0, 0, 0]], ['Far', [1, 1, 0, 1, 2, 0, 1]], ['Mormor', [2, 1, 4, 6, 1, 0, 4]], ['Morfar', [2, 1, 7, 6, 5, 0, 3]], ['Farmor', [2, 1, 2, 7, 1, 0, 5]], ['Farfar', [2, 1, 0, 7, 3, 0, 7]]];
   const KAEL = ['Snefnug', 'Lynet', 'Turbo', 'Vanten', 'Kakao', 'Stjerne', 'Raketten', 'Pebernød', 'Kometen', 'Istap']; // hvis man ikke skriver et navn
@@ -123,17 +124,25 @@ export function createUI(root, handlers = {}) {
   function savePlayers(list) { const old = load().players || []; list.forEach((p, i) => { old[i] = { name: p.name, char: p.char, sled: p.sled, helper: !!p.helper }; }); store({ players: old.slice(0, 4) }); }
 
   // ---------- valgene: bane, modstandere og fart samlet ét sted, så de ikke fylder på vejen til løbet ----------
-  const lbane = () => { const b = load().bane; return b === 'cup' || lastCourses.some((c) => c.id === b) ? b : 'by'; };
-  const baner = () => lastCourses.map((x) => [x.id, coursePic(x.theme), x.name, x.tagline]).concat([['cup', icon('pokal'), 'Pokalen', 'Alle fire baner']]);
+  // Årstiden vælger man selv. Har man ikke valgt, følger den kalenderen. Hver årstid husker sin egen bane
+  const aarstid = () => { const a = load().aar; return a ? okAar(a) : kalender(); };
+  const iAar = (a) => lastCourses.filter((c) => c.aar === a);
+  const lbane = (a = aarstid()) => { const b = (load().baner || {})[a] || load().bane, L = iAar(a); return b === 'cup' || L.some((c) => c.id === b) ? b : (L[0] || {}).id || 'by'; };
+  const gemBane = (id, a = aarstid()) => store({ baner: { ...load().baner, [a]: id } });
+  const baner = (a = aarstid()) => iAar(a).map((x) => [x.id, coursePic(x.theme), x.name, x.tagline]).concat([['cup', icon('pokal'), 'Pokalen', iAar(a).length > 2 ? 'Alle fire baner' : 'Begge baner']]);
+  const aarValg = () => AAR.map(([id, n]) => [id, aarPic(id), n]);
+  const vaelgAar = () => ark('Hvilken årstid?', 'aarv', aarValg(), aarstid(), (a) => { store({ aar: a }); call('onAar'); show('title', data); });
   /** Alle valg på ét ark. Et tryk vælger, og det gælder, når arket lukkes. {course, opts, ekstra, onCourse} kommer fra holdet, ellers er det det, der er gemt på telefonen */
-  function valg({ course, opts, ekstra, onCourse } = {}) {
-    closeHelp(); const foer = { course: course || lbane(), ...fixOpts(opts || savedOpts()) }, o = { ...foer };
-    const raekke = (t, k, cls, items) => el('div.vr', null, el('h3', null, t), el('div.vrv.' + cls, null, items.map(([v, pic, n]) => { const b = el('button.vb', { type: 'button', 'aria-label': n, 'aria-pressed': String(v === o[k]), on: () => { snd('vaelg'); o[k] = v; for (const q of b.parentNode.children) q.setAttribute('aria-pressed', String(q === b)); } }, ic(pic), el('span', null, n)); return b; })));
+  function valg({ course, opts, ekstra, onCourse, aar: a0 } = {}) {
+    closeHelp(); const foer = { aar: a0 || aarstid(), course: course || lbane(), ...fixOpts(opts || savedOpts()) }, o = { ...foer };
+    const raekke = (t, k, cls, items) => el('div.vr', null, el('h3', null, t), el('div.vrv.' + cls, null, items.map(([v, pic, n]) => { const b = el('button.vb', { type: 'button', 'aria-label': n, 'aria-pressed': String(v === o[k]), on: () => { snd('vaelg'); o[k] = v; if (k === 'aar') { o.course = v === foer.aar ? foer.course : lbane(v); const ny = baneRk(); bRk.replaceWith(ny); bRk = ny; } for (const q of b.parentNode.children) q.setAttribute('aria-pressed', String(q === b)); } }, ic(pic), el('span', null, n)); return b; })));
+    const baneRk = () => raekke('Bane', 'course', 'v4', baner(o.aar)); let bRk = baneRk();
     const me = el('div.ov.valgark', { role: 'dialog', 'aria-label': 'Valg', on: (e) => { if (e.target === e.currentTarget) closeHelp(); } }, el('div.ovi', null, sign('Valg'),
-      el('div.vk.scroll', null, raekke('Bane', 'course', 'v4', baner()), raekke(ekstra ? 'Flere med i løbet' : 'Modstandere', 'bots', 'v5', BOTS.map((n) => [n, crowdPic(n), n ? String(n) : 'Ingen'])), raekke('Fart', 'level', 'v3', SPEED.map(([i, t], n) => [n, icon(i), t])), kanApp() && !ekstra && btn('blaa.fuldk', icon('hjem'), 'Spil i fuld skærm', hjemme)),
+      el('div.vk.scroll', null, raekke('Årstid', 'aar', 'v44', aarValg()), bRk, raekke(ekstra ? 'Flere med i løbet' : 'Modstandere', 'bots', 'v5', BOTS.map((n) => [n, crowdPic(n), n ? String(n) : 'Ingen'])), raekke('Fart', 'level', 'v3', SPEED.map(([i, t], n) => [n, icon(i), t])), kanApp() && !ekstra && btn('blaa.fuldk', icon('hjem'), 'Spil i fuld skærm', hjemme)),
       el('div.raekke', null, muteBtn(), round(icon('hjaelp'), 'Sådan gør du', () => { closeHelp(); openHelp(); }), btn('groen.stor', icon('ok'), 'Færdig', closeHelp))));
     root.append(helpEl = me); helpDone = () => {
-      if (o.course !== foer.course) { store({ bane: o.course }); if (onCourse) onCourse(o.course); }
+      const ny = o.aar !== foer.aar; if (ny) store({ aar: o.aar }); if (ny || o.course !== foer.course) { gemBane(o.course, o.aar); if (onCourse) { store({ aar: o.aar }); onCourse(o.course); } }
+      if (ny && !onCourse) { call('onAar'); if (cur === 'title') show('title', data); }
       if (o.bots !== foer.bots || o.level !== foer.level) { const n = { bots: o.bots, level: o.level }; store({ opts: n }); call('onOpts', n); }
     };
   }
@@ -164,7 +173,7 @@ export function createUI(root, handlers = {}) {
       const kendt = family().length > 0 || data.kendt; // første gang er der ikke andet at tage stilling til end at køre
       mount('title',
         el('div.logo-w', null, ic(logo(true), 'lg-s'), ic(logo(false), 'lg-b')),
-        el('div.hjoerne', null, kendt ? el('button.mig', { type: 'button', 'aria-label': 'Hvem er du?', on: () => { snd('klik'); show('familie'); } }, face(me[0].char), el('span', null, me[0].fid ? me[0].name : 'Hvem?')) : el('span'), valgKnap()),
+        el('div.hjoerne', null, kendt ? el('button.mig', { type: 'button', 'aria-label': 'Hvem er du?', on: () => { snd('klik'); show('familie'); } }, face(me[0].char), el('span', null, me[0].fid ? me[0].name : 'Hvem?')) : el('span'), el('div.hjr', null, btn('aark', icon(aarstid()), AAR.find((x) => x[0] === aarstid())[1], vaelgAar, { label: 'Skift årstid' }), valgKnap())),
         el('div.gaa', null, btn('stor.roed.kornu', icon('kor'), 'Kør nu', () => call('onQuick')), btn('blaa.smn', crowdPic(2), 'Kør sammen', () => show('sammen', { kode: kodeOk = !!data.kode }))));
     },
     sammen() {
@@ -205,7 +214,7 @@ export function createUI(root, handlers = {}) {
       const setChar = (c) => { p.char = c; if (famParts(c)) lastFam = c; snd('vaelg'); preview(); draw(); };
       const opt = (cls, on, label, kid, fn, text) => el('button.brik' + cls, { type: 'button', 'aria-label': label, 'aria-pressed': String(on), on: fn }, kid, text && el('span.brt', null, text));
       const draw = () => {
-        const v = famParts(p.char), cats = v ? KATEGORI : [KATEGORI[0], ['dyr', 'hue', 'Figur'], KATEGORI[7]];
+        const v = famParts(p.char), KATEGORI = KATEGORIER.map((k) => (k[0] === 'sled' ? [k[0], 'saede', aar.N.slaede] : k)), cats = v ? KATEGORI : [KATEGORI[0], ['dyr', 'hue', 'Figur'], KATEGORI[7]];
         if (!cats.some((k) => k[0] === tab)) tab = 'hvem';
         const sx = tabsEl.scrollLeft;
         tabsEl.replaceChildren(...cats.map(([k, pic, t]) => el('button.katb', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), on: () => { tab = k; snd('klik'); draw(); } }, ic(icon(pic)), el('span', null, t))));
@@ -216,10 +225,10 @@ export function createUI(root, handlers = {}) {
           return opt('.rolle', role === t || (!role && p.name === t && !!v), t, face(c), () => { role = t; if (!p.name || ROLLER.some((r) => r[0] === p.name)) { p.name = t === 'Barn' ? '' : t; inp.value = p.name; } setChar(c); }, t); })
             .concat(opt('.rolle', !v, 'Dyr og nisser', face('bjorn'), () => { role = ''; tab = 'dyr'; setChar(v ? 'bjorn' : p.char); }, 'Dyr'))
           : tab === 'dyr' ? CHARACTERS.map((x) => opt('', p.char === x.id, x.name, face(x.id), () => setChar(x.id)))
-          : tab === 'sled' ? SLEDS.map((x) => opt('', p.sled === x.id, x.name, ic(sledIcon(x.id)), () => { p.sled = x.id; snd('vaelg'); preview(); draw(); }))
+          : tab === 'sled' ? SLEDS.map((x) => opt('', p.sled === x.id, slaedeNavn(x.id), ic(sledIcon(x.id)), () => { p.sled = x.id; snd('vaelg'); preview(); draw(); }))
           : Array.from({ length: FAM[f].n }, (_, n) => { const w = v.slice(); w[f] = n; const c = famId(w); return opt(dots ? '.prikv' : '', v[f] === n, FAM[f].name + ' ' + (n + 1), dots ? el('i.farve', { css: { background: dots[n] } }) : face(c), () => setChar(c)); })));
       };
-      const help = el('button.hjaelp', { type: 'button', 'aria-pressed': String(!!p.helper), on: () => { p.helper = !p.helper; snd('vaelg'); help.setAttribute('aria-pressed', String(p.helper)); } }, ic(icon('hjaelper')), el('span', null, 'Slæden hjælper mig'), ic(icon('ok'), 'flue'));
+      const help = el('button.hjaelp', { type: 'button', 'aria-pressed': String(!!p.helper), on: () => { p.helper = !p.helper; snd('vaelg'); help.setAttribute('aria-pressed', String(p.helper)); } }, ic(icon('hjaelper')), el('span', null, 'Hjælp mig med at styre'), ic(icon('ok'), 'flue'));
       const back = () => (ctx.via === 'multi' ? show('setup', { videre: true }) : show('familie', { via: ctx.via, lobby: ctx.lobby }));
       const done = () => {
         const fam = family(), k = fam.findIndex((m) => m.id === p.id); if (!p.name) p.name = pick(KAEL.filter((n) => !fam.some((m) => m.name === n)));
@@ -275,7 +284,7 @@ export function createUI(root, handlers = {}) {
         data.gaest && !andre.length && el('div.enlig', null, btn('gul.stor', icon('plus'), 'Inviter selv', () => call('onInviter'))),
         el('div.bakke', null, el('div.plan', null, [navn, o.bots ? o.bots + ' ekstra' : '', SPEED[o.level][1]].filter(Boolean).join('  ·  ')),
           h && !besked && el('p.alle', null, klar.length < andre.length ? 'Én er stadig på vej' : 'Tryk Kør, så starter løbet hos jer alle'),
-          h && (andre.length || !data.gaest) ? el('div.raekke', null, valgKnap({ course: c, opts: o, ekstra: true, onCourse: (id) => call('onLobbyCourse', id) }), besked && (!klar.length && andre.length || data.off) ? vent(besked) : btn('groen.stor', icon('start'), 'Kør!', () => call('onLobbyStart'))) : vent(besked)));
+          h && (andre.length || !data.gaest) ? el('div.raekke', null, valgKnap({ course: c, aar: data.aar, opts: o, ekstra: true, onCourse: (id) => call('onLobbyCourse', id) }), besked && (!klar.length && andre.length || data.off) ? vent(besked) : btn('groen.stor', icon('start'), 'Kør!', () => call('onLobbyStart'))) : vent(besked)));
     },
     results() {
       const rows = (data.rows || []).slice().sort((a, b) => (a.place || 99) - (b.place || 99)), cup = data.cup, final = !!data.final;
@@ -289,7 +298,7 @@ export function createUI(root, handlers = {}) {
         el('div.bakke' + (data.snemand ? '.medsne' : ''), null, snowman(data.snemand), rows.length > 3 && el('div.liste.scroll', null, rows.slice(3).map((r, i) => el('div.rk' + (r.me ? '.mig' : ''), { css: { '--pc': okColor(r.color, i + 3) } }, el('b', null, String(r.place || i + 4)), face(r.char), el('span', null, cleanName(r.name)), el('small', null, pts(r))))),
           data.foto && el('button.polaroid', { type: 'button', 'aria-label': 'Se og send billedet', on: () => { snd('klik'); billede(data.foto, data.klip); } }, el('img', { src: data.foto, alt: '' }), el('span', null, 'Løbets sjoveste øjeblik'), ic(icon('frem'))),
           data.waiting || guestWait ? el('div.raekke', null, round(icon('hjem'), 'Til forsiden', () => call('onMenu')), el('div.vent', null, el('span', null, guestWait ? 'Værten starter næste bane' : 'Venter på de andre'))) :
-          el('div.raekke', null, round(icon('hjem'), 'Til forsiden', () => call('onMenu')), next ? btn('groen.stor', icon('frem'), 'Næste bane', () => call('onNext')) : btn('groen.stor', icon('igen'), 'Kør igen', () => call('onAgain')), !next && round(icon('bane'), 'Vælg en anden bane', () => (data.hold ? call('onNext') : ark('Hvilken bane?', 'baner2', baner(), lbane(), (v) => { store({ bane: v }); call('onStart'); }))))));
+          el('div.raekke', null, round(icon('hjem'), 'Til forsiden', () => call('onMenu')), next ? btn('groen.stor', icon('frem'), 'Næste bane', () => call('onNext')) : btn('groen.stor', icon('igen'), 'Kør igen', () => call('onAgain')), !next && round(icon('bane'), 'Vælg en anden bane', () => (data.hold ? call('onNext') : ark('Hvilken bane?', 'baner2', baner(), lbane(), (v) => { gemBane(v); call('onStart'); }))))));
       if (prev !== 'results') { layer.classList.add('laast'); const l = layer; later(() => l.classList.remove('laast'), 1100); } // et sidste hop må ikke starte et nyt løb
       const mine = layer.querySelector('.rk.mig'); if (mine) mine.parentNode.scrollTop = mine.offsetTop - mine.parentNode.offsetTop - 48;
     },
@@ -307,8 +316,8 @@ export function createUI(root, handlers = {}) {
   function snowman(o) {
     if (!o || typeof o !== 'object') return null;
     const n = (v) => Math.max(0, Math.round(+v || 0)), a = n(o.after), g = Math.max(1, n(o.goal)), pct = (v) => clamp((v / g) * 100, 0, 100) + '%', nyt = typeof o.nyt === 'string' && o.nyt;
-    const text = nyt ? `Ny del til familiens snemand: ${cleanName(nyt)}!` : `I alt ${a} ${a === 1 ? 'pebernød' : 'pebernødder'}.` + (o.name ? ` Næste: ${cleanName(o.name)}` : '');
-    return el('div.sne' + (nyt ? '.nyt' : ''), null, ic(charIcon('snemand')), el('div.snt', null, el('span', null, text), el('div.snb', null, el('div', { css: { '--fra': nyt ? '0%' : pct(n(o.before)), '--til': nyt ? '100%' : pct(a) } }))));
+    const text = nyt ? `Ny del til familiens ${aar.N.mand}: ${cleanName(nyt)}!` : `I alt ${a} ${aar.N.kage[a === 1 ? 0 : 1]}.` + (o.name ? ` Næste: ${cleanName(o.name)}` : '');
+    return el('div.sne' + (nyt ? '.nyt' : ''), null, ic(aar.vinter ? charIcon('snemand') : icon(aar.nu)), el('div.snt', null, el('span', null, text), el('div.snb', null, el('div', { css: { '--fra': nyt ? '0%' : pct(n(o.before)), '--til': nyt ? '100%' : pct(a) } }))));
   }
   let lastCourses = [], kodeOk = false;
   /** Billedet stort. Det forlader kun telefonen, når man selv sender det */
@@ -366,7 +375,7 @@ export function createUI(root, handlers = {}) {
     if (!screens[name]) return;
     // bevar rulning når en liste opdateres
     const sc = cur === name && layer ? [...layer.querySelectorAll('.scroll')].map((s) => s.scrollTop) : null;
-    data = d || {}; if (data.courses) lastCourses = data.courses;
+    document.documentElement.dataset.aar = aar.nu; data = d || {}; if (data.courses) lastCourses = data.courses;
     const same = cur === name; prev = cur; cur = name; if (!(same && helpEl?.matches('.valgark,.tast,.fotoark'))) closeHelp();
     if (name !== 'none') clearHud();
     screens[name]();
@@ -422,6 +431,7 @@ export function createUI(root, handlers = {}) {
   // Skærmen er drejet: samme spillere, nye udsnit
   function hudLayout(views) { if (views.length !== huds.length) return; huds.forEach((h, i) => placeHud(h, views[i], i, views.length > 1)); placePause(views); sizeHud(); }
   function hudInit(views, m) {
+    document.documentElement.dataset.aar = aar.nu;
     clearHud(); closeHelp(); mode = m || ''; if (layer) { layer.remove(); layer = null; } cur = 'none';
     const many = views.length > 1;
     huds = views.map((v, i) => {
@@ -469,7 +479,7 @@ export function createUI(root, handlers = {}) {
     const roll = !!d.itemRolling, item = roll ? null : d.item || null;
     if (roll !== L.roll || item !== L.item) {
       L.roll = roll; if (item && item !== L.item) h.itemI.innerHTML = icon(item); L.item = item;
-      if (item) { h.gor.textContent = !TOUCH && huds.length < 2 && itemTaught++ < 3 ? 'Mellemrum' : ITEMS[item].gor; h.fik.replaceChildren(ic(icon(item)), el('b', null, ITEMS[item].name)); replay(h.fik, 'vis'); } else h.fik.className = 'fik';
+      if (item) { h.gor.textContent = !TOUCH && huds.length < 2 && itemTaught++ < 3 ? 'Mellemrum' : ITEMS[item].gor; h.fik.replaceChildren(ic(icon(item)), el('b', null, gaveNavn(item))); replay(h.fik, 'vis'); } else h.fik.className = 'fik';
       const on = roll || !!item; if (on !== h.itemOn) { h.itemOn = on; h.root.classList.toggle('har-gave', on); }
       h.item.classList.toggle('rul-nu', roll); h.item.classList.toggle('tom', !item && !roll); h.item.classList.toggle('har', !!item);
     }
@@ -531,7 +541,7 @@ export function createUI(root, handlers = {}) {
   listen(window, 'resize', sizeHud); listen(window, 'orientationchange', () => later(sizeHud, 250));
 
   return {
-    show, hudInit, hudLayout, hud, countdown, message, kold, bagRamt, hint, bubble, ramt, behind, lesson, family, savedPlayers, savedOpts, savedCourse: lbane, setMuted: (b) => setMuted(b, true), get muted() { return muted; }, get screen() { return cur; }, get paused() { return !!paused; },
+    show, hudInit, hudLayout, hud, countdown, message, kold, bagRamt, hint, bubble, ramt, behind, lesson, family, savedPlayers, savedOpts, savedCourse: () => lbane(), aarstid, setMuted: (b) => setMuted(b, true), get muted() { return muted; }, get screen() { return cur; }, get paused() { return !!paused; },
     pause: (b) => setPaused(b, true), pauseNow: () => { if (huds.length && cur === 'none' && !paused) setPaused(true); }, hudClear: clearHud, help: openHelp,
     dispose() { disposed = true; off.forEach((f) => f()); timers.forEach(clearTimeout); clearHud(); closeHelp(); if (layer) layer.remove(); },
   };

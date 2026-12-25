@@ -3,14 +3,16 @@
 import * as THREE from 'three';
 import { clamp, lerp } from './defs.js';
 import { logo } from './icons.js';
+import { aar } from './aarstid.js';
 
 const N = 140, HZ = 1 / 30, F = 20, IT = 5, FOER = 1.35, EFTER = 1.3;
+const TINGNAVN = (x) => aar.N.ting[x] || TING[x] || '';
 const TING = { tonde: 'en tønde', stamme: 'en træstamme', snor: 'tørresnoren', snemand: 'en snemand', kasser: 'kasserne', gaes: 'gæssene', port: 'porten', kaempebold: 'en kæmpe snebold', plov: 'sneploven', bil: 'en bil', bod: 'en bod', hegn: 'hegnet' };
 const POINT = { skubcrash: 9, duel: 7.5, kuglet: 7, groed: 6.2, gaasland: 6.2, drys: 6, bump: 6, fryse: 5.6, glid: 5, skub: 5, crash: 4, trick: 2 };
 const TEKST = {
-  skubcrash: (a, b, x) => (x ? `${a} skubbede ${b} ind i ${x}!` : `${a} skubbede ${b}, så det bragede!`), duel: (a, b, x) => `Kun ${x} sekunder mellem ${a} og ${b}!`, kuglet: (a, b) => `${b} blev kørt over af kæmpesnebolden!`,
-  groed: (a, b) => `${b} fik risengrød i hovedet!`, gaasland: (a, b) => `Gåsen landede på ${b}!`, drys: (a, b) => `${a} drillede ${b} fra bålet!`, bump: (a, b) => `${a} væltede ${b}!`, fryse: (a, b) => `Fuldtræffer! ${a} ramte ${b}`,
-  glid: (a, b) => (a === b ? `${b} gled på sin egen is!` : `${b} fandt ${a}s is!`), skub: (a, b) => `Sikke et skub! ${a} flyttede ${b}`, crash: (a, b, x) => (x ? `${b} sagde hej til ${x}!` : `${b} tog en tur i sneen!`), trick: (a, b) => `${b} kan jo flyve!` };
+  skubcrash: (a, b, x) => (x ? `${a} skubbede ${b} ind i ${x}!` : `${a} skubbede ${b}, så det bragede!`), duel: (a, b, x) => `Kun ${x} sekunder mellem ${a} og ${b}!`, kuglet: (a, b) => `${b} blev kørt over af ${aar.N.kugle}!`,
+  groed: (a, b) => `${b} fik ${aar.N.groedK} i hovedet!`, gaasland: (a, b) => `${aar.N.gaver.gaas} landede på ${b}!`, drys: (a, b) => `${a} drillede ${b} fra bålet!`, bump: (a, b) => `${a} væltede ${b}!`, fryse: (a, b) => `Fuldtræffer! ${a} ramte ${b}`,
+  glid: (a, b) => (a === b ? `${b} gled i sin egen fælde!` : `${b} gled i ${a}s fælde!`), skub: (a, b) => `Sikke et skub! ${a} flyttede ${b}`, crash: (a, b, x) => (x ? `${b} sagde hej til ${x}!` : `${b} tog en tur i ${aar.N.jord}!`), trick: (a, b) => `${b} kan jo flyve!` };
 const LYD = { skubcrash: 'crash', crash: 'crash', skub: 'skub', duel: 'maal', trick: 'trick', glid: 'is' }, SNE = { skubcrash: 'crash', crash: 'crash', skub: 'stoed', duel: 'konfetti', trick: 'stjerner', gaasland: 'fjerbold', groed: 'klask', glid: 'sne' };
 
 export function makeKlip(R, { sidst, audio, renderer, tegnIgen }) {
@@ -39,7 +41,7 @@ export function makeKlip(R, { sidst, audio, renderer, tegnIgen }) {
   /** Noget skete. a gjorde det, b blev ramt */
   K.sket = (art, a, b, x) => {
     if (K.on || !(art in POINT) || !b) return; const t = R.sim.t; a = a || b;
-    if (art === 'skub') skubbet.set(b.id, { t, a }); if (art === 'crash') { const s = skubbet.get(b.id); if (s && t - s.t < 1.8) { art = 'skubcrash'; a = s.a; } x = TING[x] || ''; }
+    if (art === 'skub') skubbet.set(b.id, { t, a }); if (art === 'crash') { const s = skubbet.get(b.id); if (s && t - s.t < 1.8) { art = 'skubcrash'; a = s.a; } x = TINGNAVN(x); }
     const folk = [a, b].filter((r, i, l) => r.kind !== 'bot' && l.indexOf(r) === i), mig = folk.filter((r) => r.kind === 'local').length; if (!folk.length) return; // kun øjeblikke med en, der spiller
     const p = POINT[art] + mig * 2 + (folk.length > 1 ? 2.5 : 0) + Math.random() * 2 - (sidst.art === art ? 4 : 0) + (b.s > T.finish * 0.7 ? 0.6 : 0);
     if (p > (kand?.p ?? -1) && p > (bedst?.p ?? -1)) kand = { art, a: ix.get(a.id), b: ix.get(b.id), x, t, p };

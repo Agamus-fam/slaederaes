@@ -1,5 +1,6 @@
 // Byggesæt til verdenen: samler tusindvis af smådele i få store meshes pr. bid af banen.
 import * as THREE from 'three';
+import { aar } from './aarstid.js';
 
 const C = new THREE.Color(), V = new THREE.Vector3(), N3 = new THREE.Matrix3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const lin = new Map();
@@ -103,7 +104,7 @@ export function materials() {
       float d=-mv.z; k*=1.-smoothstep(fogN,fogF,d); vC=col*k; gl_Position=projectionMatrix*mv; }`,
     fragmentShader: `varying vec2 vU; varying vec4 vC; varying float vK; void main(){ float d=length(vU); if(d>1.) discard; float f=1.-d; f=vK<.5? f*f*.75+pow(f,9.)*.9 : f*f*(3.-2.*f); gl_FragColor=vC*f; }`,
   });
-  return { solid, crowd, tex, fx, time, fogN, fogF, dispose() { solid.dispose(); crowd.dispose(); tex.dispose(); fx.dispose(); } };
+  return { aar: aar.nu, tema: null, solid, crowd, tex, fx, time, fogN, fogF, dispose() { solid.dispose(); crowd.dispose(); tex.dispose(); fx.dispose(); } };
 }
 
 /* ---------- geometriskabeloner ---------- */
@@ -115,8 +116,9 @@ const SOFT = () => geo('soft', () => { // snepude: kasse med afrundet overkant, 
   const dirs = [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0]]; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, d = dirs[i], m = [d[0] * .8, .5, d[2] * .8], u = [d[0] * .35, .93, d[2] * .35]; q([A[i], A[j], B[j], B[i]], [d, d, m, m]); q([B[i], B[j], D[j], D[i]], [m, m, u, u]); } q(D, [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]]);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(ix); return g; });
 
+const SNE = new Set(['#f3f8ff', '#f4f8ff']), HVIDT = new Set(['#f3f8ff', '#f4f8ff', '#ffffff', '#fff']);
 export class Kit {
-  constructor(mats, chunkLen = 80) { this.m = mats; this.len = chunkLen; this.chunks = new Map(); this.st = [new THREE.Matrix4()]; this.bobv = null; this.chunk(0); }
+  constructor(mats, chunkLen = 80) { this.m = mats; this.bar = mats.aar !== 'vinter'; this.len = chunkLen; this.chunks = new Map(); this.st = [new THREE.Matrix4()]; this.bobv = null; this.chunk(0); }
   chunk(s) { const id = Math.floor(s / this.len); let c = this.chunks.get(id); if (!c) { c = { id, solid: { p: [], n: [], c: [], i: [] }, crowd: { p: [], n: [], c: [], i: [], b: [] }, tex: { p: [], u: [], c: [], i: [] }, fx: { p: [], o: [], u: [], c: [], d: [], i: [] } }; this.chunks.set(id, c); } this.c = c; return this; }
   get top() { return this.st[this.st.length - 1]; }
   /** Kør fn i et lokalt koordinatsystem */
@@ -124,7 +126,7 @@ export class Kit {
   add(g, x, y, z, sx, sy, sz, col, o = {}) {
     E.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); Q.setFromEuler(E); M.compose(V.set(x, y, z), Q, SC.set(sx, sy, sz)); M.premultiply(this.top); this.raw(g, M, col, o);
   }
-  raw(g, m, col, o = {}) {
+  raw(g, m, col, o = {}) { if (this.bar && SNE.has(col)) return; // uden for vinteren ligger der ikke sne
     const b = this.bobv ? this.c.crowd : o.lit ? this.c.tex : this.c.solid, a = rgb(col), t = o.top ? rgb(o.top) : a, e = m.elements, base = b.p.length / 3, P = g.p, N = g.n;
     N3.getNormalMatrix(m); const ne = N3.elements, h = g.hi - g.lo || 1, w = UV.white;
     for (let i = 0; i < P.length; i += 3) {
@@ -139,17 +141,19 @@ export class Kit {
   }
   // y er altid bunden
   box(x, y, z, w, h, d, c, o) { this.add(BOX(), x, y + h / 2, z, w, h, d, c, o); return this; }
-  soft(x, y, z, w, h, d, c, o) { this.add(SOFT(), x, y + h / 2, z, w, h, d, c, o); return this; }
+  soft(x, y, z, w, h, d, c, o) { if (this.bar && HVIDT.has(c)) return this; this.add(SOFT(), x, y + h / 2, z, w, h, d, c, o); return this; }
   cyl(x, y, z, rt, rb, h, c, seg = 8, o) { const k = Math.round(rt / rb * 50) / 50; this.add(geo('c' + k + '_' + seg, () => new THREE.CylinderGeometry(k, 1, 1, seg)), x, y + h / 2, z, rb, h, rb, c, o); return this; }
   cone(x, y, z, r, h, c, seg = 8, o) { this.add(geo('k' + seg, () => new THREE.ConeGeometry(1, 1, seg, 1, true)), x, y + h / 2, z, r, h, r, c, o); return this; }
   sph(x, y, z, r, c, o = {}, seg = 8) { this.add(seg < 6 ? geo('oct', () => new THREE.OctahedronGeometry(1.12)) : geo('s' + seg, () => new THREE.SphereGeometry(1, seg, Math.max(4, Math.round(seg * .65)))), x, y, z, r * (o.sx || 1), r * (o.sy || 1), r * (o.sz || 1), c, o); return this; }
+  /** rund, blød klump til løv: 80 trekanter, bløde normaler */
+  blob(x, y, z, r, c, o = {}) { this.add(o.fjern ? geo('blob0', () => { const g = new THREE.IcosahedronGeometry(1.06, 0); g.setAttribute('normal', g.attributes.position.clone()); return g; }) : geo('blob', () => { const g = new THREE.IcosahedronGeometry(1, 1), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const f = 1 + .09 * Math.sin(q.getX(i) * 7 + q.getZ(i) * 5) ; q.setXYZ(i, q.getX(i) * f, q.getY(i) * f, q.getZ(i) * f); } g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(new THREE.IcosahedronGeometry(1, 1).attributes.position.array), 3)); return g; }), x, y, z, r, r * .92, r * (o.sz || 1), c, o); return this; }
   torus(x, y, z, r, t, c, o = {}, seg = 20) { const k = Math.round(t / r * 100) / 100; this.add(geo('t' + k + '_' + seg, () => new THREE.TorusGeometry(1, k, 6, seg)), x, y, z, r, r, r, c, o); return this; }
   beam(a, b, r, c, o) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B), m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromUnitVectors(UP, B.clone().sub(A).divideScalar(L || 1)); m.compose(A.add(B).multiplyScalar(.5), q, new THREE.Vector3(r, L, r)); m.premultiply(this.top); this.raw(r < .06 ? geo('b3', () => new THREE.CylinderGeometry(1, 1, 1, 3, 1, true)) : geo('b', () => new THREE.CylinderGeometry(1, 1, 1, 4, 1, true)), m, c, o); return this; }
   /** fri flade: 3-n punkter i lokale koordinater */
   poly(pts, c, o = {}) { const n = pts.length, p = pts.flat(), a = pts[0], b = pts[1], d = pts[2], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0]; const nn = []; let lo = 1e9, hi = -1e9; for (let i = 0; i < n; i++) { nn.push(nx, ny, nz); lo = Math.min(lo, pts[i][1]); hi = Math.max(hi, pts[i][1]); } const ix = []; for (let i = 2; i < n; i++) ix.push(0, i - 1, i); this.raw({ p, n: nn, i: ix, lo, hi }, this.top, c, o); return this; }
   prism(x, y, z, w, h, d, c, o) { const a = [x - w / 2, y, z - d / 2], b = [x + w / 2, y, z - d / 2], t = [x, y + h, z - d / 2], a2 = [a[0], y, z + d / 2], b2 = [b[0], y, z + d / 2], t2 = [x, y + h, z + d / 2]; this.poly([b, a, t], c, o).poly([a2, b2, t2], c, o).poly([a, a2, t2, t], c, o).poly([b2, b, t, t2], c, o); return this; }
   /** billede fra atlas. x,y,z = midte */
-  tex(name, x, y, z, w, h, ry = 0, tint = 1, flip = false) {
+  tex(name, x, y, z, w, h, ry = 0, tint = 1, flip = false) { if (this.bar && (name === 'win5' || name === 'win1')) name = 'win0';
     const b = this.c.tex, r = UV[name], base = b.p.length / 3, e = this.top.elements, c = Math.cos(ry), s = Math.sin(ry), t = Array.isArray(tint) ? tint : [tint, tint, tint];
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const X = x + c * i * w / 2, Y = y + j * h / 2, Z = z - s * i * w / 2; b.p.push(e[0] * X + e[4] * Y + e[8] * Z + e[12], e[1] * X + e[5] * Y + e[9] * Z + e[13], e[2] * X + e[6] * Y + e[10] * Z + e[14]); const ii = flip ? -i : i; b.u.push(ii < 0 ? r[0] : r[2], j < 0 ? r[1] : r[3]); b.c.push(...t); }
     b.i.push(base, base + 1, base + 2, base, base + 2, base + 3); return this;

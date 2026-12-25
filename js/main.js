@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { Track } from './track.js';
 import { Sim, DT } from './sim.js';
 import { CHARACTERS, SLEDS, PLAYER_COLORS, ITEMS, clamp, damp, lerp } from './defs.js';
-import { COURSES, ovebakke, OVE } from './courses.js';
+import { COURSES, pokalen, ovebakke, OVE } from './courses.js';
+import { aar } from './aarstid.js';
+import { makeParaply } from './paraply.js';
 import { SNEMAND } from './snemand.js';
 import { createTraef } from './traef.js';
 import { makeKlip } from './klip.js';
@@ -54,9 +56,10 @@ const ui = createUI(document.getElementById('ui'), {
   async onCreateRoom() { try { joined(await G.net.create({ name: G.players[0].name, player: netPlayer() })); } catch (e) { console.warn('net', e); online(); } },
   async onJoinRoom(id) { try { joined(await G.net.join(id, netPlayer())); } catch (e) { console.warn('net', e); online(); } },
   onLobbyStart() { fuld(); startOnline(G.lobbySet.cup ? 0 : -1); },
-  onLobbyCourse(id) { G.lobbySet = { ...G.lobbySet, course: id === 'cup' ? COURSES[0].id : id, cup: id === 'cup' }; G.room?.setLobby(G.lobbySet); lobbyScreen(); },
+  onLobbyCourse(id) { G.lobbySet = { ...G.lobbySet, course: id === 'cup' ? pokalen(ui.aarstid())[0].id : id, cup: id === 'cup' }; G.room?.setLobby(G.lobbySet); lobbyScreen(); },
   onLobbyEdit() { G.screen = 'setup'; G.choosing = true; G.room?.setPlayer({ ready: false }); setup(1); },
   onLeave() { glemGaest(); leaveRoom(); if (!WEB && G.kind === 'online' && G.players.length && G.mode === 'menu') online(); else toTitle(); },
+  onAar() { G.cup = null; nyStage(); if (G.mode === 'menu') audio.music(menuSang()); },
   onOpts(o) { G.opts = { bots: clamp(o.bots | 0, 0, 7), level: clamp(o.level | 0, 0, 2) }; if (G.room?.isHost) { G.lobbySet = { ...G.lobbySet, ...G.opts }; G.room.setLobby(G.lobbySet); lobbyScreen(); } },
   onNext: next, onAgain: again,
   onKlip() { const R = G.race; if (R?.klip?.on && performance.now() - R.klipT > 450) klipSlut(R); }, onSeIgen() { const R = G.race; if (R?.klip?.start()) { R.klipT = performance.now(); ui.show('klip', { tekst: R.klip.tekst }); } }, onFoto: () => G.race?.foto2 || null,
@@ -67,17 +70,20 @@ const ui = createUI(document.getElementById('ui'), {
   onPreview(p) { if (p) preview(p); },
 });
 addEventListener('pointerdown', () => { audio.unlock(); if (G.race?.over > 2.2 && !G.race.results && !G.race.locals.some((r) => G.race.sim.baalMaal(r))) G.race.over = 99; // tryk for at gå videre fra bålet
-  if (G.mode === 'menu') audio.music('menu'); }, { capture: true });
+  if (G.mode === 'menu') audio.music(menuSang()); }, { capture: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'race' && !G.room && !G.paused && !G.race?.locals.every((r) => r.finished)) ui.pauseNow?.(); });
 addEventListener('keydown', () => audio.unlock(), { capture: true });
 
 // ---------------------------------------------------------------- menu
 const menuCam = new THREE.PerspectiveCamera(45, 1, 0.1, 900);
+const menuSang = () => (aar.vinter ? 'menu' : 'menu-' + aar.nu);
+/** Forhaven og slæderne følger den valgte årstid */
+function nyStage(a = ui.aarstid()) { aar.saet(a); if (G.stage && G.stage.aar !== aar.nu) killStage(); if (G.mode === 'menu' && !G.race) ensureStage(); }
 function ensureStage() {
   if (G.stage) return; const scene = new THREE.Scene(); const names = homeNames(), st = createMenuStage(scene, renderer, { names });
-  const fx = createFx(scene, quality); fx.setTheme?.('by');
+  const fx = createFx(scene, quality); fx.setTheme?.(aar.vinter ? 'by' : 'menu-' + aar.nu);
   st.snowman?.set(snemandLevel(cookieTotal(store)), false);
-  G.stage = { scene, st, fx, views: [], look: new THREE.Vector3(), at: new THREE.Vector3(), face: new THREE.Vector3(0, 1.15, 1.6), key: familyKey() };
+  G.stage = { aar: aar.nu, scene, st, fx, views: [], look: new THREE.Vector3(), at: new THREE.Vector3(), face: new THREE.Vector3(0, 1.15, 1.6), key: familyKey() };
   const me = ui.savedPlayers(1)[0], n = Math.min(5, st.slots.length), cast = [me, ...selskab([me], n - 1)]; // familien venter i forhaven, dyrene fylder op
   cast.slice(0, n).forEach((c, i) => stageRacer(i, { char: c.char, sled: c.sled, color: PLAYER_COLORS[i] }));
 }
@@ -104,7 +110,7 @@ function killStage() {
 const glemGaest = () => { try { sessionStorage.removeItem('slaederaes.gaest'); } catch {} }; // gået hjem med vilje: næste genindlæsning åbner forsiden
 /** Android: væk med adresselinjen, når løbet går i gang. På iPhone og iPad kræver det hjemmeskærmen */
 function fuld() { if (/Android/.test(navigator.userAgent) && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); }
-function toTitle() { G.figur = false; leaveRoom(); endRace(); G.cup = null; G.paused = false; G.mode = 'menu'; if (G.stage && G.stage.key !== familyKey()) killStage(); ensureStage(); input.setViews([]); audio.music('menu'); audio.slide(0, 0, false); ui.show('title', { muted: audio.muted, courses: COURSES, kendt: !!store('ovet'), kode: WEB }); }
+function toTitle() { G.figur = false; leaveRoom(); endRace(); G.cup = null; G.paused = false; G.mode = 'menu'; aar.saet(ui.aarstid()); if (G.stage && (G.stage.key !== familyKey() || G.stage.aar !== aar.nu)) killStage(); ensureStage(); input.setViews([]); audio.music(menuSang()); audio.slide(0, 0, false); ui.show('title', { muted: audio.muted, courses: COURSES, kendt: !!store('ovet'), kode: WEB }); }
 function setup(n) { G.setupN = n; const old = G.players;
   const ps = []; for (let i = 0; i < n; i++) ps.push(old[i] || { name: '', char: CHARACTERS[i].id, sled: SLEDS[i].id, helper: false, color: PLAYER_COLORS[i] });
   ui.show('setup', { players: ps, index: 0, max: n }); }
@@ -129,10 +135,10 @@ function practice() {
   if (!G.players.length) G.players = [p]; beginRace([{ ...p, id: 'p0', kind: 'local', helper: false, view: 0 }], 1, null, 0);
 }
 /** Kør med det, der er valgt på fliserne */
-function start() { const id = ui.savedCourse(); G.cup = id === 'cup' ? { i: 0, pts: new Map() } : null; startLocal(id === 'cup' ? COURSES[0].id : id); }
-function practiceDone(videre) { store('ovet', 1); endRace(); G.mode = 'menu'; G.kind = 'solo'; ensureStage(); input.setViews([]); audio.music('menu'); audio.slide(0, 0, false); if (videre || ui.family().length) { G.players = ui.savedPlayers(1); start(); } else ui.show('person', { first: true }); }
+function start() { const id = ui.savedCourse(), L = pokalen(ui.aarstid()); G.cup = id === 'cup' ? { i: 0, L, pts: new Map() } : null; startLocal(id === 'cup' ? L[0].id : id); }
+function practiceDone(videre) { store('ovet', 1); endRace(); G.mode = 'menu'; G.kind = 'solo'; aar.saet(ui.aarstid()); ensureStage(); input.setViews([]); audio.music(menuSang()); audio.slide(0, 0, false); if (videre || ui.family().length) { G.players = ui.savedPlayers(1); start(); } else ui.show('person', { first: true }); }
 function beginRace(list, seed, startAt, level) {
-  loading.style.display = 'grid'; ui.show('none');
+  aar.saet(G.course.aar || 'vinter'); loading.firstChild.textContent = aar.N.klar; loading.style.display = 'grid'; ui.show('none');
   setTimeout(() => {
     try { buildRace(list, seed, startAt, level); } catch (e) { console.error(e); loading.style.display = 'none'; toTitle(); return; }
     requestAnimationFrame(() => requestAnimationFrame(() => { loading.style.display = 'none'; }));
@@ -140,7 +146,7 @@ function beginRace(list, seed, startAt, level) {
 }
 const STOR = 1.28; // slæderne tegnes lidt større, fordi kameraet er langt ude
 function buildRace(list, seed, startAt, level = 0) {
-  killStage(); endRace();
+  killStage(); endRace(); aar.saet(G.course.aar || 'vinter');
   const course = G.course.til(list.length), track = new Track(course), ents = course.entities(seed, level), scene = new THREE.Scene();
   const q = list.filter((p) => p.kind === 'local').length > 2 ? 'low' : quality;
   const world = createWorld(scene, renderer, track, course, q, { names: homeNames(list.filter((p) => p.kind !== 'bot').map((p) => p.name)) }), ev = createEntities(scene, track, ents, course.theme, q), iv = createItemViews(scene, track), fx = createFx(scene, q);
@@ -155,7 +161,7 @@ function buildRace(list, seed, startAt, level = 0) {
     const r = sim.add({ ...p, x, s: 7 - (Math.abs(lanes[i]) % 2) * 1.6 }); if (Q.has('auto')) r.auto = true;
     r.hints = !course.ovelse && r.kind === 'local' && (r.helper || G.tutorial);
     const v = createRacerView({ char: p.char, sled: p.sled, color: p.color, name: p.name || '', quality: q, label: p.kind !== 'local' || G.players.length > 1 });
-    v.group.scale.setScalar(STOR); scene.add(v.group); R.views.set(r.id, { v, st: idleState(), pos: new THREE.Vector3(), dir: new THREE.Vector3(), rs: 0, rx: 0 });
+    v.group.scale.setScalar(STOR); scene.add(v.group); const skaerm = course.svaev ? makeParaply(p.color) : null; if (skaerm) v.group.add(skaerm.group); R.views.set(r.id, { v, skaerm, st: idleState(), pos: new THREE.Vector3(), dir: new THREE.Vector3(), rs: 0, rx: 0 });
   });
   R.locals = sim.racers.filter((r) => r.kind === 'local').sort((a, b) => a.view - b.view);
   R.level = level; R.world.snowman?.set(snemandLevel(cookieTotal(store)), false);
@@ -177,7 +183,7 @@ function buildRace(list, seed, startAt, level = 0) {
   renderer.compile(scene, R.cams[0]); if (startAt == null) R.startAt = performance.now() + (course.ovelse ? 1300 : 4200);
 }
 function endRace() {
-  const R = G.race; if (!R) return; G.race = null; if (R.fotoUrl) URL.revokeObjectURL(R.fotoUrl); if (R.klip) R.klip.klar = null; if (R.lesson) ui.lesson?.(0, null); R.ghost?.dispose(); for (const o of R.views.values()) o.v.dispose();
+  const R = G.race; if (!R) return; G.race = null; if (R.fotoUrl) URL.revokeObjectURL(R.fotoUrl); if (R.klip) R.klip.klar = null; if (R.lesson) ui.lesson?.(0, null); R.ghost?.dispose(); for (const o of R.views.values()) { o.skaerm?.dispose(); o.v.dispose(); }
   R.iv.dispose(); R.tm.dispose(); R.ev.dispose(); R.fx.dispose(); R.world.dispose(); audio.intensity(0);
 }
 function layout() {
@@ -210,6 +216,9 @@ function onSim(kind, r, d) {
     case 'boost': S('boost'); B('boost'); break;
     case 'fart': S('boost'); B('boost'); break;
     case 'rampe': S('rampe'); B('sne'); break;
+    case 'bakketop': S('trampolin'); B('sne'); break;
+    case 'blade': S('hus'); B('blade'); R.ev.hit(d.e.id, 'smash'); break;
+    case 'medvind': if (loc) { audio.sfx('boost', { vol: 0.55 }); if (((R.sagt ||= {})[d.slags] = (R.sagt[d.slags] || 0) + 1) < 3) ui.message(r.view, ['', 'Med strømmen!', 'Højt i svinget!', 'Du surfer!'][d.slags], 'godt'); } break;
     case 'trampolin': S('trampolin'); B('stjerner'); break;
     case 'kage': if (loc) { S('kage'); B('kage'); R.ev.hit(d.e.id, 'kage'); } break;
     case 'gave': if (loc) { S('gave'); B('gave'); R.ev.hit(d.e.id, 'gave'); } break;
@@ -217,12 +226,12 @@ function onSim(kind, r, d) {
     case 'crash': S('crash'); B('crash'); if (loc) { shake(r, 0.5); audio.dyk(); } break;
     case 'fryse': S('fryse'); B('fryse'); if (loc) { shake(r, 0.45); ui.kold(r.view, 'is'); } break;
     case 'glid': S('is'); if (loc && r.stunT > 0) shake(r, 0.3); break;
-    case 'skjold': S('skjold'); B('stjerner', '#2fbf5b'); if (loc) ui.message(r.view, 'Trøjen passer på dig!', 'godt', { k: 'troje' }); break;
+    case 'skjold': S('skjold'); B('stjerner', '#2fbf5b'); if (loc) ui.message(r.view, aar.N.troje, 'godt', { k: 'troje' }); break;
     case 'skjoldvaek': S('skjold'); B('fryse'); break;
     case 'nitro': S('nitro'); B('nitro'); if (loc) { shake(r, 0.35); ui.message(r.view, 'NITRO!', 'nitro'); } break;
     case 'nitroklar': if (loc && !R.lesson) audio.sfx('nitroklar'); break;
-    case 'kakao': S('kakao'); B('boost'); if (loc) ui.message(r.view, 'Kakaofart!', 'godt', { k: 'kakao' }); break;
-    case 'nordlys': S('nordlys'); B('stjerner'); if (loc) ui.message(r.view, 'Nordlys! Vælt dem alle!', 'godt', { k: 'nordlys' }); break;
+    case 'kakao': S('kakao'); B('boost'); if (loc) ui.message(r.view, aar.N.kakao, 'godt', { k: 'kakao' }); break;
+    case 'nordlys': S('nordlys'); B('stjerner'); if (loc) ui.message(r.view, aar.N.nordlys, 'godt', { k: 'nordlys' }); break;
     case 'gaasland': S('gaas'); B('fjerbold'); if (loc) shake(r, 0.3); break;
     case 'greb': S('greb'); v.kast = 0.6; B('stjerner'); if (loc) ui.message(r.view, 'Grebet!', 'godt', { k: 'snebold' }); break;
     case 'drys': S('fryse'); if (loc) shake(r, 0.25); break;
@@ -244,18 +253,18 @@ function onSim(kind, r, d) {
 /** En gave bliver brugt mod andre: armen svinger, og er det mig gåsen skal til, bliver jeg advaret */
 function brugt(R, r, d) {
   const o = R.views.get(r.id); if (d.k !== 'is') o.kast = 1; else R.fx.burst('sne', R.track.toWorld(r.s - 2.5, r.x, r.y + 0.3, tmp));
-  if (d.k === 'gaas') { const m = R.locals.find((l) => l.id === d.to); if (m) { audio.sfx('gaas', { vol: 0.6 }); ui.message(m.view, 'Gåsen er på vej!', 'av', { char: r.char, k: 'gaas' }); } }
+  if (d.k === 'gaas') { const m = R.locals.find((l) => l.id === d.to); if (m) { audio.sfx('gaas', { vol: 0.6 }); ui.message(m.view, aar.N.gaver.gaas + ' er på vej!', 'av', { char: r.char, k: 'gaas' }); } }
 }
 const KLAT = { gaas: 'fjerbold', groed: 'klask', bytte: 'stjerner' };
 /** Nogen blev ramt: et lille mærke over den ramte, slæden slår et vrid, ansigtet ryster på banelinjen, og begge får at vide, hvem og hvad. Virker ens på hver sin telefon */
-const RAMTE = { drys: ['Du ramte ', ' drillede dig fra bålet!'], groed: ['Du klistrede ', ''], byttet: ['Du byttede med ', ' byttede med dig!'], kuglet: ['Kuglen væltede ', ' rullede kuglen!'], fryse: ['Du ramte ', ' ramte dig!'], glid: ['Din is fik ', ' lagde isen!'], gaasland: ['Gåsen fandt ', ' sendte gåsen!'], bump: ['Du væltede ', ' væltede dig!'] };
+const RAMTE = { drys: ['Du ramte ', ' drillede dig fra bålet!'], groed: ['Du klistrede ', ''], byttet: ['Du byttede med ', ' byttede med dig!'], kuglet: ['Kuglen væltede ', ' rullede kuglen!'], fryse: ['Du ramte ', ' ramte dig!'], get glid() { return aar.N.is; }, get gaasland() { const g = aar.N.gaver.gaas; return [g + ' fandt ', ' sendte ' + g.toLowerCase() + '!']; }, bump: ['Du væltede ', ' væltede dig!'] };
 function ramt(R, r, d) {
   const o = R.views.get(r.id), by = R.sim.racers.find((q) => q.id === d.by), kaster = by?.kind === 'local' && by !== r ? by : null, offer = r.kind === 'local'; if (!o) return;
   const set = offer || kaster || R.locals.some((l) => Math.abs(l.s - r.s) < 45); if (set) { R.tm.vis(d.hv, o.v.group); o.skub = d.x > r.x ? -1.6 : 1.6; if (d.it !== 'nordlys') R.fx.burst(KLAT[d.it] || 'splat', R.track.toWorld(d.s, d.x, d.it === 'is' ? r.y + 0.3 : d.y + 0.7, tmp)); }
   if (RAMTE[d.hv]) for (const l of R.locals) ui.ramt(l.view, R.sim.racers.indexOf(r));
   const T = RAMTE[d.hv], ikon = d.it === 'nordlys' ? 'nordlys' : d.it;
-  if (kaster) { audio.sfx('traf'); if (T) R.sam.ramte(by.id, r.id); if (T && r.s < kaster.s) ui.bagRamt(kaster.view); ui.message(kaster.view, T ? T[0] + r.name + '!' : d.hv === 'skjoldvaek' ? r.name + ' havde trøje på!' : d.hv === 'grebet' ? r.name + ' greb den!' : r.name + ' slap fri!', T ? 'godt' : 'info', { char: r.char, k: ikon }); }
-  if (offer) { if (!kaster) audio.sfx('traf'); if (d.hv === 'glid') ui.kold(r.view, 'is'); if (d.hv === 'groed') ui.message(r.view, 'Ryst grøden af!', 'av', { char: by?.char, k: 'groed' }); else if (T) ui.message(r.view, by === r ? 'Hov, din egen is!' : by ? by.name + T[1] : 'Du blev ramt!', 'av', { char: by && by !== r ? by.char : '', k: ikon }); else if (d.hv === 'skjoldvaek') ui.message(r.view, 'Trøjen reddede dig!', 'godt', { k: 'troje' }); }
+  if (kaster) { audio.sfx('traf'); if (T) R.sam.ramte(by.id, r.id); if (T && r.s < kaster.s) ui.bagRamt(kaster.view); ui.message(kaster.view, T ? T[0] + r.name + '!' : d.hv === 'skjoldvaek' ? r.name + aar.N.havde : d.hv === 'grebet' ? r.name + ' greb den!' : r.name + ' slap fri!', T ? 'godt' : 'info', { char: r.char, k: ikon }); }
+  if (offer) { if (!kaster) audio.sfx('traf'); if (d.hv === 'glid') ui.kold(r.view, 'is'); if (d.hv === 'groed') ui.message(r.view, aar.N.groed, 'av', { char: by?.char, k: 'groed' }); else if (T) ui.message(r.view, by === r ? aar.N.eget : by ? by.name + T[1] : 'Du blev ramt!', 'av', { char: by && by !== r ? by.char : '', k: ikon }); else if (d.hv === 'skjoldvaek') ui.message(r.view, aar.N.reddet, 'godt', { k: 'troje' }); }
 }
 // hold skærmen tændt, mens man venter på hinanden eller kører
 let laas = null; async function vaagen() { try { if (!document.hidden && !laas && (G.race || G.room)) { laas = await navigator.wakeLock?.request('screen'); laas?.addEventListener('release', () => { laas = null; }); } } catch {} }
@@ -265,7 +274,7 @@ const shake = (r, a) => { const c = G.race.cams[r.view]; if (c) c.userData.sh = 
 // ---------------------------------------------------------------- hver frame
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const LOFT = new Set(['tunnel', 'bageri', 'iscave', 'snekugle', 'togbro']);
+const LOFT = new Set(['tunnel', 'bageri', 'iscave', 'snekugle', 'togbro', 'lade', 'roer', 'sandslot', 'graeskar']);
 /** Hvor meget skal kameraet ned for at gå under lofter, broer og skiltene ved start og mål? s: kameraets plads på banen */
 const loft = (R, s) => (s > R.track.finish - 30 || (s > -4 && s < 26) ? 3 : R.track.course.landmarks.some((l) => LOFT.has(l.type) && s > (l.s0 ?? l.s) - 16 && s < (l.s1 ?? l.s) + 7) ? 1.7 : 0);
 function camera(R, i, dt) {
@@ -334,12 +343,13 @@ function raceFrame(dt, now) {
     s.speed = r.speed; s.steer = r.steer; s.y = r.y; s.air = r.air; s.vy = r.vy; s.grounded = r.grounded; s.duck = r.duck; s.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; s.stun = clamp(r.stunT / 1.05, 0, 1);
     o.kast = Math.max(0, (o.kast || 0) - sd / 0.6); s.kast = o.kast; o.skub = damp(o.skub || 0, 0, 5, sd); s.skub = o.skub; s.frozen = r.frozenT > 0; s.nitro = r.nitroT > 0; s.boost = r.boostT > 0 || s.nitro; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished && o.k > 0.7 ? (r.place <= 3 ? 1 : 0) : 0; if (r.finished) { s.speed = r.speed * (1 - (o.k || 0)) ** 2; s.steer = 0; }
     if (o.is && !s.frozen) { const p = tmp.copy(o.v.group.position); p.y += 0.7; R.fx.burst('fri', p); } o.is = s.frozen; // sneen ryger af, når man er fri igen
+    o.skaerm?.update(sd, !r.grounded && R.track.toppe.some((p) => r.s > p.s && r.s < p.s + 70) && r.air > 0.6, t);
     o.v.update(sd, s);
     o.pos.copy(o.v.group.position); const h = R.track.heading(rs); o.dir.set(Math.sin(h), 0, -Math.cos(h)); s.grounded = r.grounded; R.fx.trail(r.id, o.pos, o.dir, s);
   }
   if (R.klip && sd && t > 0 && !R.results) R.klip.optag(sim.t);
   for (let i = 0; i < R.cams.length; i++) camera(R, i, Math.max(sd, 0.0001));
-  R.world.update(sd, Math.max(0, t), R.cams); R.ev.update(Math.max(0, sim.t - DT * (1 - al)), sd, R.focusS); R.iv.sync(sim.items, sim.t, sd, sd ? R.fx : null); R.iv.klatter(sim.racers, R.views, sim.t); R.fx.update(sd, R.focus);
+  R.world.update(sd, Math.max(0, t), R.cams, Math.max(0, sim.t - DT * (1 - al)), Math.min(...R.focusS)); R.ev.update(Math.max(0, sim.t - DT * (1 - al)), sd, R.focusS); R.iv.sync(sim.items, sim.t, sd, sd ? R.fx : null); R.iv.klatter(sim.racers, R.views, sim.t); R.fx.update(sd, R.focus);
   R.locals.forEach((r, i) => { const m = t > 0 && !r.finished && r.stunT <= 0 ? sim.target(r) : null; R.tm.sigt(i, r.item, m ? R.views.get(m.id).v.group : null); }); R.tm.update(sd); if (Math.random() < 0.3) for (const r of sim.racers) if (r.groedT > 0) R.fx.burst('dryp', R.track.toWorld(r.s, r.x, r.y + 0.7, tmp));
   // HUD
   const L = R.track.finish; let last = false;
@@ -398,15 +408,15 @@ function showResults(R) {
   }
   if (!R.counted && R.final) { R.counted = true; try { localStorage.setItem('slaederaes.runs', String((+localStorage.getItem('slaederaes.runs') || 0) + 1)); } catch {} G.tutorial = false; }
   if (R.final) G.sidst = { navn: rows[0].name, mig: rows[0].me };
-  const final = !G.cup || G.cup.i >= COURSES.length - 1; if (G.cup && final && R.final) rows.sort((a, b) => b.total - a.total || a.time - b.time).forEach((w, i) => { w.place = i + 1; });
-  ui.show('results', { rows: rows.map(({ r, ...w }) => w), cup: G.cup ? { race: G.cup.i + 1, of: COURSES.length } : null, final, canContinue: !G.room || G.room.isHost, waiting: wait, snemand: R.snow, hold: !!G.room, duel: R.sam.duel(rows), rekord: !!R.record, foto: R.fotoUrl || '', klip: R.klip?.tekst || '' });
+  const final = !G.cup || G.cup.i >= G.cup.L.length - 1; if (G.cup && final && R.final) rows.sort((a, b) => b.total - a.total || a.time - b.time).forEach((w, i) => { w.place = i + 1; });
+  ui.show('results', { rows: rows.map(({ r, ...w }) => w), cup: G.cup ? { race: G.cup.i + 1, of: G.cup.L.length } : null, final, canContinue: !G.room || G.room.isHost, waiting: wait, snemand: R.snow, hold: !!G.room, duel: R.sam.duel(rows), rekord: !!R.record, foto: R.fotoUrl || '', klip: R.klip?.tekst || '' });
 }
 function next() {
-  if (G.cup && G.cup.i < COURSES.length - 1) { if (G.room) return startOnline(G.cup.i + 1); G.cup.i++; return startLocal(COURSES[G.cup.i].id); }
-  if (G.room) { endRace(); if (G.room.isHost) G.room.endRace(); audio.music('menu'); return lobbyScreen(); }
-  G.cup = null; endRace(); G.mode = 'menu'; audio.music('menu'); toTitle();
+  if (G.cup && G.cup.i < G.cup.L.length - 1) { if (G.room) return startOnline(G.cup.i + 1); G.cup.i++; return startLocal(G.cup.L[G.cup.i].id); }
+  if (G.room) { endRace(); if (G.room.isHost) G.room.endRace(); lobbyScreen(); return audio.music(menuSang()); }
+  G.cup = null; toTitle();
 }
-function again() { if (G.race?.lesson) return practiceDone(); if (G.room) return next(); if (G.cup) { G.cup = { i: 0, pts: new Map() }; return startLocal(COURSES[0].id); } startLocal(G.course.id); }
+function again() { if (G.race?.lesson) return practiceDone(); if (G.room) return next(); if (G.cup) { G.cup = { i: 0, L: G.cup.L, pts: new Map() }; return startLocal(G.cup.L[0].id); } startLocal(G.course.id); }
 
 // ---------------------------------------------------------------- online (udfyldes af net-delen)
 //NET-START
@@ -433,7 +443,7 @@ function mergeRooms() { const o = G.rooms[0], r = G.room; if (!o || G.choosing |
 const netPlayer = () => { const p = G.players[0]; return { name: p.name, char: p.char, sled: p.sled, color: p.color, helper: !!p.helper, ready: !G.choosing }; };
 function online() { ensureNet(); G.screen = 'online'; const st = G.net.status; if (WEB && (!GUEST || G.vaert) && st !== 'unavailable' && !(G.rooms.length && G.rooms.every((r) => r.count >= r.max))) { const p = G.players[0]; ui.show('lobby', { players: [{ name: p.name, char: p.char, color: p.color, me: true, host: true, ready: true }], isHost: true, courses: COURSES, off: st === 'offline', invite: inviteUrl() }); return webJoin(); } /* invitationen vises straks, mens holdet samles */ ui.show('online', { rooms: WEB ? [] : G.rooms, status: WEB && st === 'ready' ? (G.rooms.length && G.rooms.every((r) => r.count >= r.max) ? 'fuldt' : 'connecting') : st, web: WEB }); if (WEB) webJoin(); }
 function joined(room) {
-  G.room = room; G.lobbySet = { course: room.lobby?.course || (ui.savedCourse() === 'cup' ? COURSES[0].id : ui.savedCourse()), cup: room.lobby?.cup ?? ui.savedCourse() === 'cup', bots: room.isHost ? G.opts.bots : room.lobby?.bots ?? 3, level: room.isHost ? G.opts.level : room.lobby?.level ?? 0 };
+  G.room = room; G.lobbySet = { course: room.lobby?.course || (ui.savedCourse() === 'cup' ? pokalen(ui.aarstid())[0].id : ui.savedCourse()), cup: room.lobby?.cup ?? ui.savedCourse() === 'cup', bots: room.isHost ? G.opts.bots : room.lobby?.bots ?? 3, level: room.isHost ? G.opts.level : room.lobby?.level ?? 0 };
   if (room.isHost) room.setLobby(G.lobbySet); andenFigur();
   room.onChange(() => { if (G.room !== room) return; andenFigur(); if (G.screen === 'lobby') lobbyScreen(); else if (ui.screen === 'inviteret') inviteret(); }); room.onHost(() => { if (G.room === room) { if (G.screen === 'lobby') lobbyScreen(); takeBots(); if (G.race?.results) showResults(G.race); } });
   room.onStart((i) => { if (G.room === room) netStart(i); });
@@ -444,16 +454,17 @@ function joined(room) {
 function andenFigur() { const r = G.room, p = G.players[0], ps = r.players().filter((q) => !q.me); if (r.isHost || ui.family().length || !ps.some((q) => q.host && q.char === p.char)) return; const c = CHARACTERS.find((x) => !ps.some((q) => q.char === x.id)); if (!c) return; Object.assign(p, { name: c.name, char: c.id }); r.setPlayer(netPlayer()); }
 /** Linket er åbnet: hvem inviterer, og ét tryk for at være med */
 function inviteret() { G.screen = 'setup'; const p = G.players[0], h = G.room?.players().find((q) => q.host && !q.me); ui.show('inviteret', { mig: { char: p.char, sled: p.sled, color: p.color }, vaert: h ? { name: h.name, char: h.char } : null }); }
-const lobbyData = () => { const r = G.room, l = r.isHost ? G.lobbySet : { ...G.lobbySet, ...r.lobby }; return { players: r.players(), isHost: r.isHost, course: l.course, cup: l.cup, opts: { bots: l.bots, level: l.level }, courses: COURSES, waiting: r.waiting, off: !r.connected, name: r.name, invite: WEB ? inviteUrl() : '', gaest: GUEST && !G.vaert }; };
-function lobbyScreen() { if (G.race) return; G.screen = 'lobby'; G.mode = 'menu'; ui.show('lobby', lobbyData()); }
+const lobbyData = () => { const r = G.room, l = r.isHost ? G.lobbySet : { ...G.lobbySet, ...r.lobby }; return { players: r.players(), isHost: r.isHost, course: l.course, cup: l.cup, opts: { bots: l.bots, level: l.level }, aar: COURSES.find((c) => c.id === l.course)?.aar, courses: COURSES, waiting: r.waiting, off: !r.connected, name: r.name, invite: WEB ? inviteUrl() : '', gaest: GUEST && !G.vaert }; };
+function lobbyScreen() { if (G.race) return; G.screen = 'lobby'; G.mode = 'menu'; const d = lobbyData(), for_ = aar.nu; nyStage(COURSES.find((c) => c.id === d.course)?.aar); if (for_ !== aar.nu) audio.music(menuSang()); ui.show('lobby', d); }
 function startOnline(i) {
   const room = G.room; if (!room?.isHost) return; const idx = Math.max(0, i), cup = G.lobbySet.cup, ps = room.players(), seed = ((Math.random() * 1e9) | 0) * 4 + G.lobbySet.level; // farten ligger i de to nederste bit, så alle får den samme
   const cols = PLAYER_COLORS.filter((c) => !ps.some((p) => p.color === c)), bots = selskab(ps.map((p) => (p.me ? { ...p, fid: G.players[0].fid } : p)), Math.min(G.lobbySet.bots, 8 - ps.length)).map((p, k) => ({ ...p, color: cols[k % cols.length] || '#ffffff' }));
-  room.start({ seed, course: cup ? COURSES[idx].id : G.lobbySet.course, raceIndex: cup ? idx : -1, bots });
+  const L = pokalen(COURSES.find((c) => c.id === G.lobbySet.course)?.aar);
+  room.start({ seed, course: cup ? L[idx].id : G.lobbySet.course, raceIndex: cup ? idx : -1, bots });
 }
 function netStart(info) {
   G.screen = 'race'; G.course = COURSES.find((c) => c.id === info.course) || COURSES[0]; G.kind = 'online'; G.info = info;
-  if (info.raceIndex >= 0) { if (info.raceIndex === 0 || !G.cup) G.cup = { i: 0, pts: new Map() }; G.cup.i = info.raceIndex; } else G.cup = null;
+  if (info.raceIndex >= 0) { if (info.raceIndex === 0 || !G.cup) G.cup = { i: 0, L: pokalen(G.course.aar), pts: new Map() }; G.cup.i = info.raceIndex; } else G.cup = null;
   const list = info.players.map((p) => ({ id: p.id, name: p.name, char: p.char, sled: p.sled, color: p.color, kind: p.me ? 'local' : 'remote', helper: p.me && !!G.players[0].helper, view: 0 }));
   info.bots.forEach((b, i) => list.push({ ...b, kind: 'bot', skill: SKILL(i), seed: i * 77 + (info.seed % 9999) }));
   beginRace(list, info.seed, info.startAt, info.seed % 4);

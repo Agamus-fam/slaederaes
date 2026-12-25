@@ -6,7 +6,7 @@ register('data:text/javascript,' + encodeURIComponent(`export async function res
 const { COURSES } = await import('../js/courses.js'); const { Track } = await import('../js/track.js'); const { OB, entityX } = await import('../js/defs.js');
 let bad = 0; const seen = new Set();
 const fail = (...a) => { const k = a.join(' '); if (seen.has(k)) return; seen.add(k); if (++bad < 60) console.log('FEJL', k); };
-const GOOD = new Set(['gave', 'kage', 'fartpil', 'rampe', 'trampolin']);
+const GOOD = new Set(['gave', 'kage', 'fartpil', 'rampe', 'trampolin', 'bladbunke', 'hvirvel']);
 const R = 0.75; // racerens halve bredde + luft
 for (const c of COURSES.filter((q) => !process.argv[2] || q.id === process.argv[2]).flatMap((q) => [1, 2, 4, 8].map((n) => q.til(n)))) {
   const tr = new Track(c), L = tr.length;
@@ -41,7 +41,7 @@ for (const c of COURSES.filter((q) => !process.argv[2] || q.id === process.argv[
       { const v = tr.island(e.s); if (v && (e.x > 0 ? a : -b) < v + .3) fail(c.id, e.type, 'på øen', e.s, e.x, v.toFixed(1)); if (v && !e.x) fail(c.id, 'midt på øen', e.type, e.s); }
       if (e.type === 'rampe' || e.type === 'trampolin') for (const l of c.landmarks) { const q0 = l.s0 ?? l.s - 5, q1 = l.s1 ?? l.s + 5; if ((l.s0 || l.type === 'togbro') && q0 < e.s + 36 && q1 > e.s) fail(c.id, 'hop ind i', l.type, e.s); }
       if ((e.s > L - 100 || e.s < 60) && !GOOD.has(e.type)) fail(c.id, 'start/mål ikke frit', e.type, e.s);
-      if (e.y > 0 && e.type !== 'kage' && !c.platforms.some((p) => tr.platformY(p, e.s, e.x) === e.y)) fail(c.id, 'svæver', e.type, e.s);
+      if (e.y > 0 && e.type !== 'kage' && !(c.toppe || []).some((p) => e.s > p.s && e.s < p.s + 40) && !c.platforms.some((p) => tr.platformY(p, e.s, e.x) === e.y)) fail(c.id, 'svæver', e.type, e.s);
       for (const p of c.platforms) { // intet inde i huse eller i bro-ramper
         const s0 = p.s0 - (p.rampIn || 0);
         if (e.y < p.y - .1 && e.s + o.d / 2 > s0 && e.s - o.d / 2 < (p.solid ? p.s1 : p.s0) && b > p.x0 && a < p.x1) fail(c.id, e.type, 'inde i platform', p.s0, 's=', e.s);
@@ -57,8 +57,9 @@ for (const c of COURSES.filter((q) => !process.argv[2] || q.id === process.argv[
     const acts = [...new Set(hz.filter((e) => OB[e.type].avoid !== 'side' || e.motion).map((e) => e.s))].sort((a, b) => a - b);
     for (let i = 1; i < acts.length; i++) if (acts[i] - acts[i - 1] < 14) fail(c.id, 'for tæt', acts[i - 1], acts[i]);
     // --- luft efter hop fra rampe/trampolin: intet krav om handling i svævet ---
-    for (const e of es) if (e.type === 'rampe' || e.type === 'trampolin') { const far = e.type === 'rampe' ? 36 : 46;
+    for (const e of es) if (e.type === 'rampe' || e.type === 'trampolin' || e.type === 'hvirvel') { const far = e.type === 'rampe' ? 36 : 46;
       for (const h of hz) if (h.s > e.s && h.s < e.s + far && (OB[h.type].avoid !== 'side' || h.motion) && h.type !== 'is') fail(c.id, 'handling i luften', e.type, e.s, h.type, h.s); }
+    for (const p of c.toppe || []) for (const h of hz) if (h.s > p.s - 6 && h.s < p.s + 58) fail(c.id, 'ting i svævet', p.s, h.type, h.s);
     // --- fri bane + kan nås: gitter-søgning på vejen for mange faser og farter ---
     for (const v of [13, 22, 32]) for (let ph = 0; ph < 3; ph++) {
       const lat = v === 32 ? 7.5 : 6.5, NX = 181, X = (i) => (i - 90) * .25; let ok = new Uint8Array(NX).fill(1); let k = 0;

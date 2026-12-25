@@ -8,7 +8,7 @@ ok('samme lektion = 0 DOM-ændringer',await p.evaluate(async()=>{let n=0;const m
 await p.evaluate(()=>UI.lesson(0,{kind:'styr',step:1,of:4,done:true}));ok('flueben',await p.locator('.lek.klaret').count()===1);await p.waitForTimeout(1200);ok('skjuler sig selv',await p.locator('.lek.vis').count()===0);
 await tap('Spring over');await p.evaluate(()=>localStorage.clear());await p.evaluate(()=>GO('klar'));await tap('Lav dig selv');
 const lab=(l)=>p.locator('[aria-label="'+l+'"]').first().tap();const fam=()=>p.evaluate(()=>UI.family());
-await lab('Mormor');ok('hurtigvalg udfylder navn',await p.inputValue('input')==='Mormor');await p.locator('.katb').nth(3).tap();await lab('Hårfarve 6');await p.locator('.katb').last().tap();await lab('Badekarret');await tap('Slæden hjælper mig');await p.fill('input','Åse');await tap('Færdig');
+await lab('Mormor');ok('hurtigvalg udfylder navn',await p.inputValue('input')==='Mormor');await p.locator('.katb').nth(3).tap();await lab('Hårfarve 6');await p.locator('.katb').last().tap();await lab('Badekarret');await tap('Hjælp mig med at styre');await p.fill('input','Åse');await tap('Færdig');
 let f=await fam();console.log(JSON.stringify(f));ok('person gemt',f.length===1&&f[0].name==='Åse'&&/^f2\d45104$/.test(f[0].char)&&f[0].sled==='badekar'&&f[0].helper&&await p.evaluate(()=>LOG.some(x=>x[0]==='onPersonDone')));
 ok('spiller 0 er mig',await p.evaluate(()=>{const s=UI.savedPlayers(3);return s[0].name==='Åse'&&s[1].char!==s[2].char&&s.length===3}));
 await p.waitForTimeout(400);await p.locator('.mig').tap();await lab('Ny');await lab('Dyr og nisser');await lab('Rikke Ræv');await tap('Færdig');f=await fam();ok('dyr i familien, tomt navn klarer sig',f.length===2&&f[1].char==='raev'&&f[1].name.length>2);

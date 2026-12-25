@@ -1,5 +1,5 @@
 // Modeller til alle ting på banen. +Z vender op mod spillerne. Rødt/orange = pas på, cyan = fart.
-import { C, ball, box, rbox, cyl, cone, torus, prism, merge } from './entities-geo.js';
+import { sne, C, ball, box, rbox, cyl, cone, torus, prism, merge } from './entities-geo.js';
 const PI = Math.PI;
 const stribe = (w, h, d, n, a, b, o = {}) => { const out = [], [px, py, pz] = o.p || [0, 0, 0]; for (let i = 0; i < n; i++) out.push(box(w / n, h, d, i % 2 ? b : a, { ...o, p: [px - w / 2 + (i + .5) * w / n, py, pz] })); return out; };
 
@@ -71,7 +71,7 @@ export const MODELS = {
       p.push(ball(.42, C.white, { p: q([0, .46, 0]), s: [1.25 * k, .9 * k, .9 * k], seg: 10 }), cone(.22 * k, .5 * k, C.white, { p: q([-.55, .6, 0]), r: [0, 0, 1.1], seg: 7 }), cyl(.11 * k, .16 * k, .55 * k, C.white, { p: q([.36, .82, 0]), r: [0, 0, -.12], seg: 8 }), ball(.2 * k, C.white, { p: q([.42, 1.12, 0]), seg: 9, rows: 6 }),
         cone(.1 * k, .34 * k, C.orange, { p: q([.7, 1.09, 0]), r: [0, 0, -PI / 2], seg: 7, glow: .5 }), torus(.17 * k, .075 * k, i === 1 ? C.orange : C.red, { p: q([.37, .8, 0]), r: [PI / 2, 0, 0], seg: 10, glow: .4 }), ball(.04, C.black, { p: q([.5, 1.18, .17]), seg: 5, rows: 4 }), ball(.04, C.black, { p: q([.5, 1.18, -.17]), seg: 5, rows: 4 }), box(.2 * k, .12, .5 * k, C.orange, { p: q([.05, .06, 0]), glow: .4 })); }); return merge(p); },
   rampe: () => { const pts = [], n = 8; for (let i = 0; i <= n; i++) { const t = i / n; pts.push([2.5 - 5 * t, .06 + 1.34 * t * t * (1.6 - .6 * t)]); } pts.push([-2.5, 0], [2.5, 0]); // buet kile, højest nede ad banen (-Z)
-    const p = [prism(pts, 4.1, C.snow, { r: [0, -PI / 2, 0] })]; for (const x of [-1, 1]) for (let i = 0; i < n; i += 1) { const [z0, y0] = pts[i], [z1, y1] = pts[i + 1]; p.push(rbox(.26, .3, Math.hypot(z1 - z0, y1 - y0) + .06, i % 2 ? C.white : C.blue, { p: [x * 2.15, (y0 + y1) / 2 + .06, (z0 + z1) / 2], r: [Math.atan2(y1 - y0, z0 - z1), 0, 0], rad: .07, glow: .2 })); }
+    const p = [prism(pts, 4.1, sne.med ? C.snow : C.woodLight, { r: [0, -PI / 2, 0] })]; for (const x of [-1, 1]) for (let i = 0; i < n; i += 1) { const [z0, y0] = pts[i], [z1, y1] = pts[i + 1]; p.push(rbox(.26, .3, Math.hypot(z1 - z0, y1 - y0) + .06, i % 2 ? C.white : C.blue, { p: [x * 2.15, (y0 + y1) / 2 + .06, (z0 + z1) / 2], r: [Math.atan2(y1 - y0, z0 - z1), 0, 0], rad: .07, glow: .2 })); }
     return merge(p); },
   trampolin: () => { const p = [cyl(1.95, 2, .5, C.blue, { p: [0, .25, 0], s: [1, 1, .78], seg: 20 }), cyl(1.6, 1.6, .1, C.yellow, { p: [0, .56, 0], s: [1, 1, .78], seg: 20, glow: .5 }), cyl(1.05, 1.05, .12, C.pink, { p: [0, .57, 0], s: [1, 1, .78], seg: 18, glow: .5 }), cyl(.5, .5, .14, C.yellow, { p: [0, .58, 0], s: [1, 1, .78], seg: 14, glow: .7 })];
     for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; p.push(rbox(.98, .32, .5, i % 2 ? C.white : C.blue, { p: [Math.cos(a) * 1.78, .54, Math.sin(a) * 1.38], r: [0, PI / 2 - a, 0], rad: .15, glow: .2 })); } return merge(p); },
@@ -86,7 +86,7 @@ export const wing = () => merge([rbox(1.2, .1, .75, C.white, { p: [.6, 0, 0], ra
 export const snowball = () => merge([ball(.42, C.snow, { seg: 12, glow: .25 }), ball(.2, C.snowBlue, { p: [.22, .2, .15], seg: 7, rows: 5, glow: .2 }), ball(.2, C.snowBlue, { p: [-.2, -.15, -.2], seg: 7, rows: 5, glow: .2 })]);
 
 /** Risengrød med smørklat og kanel */
-export const groed = () => merge([ball(.44, '#fff0cf', { s: [1.15, .8, 1.15], seg: 12, glow: .2 }), ...[[.42, .1, .2], [-.4, -.05, .28], [.1, -.12, -.45], [-.25, .1, -.35], [.3, -.15, .42]].map(([x, y, z]) => ball(.2, '#fbe3b0', { p: [x, y, z], seg: 8, rows: 6, glow: .2 })), rbox(.3, .14, .3, C.yellow, { p: [0, .36, 0], r: [0, .5, .1], rad: .05, glow: .6 }), ...[[.22, .28, .2], [-.24, .28, .14], [.05, .27, -.27]].map(([x, y, z]) => ball(.06, '#a8602c', { p: [x, y, z], seg: 6, rows: 4 }))]);
+export const groed = (K = ['#fff0cf', '#fbe3b0', '#ffc533']) => merge([ball(.44, K[0], { s: [1.15, .8, 1.15], seg: 12, glow: .2 }), ...[[.42, .1, .2], [-.4, -.05, .28], [.1, -.12, -.45], [-.25, .1, -.35], [.3, -.15, .42]].map(([x, y, z]) => ball(.2, K[1], { p: [x, y, z], seg: 8, rows: 6, glow: .2 })), rbox(.3, .14, .3, K[2], { p: [0, .36, 0], r: [0, .5, .1], rad: .05, glow: .6 }), ...[[.22, .28, .2], [-.24, .28, .14], [.05, .27, -.27]].map(([x, y, z]) => ball(.06, '#a8602c', { p: [x, y, z], seg: 6, rows: 4 }))]);
 /** Byttegaven: lilla med gult bånd */
 export const byttegave = () => merge([rbox(1, .85, 1, '#9b4dff', { rad: .12, glow: .4 }), rbox(1.12, .26, 1.12, '#b97aff', { p: [0, .42, 0], rad: .1, glow: .4 }), box(.24, .9, 1.04, C.yellow, { glow: .6 }), box(1.04, .9, .24, C.yellow, { glow: .6 }), torus(.2, .08, C.yellow, { p: [.22, .7, 0], r: [0, 0, .5], seg: 10, glow: .6 }), torus(.2, .08, C.yellow, { p: [-.22, .7, 0], r: [0, 0, -.5], seg: 10, glow: .6 })]);
 

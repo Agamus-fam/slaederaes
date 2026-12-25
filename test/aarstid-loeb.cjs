@@ -1,0 +1,11 @@
+// node loeb.cjs bane WxH ud antalSpillere : helt løb på automatik med billeder
+const { chromium } = require('playwright'); const [,, bane, wh, ud, n='1', lvl='1'] = process.argv; const [w,h]=wh.split('x').map(Number); require('fs').mkdirSync(ud,{recursive:true});
+(async()=>{ const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}); const c=await b.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true}), p=await c.newPage();
+ p.on('pageerror',e=>console.log(bane,'FEJL',e.stack.slice(0,500))); p.on('console',m=>['error','warning'].includes(m.type())&&!/GPU stall|swiftshader/i.test(m.text())&&console.log(bane,'KONSOL',m.text().slice(0,300)));
+ await p.addInitScript(()=>{ localStorage.setItem('slaederaes.ovet','1'); let q=[],t=1000; performance.now=()=>t; window.requestAnimationFrame=f=>q.push(f); window.__tick=()=>{t+=1000/60;const l=q;q=[];for(const f of l)f(t);}; window.__auto=setInterval(()=>__tick(),60); });
+ await p.goto('http://localhost:8100/?auto=1&fixed=1&q=low'); await p.waitForTimeout(2500);
+ await p.evaluate(([b,n,l])=>__start(b,+n,{bots:n>1?3:5,level:+l}),[bane,n,lvl]); for(let i=0;i<60&&!(await p.evaluate(()=>!!__G.race?.hud));i++) await p.waitForTimeout(500); await p.waitForTimeout(500);
+ await p.evaluate(()=>{ clearInterval(__auto); const r=__R.render.bind(__R); __R.render=(...a)=>{ if(window.__draw) r(...a); }; window.log={}; const S=__G.race.sim, em=S.emit; S.emit=(k,r,d)=>{ if(r.kind==='local'){ const q=k+(k==='crash'?':'+(d?.e?.type||'?'):k==='medvind'?d.slags:''); log[q]=(log[q]||0)+1; } em(k,r,d); }; });
+ const skud=async m=>{ await p.evaluate(()=>{__draw=true;__tick();__draw=false;}); await p.screenshot({path:`${ud}/${bane}-${m}.png`}); };
+ for(let k=0;k<24;k++){ const st=await p.evaluate(()=>{ for(let i=0;i<300;i++) __tick(); const R=__G.race; return R?{t:+R.t.toFixed(0),s:Math.round(R.locals[0].s),res:R.results,k:!!R.klip?.on}:null; }); if(!st) break; await skud(String(k).padStart(2,'0')); if(st.res){ console.log(bane,JSON.stringify(st)); break; } }
+ console.log(bane, JSON.stringify(await p.evaluate(()=>({log, tekst:__G.race?.klip?.tekst, tri:__R.info.render.triangles, kald:__R.info.render.calls, tider:__G.race?.sim.racers.map(r=>+r.time.toFixed(1))})))); await b.close(); })();

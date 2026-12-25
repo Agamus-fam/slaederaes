@@ -7,8 +7,11 @@ export const C = {
   snow: '#f6fbff', snowBlue: '#cfe4f8', red: '#e8352b', deep: '#b51f22', orange: '#ff7a1a', yellow: '#ffc533', wood: '#b9793f', woodDark: '#8a5229', woodLight: '#dda263',
   white: '#fff8ec', green: '#2f9a55', teal: '#1fa39a', blue: '#2f7fe0', navy: '#26324f', black: '#2a2a35', carrot: '#ff8420', pink: '#ff7fb0', glass: '#ffdf8a', metal: '#8f9db0', cyan: '#4fe3ff',
 };
+/** Uden for vinteren udelades al sne (C.snow) fra modellerne */
+export const sne = { med: true };
 /** farve + glød (0..1) + svaj på hele stykket, og flyt/drej/skalér det */
 export function paint(g, color, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], glow = 0, sway = 0, top = null } = {}) {
+  if (!sne.med) { if (color === C.snow) return null; if (top === C.snow) top = null; }
   g = g.index ? g.toNonIndexed() : g;
   if (typeof s === 'number') s = [s, s, s];
   M.compose(P.set(...p), Q.setFromEuler(E.set(r[0], r[1], r[2], 'YXZ')), S.set(...s)); g.applyMatrix4(M);
@@ -21,7 +24,7 @@ export function paint(g, color, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], g
   const o = new THREE.BufferGeometry(); o.setAttribute('position', g.attributes.position); o.setAttribute('normal', nor);
   o.setAttribute('color', new THREE.BufferAttribute(c, 3)); o.setAttribute('aFx', new THREE.BufferAttribute(a, 2)); return o;
 }
-export const merge = (list) => mergeGeometries(list, false);
+export const merge = (list) => mergeGeometries(list.filter(Boolean), false);
 
 /** afrundet kasse, 108 trekanter */
 export function rboxGeo(w, h, d, r = 0.12) {

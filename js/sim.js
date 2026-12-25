@@ -19,7 +19,7 @@ export class Sim {
   /** emit(kind, racer, data): hændelser til lyd, effekter og netværk */
   constructor(track, entities, seed, emit, level = 1) {
     this.level = level; this.pace = [0.9, 1.01, 1.13][level] ?? 1;
-    this.track = track; this.ents = entities.slice().sort((a, b) => a.s - b.s); this.emit = emit || (() => {});
+    this.track = track; track.pace = this.pace; this.ents = entities.slice().sort((a, b) => a.s - b.s); this.emit = emit || (() => {});
     this.t = 0; this.racers = []; this.items = []; this.nextItem = 1; this.rand = rng(seed ^ 0x51ed); this.seed0 = Math.abs(seed | 0) % 5; this.order = [];
     this.leadS = 0; this.humanS = 0; this.idTag = Math.floor(Math.random() * 1e6);
   }
@@ -57,7 +57,12 @@ export class Sim {
     if (this.slip(r)) target += 1.2; if (r.husInd) target += 0.8; // glat trægulv: huset er en genvej
     if (r.gooseT > 0) target *= r.helper ? 0.86 : 0.78;
     if (r.groedT > 0) { target *= r.helper ? 0.84 : 0.74; const v = Math.abs(r.vx) > 2.4 ? Math.sign(r.vx) : 0; if (v && v !== r.ryst) { if (r.ryst) r.groedT = Math.max(0.01, r.groedT - 0.9); r.ryst = v; } } // sving fra side til side, så ryger grøden af
-    target *= this.pace; let k = 1.1;
+    r.medvind = 0; if (r.grounded || r.y < 0.3) { // banens egen måde at give fart på. Aldrig et træk til siden
+      const st = tr.strom(r.s); if (st !== null && Math.abs(r.x - st) < 2.3) { target += 5; r.medvind = 1; }
+      if (tr.skaal) { const c = tr.curvature(r.s), u = Math.abs(c) > 0.004 ? clamp(-Math.sign(c) * r.x / Math.max(1, tr.halfWidth(r.s) - 1), 0, 1) : 0; if (u > 0.25) { target += 6.5 * u * Math.min(1, Math.abs(c) / 0.011); r.medvind = u > 0.55 ? 2 : 0; } }
+      const b = r.x < 0 ? tr.boelge(r.s, t) : null; if (b !== null && b > -6.5 && b < 2.5) { r.medvind = 3; target = Math.max(target, 30.5); } }
+    if (r.medvind !== (r.medvindF || 0)) { if (r.medvind && t - (r.medvindT ?? -9) > 1.2) this.emit('medvind', r, { slags: r.medvind }); if (r.medvindF) r.medvindT = t; r.medvindF = r.medvind; }
+    target *= this.pace; let k = r.medvind ? 2.6 : 1.1;
     if (r.nitroT > 0) { target += 14 * this.pace; k = 6.5; } else if (r.boostT > 0) { target += 9 * this.pace; k = 4.5; }
     if (star) { target = 36 * this.pace; k = 5; }
     if (r.stunT > 0) { target = 7; k = 3; }
@@ -104,6 +109,7 @@ export class Sim {
     }
 
     // op og ned
+    for (const p of tr.toppe) if (ps < p.s && r.s >= p.s && r.grounded && !out && !r.finished) { this.launch(r, 6.4 + clamp(r.speed, 12, 32) * 0.16, 'bakketop'); r.svaev = true; }
     // en snebold lige ved en: et tryk griber den i stedet for at hoppe, medmindre der også er noget at hoppe over
     if (ctl.jump && !out && !r.finished) { if (t - r.gribS < 0.1 && r.hintKind !== 'jump' && !this.hopNu(r, t)) r.gribT = 0.9; else r.jumpBuf = 0.16; }
     if (r.retur && t > r.retur.t) this.kastRetur(r);
@@ -115,12 +121,12 @@ export class Sim {
       r.trickT = TRICK; r.tricks++; r.jumpBuf = 0; this.fyld(r, 0.2); this.emit('trick', r);
     }
     if (!r.grounded) {
-      r.vy -= G * dt; r.y += r.vy * dt;
+      r.vy -= G * (r.svaev && r.flying ? (r.vy < 0 ? 0.42 : 0.62) : 1) * dt; r.y += r.vy * dt;
       const g2 = tr.groundY(r.s, r.x, r.y - r.vy * dt);
       if (r.y <= g2 && r.vy <= 0) {
         r.y = g2; r.grounded = true; const hard = r.vy < -9; r.vy = 0; this.emit('land', r, { hard });
         if (r.tricks > 0) { r.boostT = Math.max(r.boostT, 0.55 + 0.35 * r.tricks); this.emit('boost', r); }
-        r.tricks = 0; r.flying = false; r.trickT = 0;
+        r.tricks = 0; r.flying = r.svaev = false; r.trickT = 0;
       }
     }
     if (r.trickT > 0) r.trickT = Math.max(0, r.trickT - dt);
@@ -168,7 +174,8 @@ export class Sim {
         case 'gift': if (!r.item && r.rollT <= 0) r.rollT = 0.9; else this.fyld(r, 0.2); this.emit('gave', r, { e }); break;
         case 'boost': r.boostT = Math.max(r.boostT, 1.15); this.emit('fart', r); break;
         case 'ramp': this.launch(r, 12.6, 'rampe'); r.boostT = Math.max(r.boostT, 0.35); break;
-        case 'bounce': this.launch(r, 17.5, 'trampolin'); break;
+        case 'bounce': this.launch(r, e.type === 'hvirvel' ? 15 : 17.5, 'trampolin'); break;
+        case 'blade': this.fyld(r, 0.05); this.emit('blade', r, { e }); if (e.skjul === 'gave') { if (!r.item && r.rollT <= 0) r.rollT = 0.9; else this.fyld(r, 0.2); this.emit('gave', r, { e }); } else if (e.skjul === 'fart') { r.boostT = Math.max(r.boostT, 1.15); this.emit('fart', r); } else { r.cookies += 2; this.fyld(r, 0.07); this.emit('kage', r, { e }); } break;
         case 'slip': if (r.starT <= 0) { r.slipT = 1; this.emit('glid', r); } break;
         case 'smash': this.emit('smash', r, { e }); if (r.starT <= 0 && r.shieldT <= 0) { r.speed *= 0.62; r.invulnT = 0.5; } break;
         case 'crash':
@@ -355,6 +362,7 @@ export class Sim {
       if (i0 + i1 > 0 && Math.abs(x) < Math.max(i0, i1) + 1.3) c += 50; else if (i2 > 0 && Math.abs(x) < i2 + 1.3) c += 14; if (i0 > 1 && x * r.x < 0) c += 80;
       if (hus) { const v = this.track.husVaeg(hus, Math.max(r.s, hus.s0)), a = x * hus.side; if (Math.abs(a - v) < 1.2) c += 40; if (hInd !== null && (a > v) !== hInd) c += 80; else if (hInd === null && r.kind === 'bot') c += (a > v) === hVil ? 0 : 14; }
       if (i2 && !i0 && r.kind === 'bot') c += x * ((r.seed || 1) % 2 ? 1.5 : -1.5);
+      if (r.kind === 'bot' || r.auto) { const T = this.track, st = T.strom(r.s + 14), K = 0.5 + r.skill * 0.8; if (st !== null) c += Math.min(4, Math.abs(x - st)) * 1.1 * K; if (T.skaal) { const q = T.curvature(r.s + 12); if (Math.abs(q) > 0.004) c -= -Math.sign(q) * x * 0.55 * K; } if (T.course.boelger && !i2) c += (r.seed || 1) % 3 ? (x < 0 ? 0 : 2.2) : (x < 0 ? 2.2 : 0); }
       if (jag) { const g = Math.abs(x - jag.x); c += Math.max(0, g - 2.6) * 0.9 + (g < 1.8 ? (1.8 - g) * 1.6 : 0); }
       for (let i = this.first(r.s + 1); i < E.length && E[i].s < r.s + 40; i++) {
         const e = E[i], o = OB[e.type], d = e.s - r.s, eta = d / sp, ey = e.y || 0; if (Math.abs(ey - r.y) > 1.5) continue;

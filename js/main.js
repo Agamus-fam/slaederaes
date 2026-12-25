@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Track } from './track.js';
 import { Sim, DT } from './sim.js';
-import { CHARACTERS, SLEDS, PLAYER_COLORS, ITEMS, clamp, damp, lerp } from './defs.js';
+import { CHARACTERS, SLEDS, PLAYER_COLORS, ITEMS, clamp, smooth, damp, lerp } from './defs.js';
 import { COURSES, pokalen, ovebakke, OVE } from './courses.js';
 import { aar } from './aarstid.js';
 import { makeParaply } from './paraply.js';
@@ -280,13 +280,9 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LOFT = new Set(['tunnel', 'bageri', 'iscave', 'snekugle', 'togbro', 'lade', 'roer', 'sandslot', 'graeskar']);
 /** Hvor meget skal kameraet ned for at gå under lofter, broer og skiltene ved start og mål? s: kameraets plads på banen */
 const loft = (R, s) => (s > R.track.finish - 30 || (s > -4 && s < 26) ? 3 : R.track.course.landmarks.some((l) => LOFT.has(l.type) && s > (l.s0 ?? l.s) - 16 && s < (l.s1 ?? l.s) + 7) ? 1.7 : 0);
-/** Ved et loop bliver kameraet stående bag ringen, så man ser hele turen rundt og alle de andre i den. Højre er højre hele vejen. Bagefter glider det med ud på den anden side */
-const lkA = new THREE.Vector3(), lkB = new THREE.Vector3();
-function loopKamera(T, l, r, cs, cx, y, up, tall, pos, se) {
-  const N = l.s1 - l.s0, H = l.s0 - 15 - tall * 3, a = l.s0 + N * 0.74 - (r.ds - cs), blød = (v) => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }, e = blød((cs - a) / (l.s1 + 1.5 - a)), ind = blød((cs - l.s0 + 32) / 24);
-  T.toGround(Math.min(cs, H), cx * lerp(1, 0.45, ind) - l.side * 2.4 * ind, y * (1 - ind) + up + ind * 1.5, pos); if (e > 0) { const h = T.heading(l.s1 + 1.5), rx = Math.cos(h), rz = Math.sin(h); T.toGround(l.s1 + 1.5, cx, y + up, lkA).sub(pos); const d = lkA.x * rx + lkA.z * rz, k = e * e - e; pos.addScaledVector(lkA, e); pos.x += rx * d * k; pos.z += rz * d * k; } // først frem forbi ringen, så til siden
-  T.toWorld(r.ds + 7 * (1 - ind * (1 - e)), lerp(cx, r.dx, ind * (1 - e)), y * 0.8 + 0.4 + tall * 0.3, se); T.toGround((l.s0 + l.s1) / 2, 0, 13, lkB); se.lerp(lkB, 0.34 * ind * (1 - e));
-}
+/** Hvor meget er man i et loop? 0 ude på vejen, 1 inde i ringen. Kameraet kører med hele vejen rundt lige bag slæden, og verden drejer rundt om en */
+const LK = { B: 14.5, U: 5.8, F: 16, S: 6.5 }, lkUp = new THREE.Vector3();
+const loopGrad = (T, s) => { let m = 0; for (const l of T.loops) m = Math.max(m, Math.min(smooth(clamp((s - l.s0 + 16) / 26, 0, 1)), 1 - smooth(clamp((s - l.s1 - 2) / 24, 0, 1)))); return m; };
 function camera(R, i, dt) {
   const r = R.locals[i], c = R.cams[i], u = c.userData, v = G.views[i].rect, asp = (innerWidth * v.w) / (innerHeight * v.h), tall = clamp((1.1 - asp) / 0.65, 0, 1), wide = clamp((asp - 1.6) / 2, 0, 1);
   const T = R.track; u.x = damp(u.x, r.dx * (u.f ?? 0.6), 20, dt); u.y = damp(u.y, r.dy, r.dy < u.y ? 7 : 5, dt); u.boost = damp(u.boost || 0, r.boostT > 0 || r.starT > 0 || r.nitroT > 0 ? 1 : 0, 4, dt); u.nitro = damp(u.nitro || 0, r.nitroT > 0 ? 1 : 0, r.nitroT > 0 ? 7 : 2.5, dt);
@@ -297,13 +293,14 @@ function camera(R, i, dt) {
     const mig = R.world.home.seats[R.views.get(r.id).seat % R.world.home.seats.length], mx = mig ? lerp(F.x, mig.x, 0.35 + tall * 0.25) : F.x; T.toWorld(F.s, mx, 0, tmp); u.to.set(tmp.x - Math.sin(h - a) * d, tmp.y + 5 + tall * 1.4, tmp.z + Math.cos(h - a) * d); tmp.y += 1.1; u.see.copy(g).add(u.at0); tmp.lerpVectors(u.see, tmp.clone(), k); u.see.copy(g).add(u.off); c.position.lerpVectors(u.see, u.to, k); }
   else { // hvor vejen deler sig, bliver kameraet på ens egen side, også til det selv er forbi øen
     const oe = Math.max(T.island(r.ds - back), T.island(r.ds - back + 5), T.island(r.ds)); if (T.island(r.ds) > 0 || !oe) u.side = r.dx < 0 ? -1 : 1; u.kx = damp(u.kx || 0, r.husInd ? r.dx * 0.8 - u.x : oe > 0 ? u.side * Math.max(u.side * u.x, oe + 0.8) - u.x : 0, 4.5, dt); const cx = u.x + u.kx;
-    const cs = r.ds - back, l = T.loops.find((q) => cs > q.s0 - 32 && cs < q.s1 + 1.5);
-    if (l) loopKamera(T, l, r, cs, cx, u.y, up, tall, c.position, tmp); else { T.toWorld(cs, cx, u.y + up, c.position); T.toWorld(r.ds + 7, cx, u.y * 0.8 + 0.4 + tall * 0.3, tmp); }
+    const g = u.lp = loopGrad(T, r.ds), cs = r.ds - lerp(back, LK.B + tall * 1.5, g), h = lerp(up, LK.U + tall, g);
+    T.toWorld(cs, cx, u.y + h, c.position); T.toWorld(r.ds + lerp(7, LK.S, g), cx, u.y * 0.8 + 0.4 + tall * 0.3, tmp);
+    const v = T.loopVinkel(lerp(cs, r.ds, 0.6)), th = T.heading(r.ds); lkUp.set(-Math.sin(th) * Math.sin(v), Math.cos(v), Math.cos(th) * Math.sin(v));
     // hvor meget af vejen ses ved slæden? Kameraet følger kun så meget med, at yderkanten kan være der. Resten af flytningen ses på skærmen, lige under fingeren
     u.vis = Math.tan(c.fov * Math.PI / 360) * Math.hypot(back, up) * asp; u.f = damp(u.f ?? 0.6, clamp(1 - (u.vis - 1.35) / Math.max(2, T.halfWidth(r.ds) - 0.95), 0.3, 0.86), 3, dt); }
   if (u.sh > 0 && !reduced) { u.sh = Math.max(0, u.sh - dt); c.position.x += Math.sin(R.t * 71) * u.sh * 0.5; c.position.y += Math.sin(R.t * 93) * u.sh * 0.4; }
-  c.up.set(0, 1, 0); c.lookAt(tmp); if (!reduced) c.rotateZ(-r.steer * 0.018); if (G.views[i].rotated) c.rotateZ(Math.PI);
-  const f = 64 + tall * 11 - wide * 8 + (reduced ? 0 : u.boost * 9 + u.nitro * 9 + (u.fart = damp(u.fart || 0, clamp((r.speed - 16) / 12, 0, 1), 2.5, dt)) * 7); if (Math.abs(f - c.fov) > 0.05 || c.aspect !== asp) { c.fov = f; c.aspect = asp; c.updateProjectionMatrix(); }
+  if (r.finished) lkUp.set(0, 1, 0); c.up.copy(lkUp); c.lookAt(tmp); if (!reduced) c.rotateZ(-r.steer * 0.018); if (G.views[i].rotated) c.rotateZ(Math.PI);
+  const f = 64 + tall * 11 - wide * 8 + (u.lp || 0) * LK.F + (reduced ? 0 : u.boost * 9 + u.nitro * 9 + (u.fart = damp(u.fart || 0, clamp((r.speed - 16) / 12, 0, 1), 2.5, dt)) * 7); if (Math.abs(f - c.fov) > 0.05 || c.aspect !== asp) { c.fov = f; c.aspect = asp; c.updateProjectionMatrix(); }
   T.toWorld(r.ds + 6, r.dx, r.dy, R.focus[i]); R.focusS[i] = r.ds;
 }
 /** Efter målstregen glider alle hen på hver sin plads omkring bålet */

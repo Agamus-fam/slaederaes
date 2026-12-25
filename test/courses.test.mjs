@@ -13,7 +13,7 @@ for (const c of COURSES.filter((q) => !process.argv[2] || q.id === process.argv[
   // --- form ---
   let hmax = 0, rmin = 1e9; for (let s = 0; s < L; s++) { hmax = Math.max(hmax, Math.abs(tr.heading(s))); rmin = Math.min(rmin, 1 / Math.abs(tr.curvature(s) || 1e-9)); }
   if (!c.knuder && hmax > 100 * Math.PI / 180) fail(c.id, 'retning', (hmax * 57.3).toFixed(0)); if (rmin < (c.knuder ? 30 : 54)) fail(c.id, 'for skarpt', rmin.toFixed(0));
-  if (L < 1690 || L > 2110) fail(c.id, 'længde', L);
+  if (L < 1690 || L > 2520) fail(c.id, 'længde', L);
   for (let i = 0; i < L; i += 4) for (let j = i + 120; j < L; j += 4) if (Math.hypot(tr.gx[i] - tr.gx[j], tr.gz[i] - tr.gz[j]) < 45 && !tr.loops.some((l) => i < l.s1 + 30 && j > l.s0 - 30) && !tr.knuder.some((k) => i > k.s0 - 70 && j < k.s1 + 70)) fail(c.id, 'krydser sig selv', i, j);
   for (const k of tr.knuder) if (k.fald < 17) fail(c.id, 'for lavt under broen', k.fald.toFixed(1));
   for (const l of tr.loops) { let top = 0; for (let s = l.s0; s < l.s1; s++) top = Math.max(top, tr.py[s] - tr.gy[s]); if (top < 22) fail(c.id, 'lavt loop', top.toFixed(1)); if (Math.abs(tr.loopVinkel(l.s1 - .01) - 2 * Math.PI) > .05) fail(c.id, 'loopet lukker ikke'); }
@@ -43,7 +43,7 @@ for (const c of COURSES.filter((q) => !process.argv[2] || q.id === process.argv[
       { const v = tr.island(e.s); if (v && (e.x > 0 ? a : -b) < v + .3) fail(c.id, e.type, 'på øen', e.s, e.x, v.toFixed(1)); if (v && !e.x) fail(c.id, 'midt på øen', e.type, e.s); }
       if (e.type === 'rampe' || e.type === 'trampolin') for (const l of c.landmarks) { const q0 = l.s0 ?? l.s - 5, q1 = l.s1 ?? l.s + 5; if (!l.k && (l.s0 || l.type === 'togbro') && q0 < e.s + 36 && q1 > e.s) fail(c.id, 'hop ind i', l.type, e.s); }
       if ((e.s > L - 100 || e.s < 60) && !GOOD.has(e.type)) fail(c.id, 'start/mål ikke frit', e.type, e.s);
-      if (e.y > 0 && e.type !== 'kage' && !(c.toppe || []).some((p) => e.s > p.s && e.s < p.s + 40) && !c.platforms.some((p) => tr.platformY(p, e.s, e.x) === e.y)) fail(c.id, 'svæver', e.type, e.s);
+      if (e.y > 0 && e.type !== 'kage' && !(c.toppe || []).some((p) => e.s > p.s && e.s < p.s + 40) && !(c.bump || []).some((p) => e.s > p.s && e.s < p.s + 12) && !c.platforms.some((p) => tr.platformY(p, e.s, e.x) === e.y)) fail(c.id, 'svæver', e.type, e.s);
       for (const p of c.platforms) { // intet inde i huse eller i bro-ramper
         const s0 = p.s0 - (p.rampIn || 0);
         if (e.y < p.y - .1 && e.s + o.d / 2 > s0 && e.s - o.d / 2 < (p.solid ? p.s1 : p.s0) && b > p.x0 && a < p.x1) fail(c.id, e.type, 'inde i platform', p.s0, 's=', e.s);

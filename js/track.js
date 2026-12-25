@@ -32,6 +32,8 @@ export class Track {
     this.start = 12; this.finish = this.length - 60; // startlinje og mållinje
     this.px = new Float32Array(n); this.py = new Float32Array(n); this.pz = new Float32Array(n); this.th = new Float32Array(n);
     this.phi = new Float32Array(n); this.gx = new Float32Array(n); this.gy = new Float32Array(n); this.gz = new Float32Array(n); // phi: næsen op i et loop, g: jorden under vejen
+    // bump: korte bølger oven på faldet. glat er vejens højde uden dem, som kameraet følger
+    this.bumps = course.bump || []; const bh = new Float32Array(n + 1); for (const b of this.bumps) for (let i = Math.max(0, Math.ceil(b.s - b.L / 2)); i <= Math.min(n, b.s + b.L / 2); i++) bh[i] = b.h * Math.sin(Math.PI * (i - b.s + b.L / 2) / b.L) ** 2; this.bh = bh; this.fald = Float32Array.from(sl); for (let i = 0; i < n; i++) sl[i] -= bh[i + 1] - bh[i];
     let x = 0, y = 0, z = 0, th = 0;
     for (let i = 0; i < n; i++) {
       this.px[i] = x; this.py[i] = y; this.pz[i] = z; this.th[i] = th;
@@ -58,6 +60,12 @@ export class Track {
   heading(s) { const [i, f] = this._i(s); return this.th[i] + (this.th[i + 1] - this.th[i]) * f; }
   halfWidth(s) { const [i, f] = this._i(s); return this.width[i] + (this.width[i + 1] - this.width[i]) * f; }
   slopeAt(s) { return this.slope[this._i(s)[0]]; }
+  /** Bakkens fald uden de små bump */
+  faldAt(s) { return this.fald[this._i(s)[0]]; }
+  /** 0 på toppen af et bump og 1 nede i dalen imellem dem. Farver vejen, så man kan se bølgerne på afstand */
+  bumpDal(s) { let d = 0; for (const b of this.bumps) { const u = Math.abs(s - b.s) / b.L; if (u < 1) { const q = b.i > 0 && s < b.s ? Math.min(1, u * 2) : b.i < b.n - 1 && s > b.s ? Math.min(1, u * 2) : u < .5 ? u * 2 : 2 - u * 2; d = Math.max(d, u <= .5 || q < 1 ? q : 0); } } return d * d; }
+  /** Hvor meget et bump løfter vejen ved s */
+  bumpAt(s) { const [i, f] = this._i(s); return this.bh[i] + (this.bh[i + 1] - this.bh[i]) * f; }
   forkT(f, s) { return s <= f.s0 || s >= f.s1 ? 0 : smooth(Math.min((s - f.s0) / f.taper, (f.s1 - s) / f.taper)); }
   /** Øens halve bredde ved s (øen ligger fra -v til +v), 0 hvor vejen er samlet */
   island(s) { for (const f of this.forks) if (s > f.s0 && s < f.s1) return f.half * this.forkT(f, s); return 0; }

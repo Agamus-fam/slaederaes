@@ -1,0 +1,6 @@
+// Hvor mange meter koster et styrt og en træffer? node test/styrt-tid.mjs
+import { register } from 'node:module';
+register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s,c,n){return s==='three'?{url:'${new URL('../vendor/three.module.js', import.meta.url).href}',shortCircuit:true}:n(s,c)}`));
+const { Track } = await import('../js/track.js'), { Sim } = await import('../js/sim.js'), { COURSES } = await import('../js/courses.js'); const tr = new Track(COURSES[1].til(2));
+for (const level of [0, 1, 2]) for (const helper of [false, true]) { const ud = {}; for (const [n, f] of [['styrt', (s, r) => s.crash(r, 'crash')], ['snebold', (s, r) => s.freeze(r)]]) { const s = new Sim(tr, [], 1, () => {}, level), r = [0, 1].map((i) => s.add({ id: 'r' + i, kind: 'local', helper, x: i * 8 - 4, s: 520, speed: 24 })), inp = new Map(r.map((q) => [q.id, { steer: 0 }])); r.forEach((q) => { q.cookies = 6; });
+  for (let i = 0; i < 60; i++) s.step(inp, () => true); f(s, r[0]); let ned = 0; for (let i = 0; i < 360; i++) { s.step(inp, () => true); if (r[0].speed < 16) ned++; } ud[n] = `${(r[1].s - r[0].s).toFixed(0)} m, langsom i ${(ned / 60).toFixed(1)} s`; } console.log('fart', level, helper ? 'med hjælp' : 'uden hjælp', JSON.stringify(ud)); }

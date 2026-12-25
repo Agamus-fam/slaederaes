@@ -484,7 +484,7 @@ export function createUI(root, handlers = {}) {
     const nr = raekke(h, d), plads = d.finished ? d.place : nr; // tallet og linjen siger altid det samme
     if (plads !== L.place) { const up = L.place > 0 && plads < L.place; L.place = plads; h.num.textContent = plads + '.'; h.root.classList.toggle('foerst', plads === 1); if (up) replay(h.num, 'hudhop'); }
     if (d.total !== L.total) { L.total = d.total; h.of.textContent = 'af ' + d.total; h.root.classList.toggle('alene', d.total < 2); }
-    if (d.cookies !== L.cookies) { const more = L.cookies >= 0 && d.cookies > L.cookies; L.cookies = d.cookies; h.cookie.textContent = d.cookies; if (more) replay(h.cookie.parentNode, 'hudhop'); }
+    if (d.cookies !== L.cookies) { const L0 = L.cookies, more = L0 >= 0 && d.cookies > L0; L.cookies = d.cookies; h.cookie.textContent = d.cookies; const mindre = d.cookies < L0; if (more) replay(h.cookie.parentNode, 'hudhop'); else if (mindre) replay(h.cookie.parentNode, 'hudtab'); }
     const roll = !!d.itemRolling, item = roll ? null : d.item || null;
     if (roll !== L.roll || item !== L.item) {
       L.roll = roll; if (item && item !== L.item) h.itemI.innerHTML = icon(item); L.item = item;

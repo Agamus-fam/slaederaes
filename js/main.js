@@ -1,7 +1,7 @@
 // Slæderæs: samler alle dele. Tilstande: menu -> løb -> resultater.
 import * as THREE from 'three';
 import { Track } from './track.js';
-import { Sim, DT } from './sim.js';
+import { Sim, DT, STUN } from './sim.js';
 import { CHARACTERS, SLEDS, PLAYER_COLORS, ITEMS, clamp, smooth, damp, lerp } from './defs.js';
 import { COURSES, pokalen, ovebakke, OVE } from './courses.js';
 import { aar } from './aarstid.js';
@@ -220,13 +220,16 @@ function onSim(kind, r, d) {
     case 'loopud': if (loc) B('konfetti'); break;
     case 'kloeft': S('trampolin'); B('sne'); if (loc) ui.message(r.view, 'Over kløften!', 'godt'); break;
     case 'bakketop': S('trampolin'); B('sne'); break;
+    case 'bump': S('hop'); break;
     case 'blade': S('hus'); B('blade'); R.ev.hit(d.e.id, 'smash'); break;
     case 'medvind': if (loc) { audio.sfx('boost', { vol: 0.55 }); if (((R.sagt ||= {})[d.slags] = (R.sagt[d.slags] || 0) + 1) < 3) ui.message(r.view, ['', 'Med strømmen!', 'Højt i svinget!', 'Du surfer!'][d.slags], 'godt'); } break;
     case 'trampolin': S('trampolin'); B('stjerner'); break;
     case 'kage': if (loc) { S('kage'); B('kage'); R.ev.hit(d.e.id, 'kage'); } break;
     case 'gave': if (loc) { S('gave'); B('gave'); R.ev.hit(d.e.id, 'gave'); } break;
     case 'smash': S('smash'); B('sne'); R.ev.hit(d.e.id, 'smash'); break;
-    case 'crash': S('crash'); B('crash'); if (loc) { shake(r, 0.5); audio.dyk(); } break;
+    case 'crash': S('crash'); B('crash'); if (loc) { shake(r, 0.75); audio.dyk(); } break;
+    case 'tabt': if (near) for (let i = 0; i < d.n; i++) R.fx.burst('tabt', p); break;
+    case 'op': if (loc) S('hop'); B('sne'); break;
     case 'fryse': S('fryse'); B('fryse'); if (loc) { shake(r, 0.45); ui.kold(r.view, 'is'); } break;
     case 'glid': S('is'); if (loc && r.stunT > 0) shake(r, 0.3); break;
     case 'skjold': S('skjold'); B('stjerner', '#2fbf5b'); if (loc) ui.message(r.view, aar.N.troje, 'godt', { k: 'troje' }); break;
@@ -294,7 +297,8 @@ function camera(R, i, dt) {
   else { // hvor vejen deler sig, bliver kameraet på ens egen side, også til det selv er forbi øen
     const oe = Math.max(T.island(r.ds - back), T.island(r.ds - back + 5), T.island(r.ds)); if (T.island(r.ds) > 0 || !oe) u.side = r.dx < 0 ? -1 : 1; u.kx = damp(u.kx || 0, r.husInd ? r.dx * 0.8 - u.x : oe > 0 ? u.side * Math.max(u.side * u.x, oe + 0.8) - u.x : 0, 4.5, dt); const cx = u.x + u.kx;
     const g = u.lp = loopGrad(T, r.ds), cs = r.ds - lerp(back, LK.B + tall * 1.5, g), h = lerp(up, LK.U + tall, g);
-    T.toWorld(cs, cx, u.y + h, c.position); T.toWorld(r.ds + lerp(7, LK.S, g), cx, u.y * 0.8 + 0.4 + tall * 0.3, tmp);
+    const sp = r.ds + lerp(7, LK.S, g); T.toWorld(cs, cx, u.y + h - T.bumpAt(cs), c.position); T.toWorld(sp, cx, u.y * 0.8 + 0.4 + tall * 0.3 - T.bumpAt(sp), tmp); // kameraet glider jævnt hen over bump, så det er slæden, man ser hoppe
+   
     const v = T.loopVinkel(lerp(cs, r.ds, 0.6)), th = T.heading(r.ds); lkUp.set(-Math.sin(th) * Math.sin(v), Math.cos(v), Math.cos(th) * Math.sin(v));
     // hvor meget af vejen ses ved slæden? Kameraet følger kun så meget med, at yderkanten kan være der. Resten af flytningen ses på skærmen, lige under fingeren
     u.vis = Math.tan(c.fov * Math.PI / 360) * Math.hypot(back, up) * asp; u.f = damp(u.f ?? 0.6, clamp(1 - (u.vis - 1.35) / Math.max(2, T.halfWidth(r.ds) - 0.95), 0.3, 0.86), 3, dt); }
@@ -348,7 +352,7 @@ function raceFrame(dt, now) {
     const o = R.views.get(r.id), s = o.st, rs = r.ds;
     R.track.place(o.v.group, rs, r.dx, r.dy); if (r.finished) hjem(R, r, o, sd);
     if (r.air > 0.3 && !R.track.loop(rs)) o.v.group.rotation.x *= 0.5; o.v.group.rotateY(-r.steer * 0.16);
-    s.speed = r.speed; s.steer = r.steer; s.y = r.y; s.air = r.air; s.vy = r.vy; s.grounded = r.grounded; s.duck = r.duck; s.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; s.stun = clamp(r.stunT / 1.05, 0, 1);
+    s.speed = r.speed; s.steer = r.steer; s.y = r.y; s.air = r.air; s.vy = r.vy; s.grounded = r.grounded; s.duck = r.duck; s.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; s.stun = clamp(r.stunT / STUN, 0, 1);
     o.kast = Math.max(0, (o.kast || 0) - sd / 0.6); s.kast = o.kast; o.skub = damp(o.skub || 0, 0, 5, sd); s.skub = o.skub; s.frozen = r.frozenT > 0; s.nitro = r.nitroT > 0; s.boost = r.boostT > 0 || s.nitro; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished && o.k > 0.7 ? (r.place <= 3 ? 1 : 0) : 0; if (r.finished) { s.speed = r.speed * (1 - (o.k || 0)) ** 2; s.steer = 0; }
     if (o.is && !s.frozen) { const p = tmp.copy(o.v.group.position); p.y += 0.7; R.fx.burst('fri', p); } o.is = s.frozen; // sneen ryger af, når man er fri igen
     o.skaerm?.update(sd, !r.grounded && R.track.toppe.some((p) => r.s > p.s && r.s < p.s + 70) && r.air > 0.6, t);
@@ -492,7 +496,7 @@ function skift(r, q) {
   r.set = true;
 }
 function takeBots() { const R = G.race; if (R && G.room?.isHost) for (const r of R.sim.racers) if (r.kind === 'bot') { r.ai.next = 0; r.vx = 0; r.done.clear(); } }
-const pack = (r, o = {}) => { o.t = G.race.sim.t; o.s = r.s; o.x = r.x; o.y = r.y; o.vy = r.vy; o.speed = r.speed; o.steer = r.steer; o.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; o.stun = clamp(r.stunT / 1.05, 0, 1); o.grounded = r.grounded; o.duck = r.duck; o.frozen = r.frozenT > 0; o.boost = r.boostT > 0; o.nitro = r.nitroT > 0; o.shield = r.shieldT > 0; o.star = r.starT > 0; o.goose = r.gooseT > 0; o.groed = r.groedT > 0; o.finished = r.finished; o.cookies = r.cookies; o.item = r.item; return o; };
+const pack = (r, o = {}) => { o.t = G.race.sim.t; o.s = r.s; o.x = r.x; o.y = r.y; o.vy = r.vy; o.speed = r.speed; o.steer = r.steer; o.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; o.stun = clamp(r.stunT / STUN, 0, 1); o.grounded = r.grounded; o.duck = r.duck; o.frozen = r.frozenT > 0; o.boost = r.boostT > 0; o.nitro = r.nitroT > 0; o.shield = r.shieldT > 0; o.star = r.starT > 0; o.goose = r.gooseT > 0; o.groed = r.groedT > 0; o.finished = r.finished; o.cookies = r.cookies; o.item = r.item; return o; };
 // De andres tilstand er 0,12 s gammel (DELAY i net.js). r.led flytter dem så langt frem, som de har kørt imens, så begge skærme er enige om, hvem der fører
 function netFrame(R, now) {
   const dt = clamp(R.t - (R.netT ?? R.t), 0, 0.1);
@@ -500,7 +504,7 @@ function netFrame(R, now) {
   for (const r of sim.racers) {
     if (R.own(r)) { if (r.kind === 'bot') { R.pb[+r.id.slice(3)] = pack(r, R.pb[+r.id.slice(3)]); if (r.finished && !r.sentFin) { r.sentFin = true; room.finish(r.time, r.id); } } else pack(r, R.pk); continue; }
     const q = room.remote(r.id, R.t); const f = res.finished.find((e) => e.id === r.id); r.away = !res.waitingFor.includes(r.id);
-    if (q) { skift(r, q); const v = q.finished ? 0 : q.speed * 0.12; r.led = r.led === undefined ? v : damp(r.led, v, 3, dt); r.s = q.s + r.led; r.x = q.x; r.y = q.grounded ? Math.max(q.y, R.track.groundY(r.s, q.x, q.y)) : q.y; r.vy = q.vy; r.vx = 0; r.speed = q.speed; r.steer = q.steer; r.grounded = q.grounded; r.duck = q.duck; r.trickT = q.trick > 0 ? (1 - q.trick) * 0.62 : 0; r.stunT = q.stun * 1.05; r.frozenT = q.frozen ? 0.3 : 0; r.boostT = q.boost ? 0.3 : 0; r.nitroT = q.nitro ? 0.3 : 0; r.shieldT = q.shield ? 0.3 : 0; r.starT = q.star ? 0.3 : 0; r.gooseT = q.goose ? 0.3 : 0; r.groedT = q.groed ? 0.6 : 0; r.cookies = q.cookies; r.air = Math.max(0, r.y - R.track.groundY(r.s, r.x, r.y)); }
+    if (q) { skift(r, q); const v = q.finished ? 0 : q.speed * 0.12; r.led = r.led === undefined ? v : damp(r.led, v, 3, dt); r.s = q.s + r.led; r.x = q.x; r.y = q.grounded ? Math.max(q.y, R.track.groundY(r.s, q.x, q.y)) : q.y; r.vy = q.vy; r.vx = 0; r.speed = q.speed; r.steer = q.steer; r.grounded = q.grounded; r.duck = q.duck; r.trickT = q.trick > 0 ? (1 - q.trick) * 0.62 : 0; r.stunT = q.stun * STUN; r.frozenT = q.frozen ? 0.3 : 0; r.boostT = q.boost ? 0.3 : 0; r.nitroT = q.nitro ? 0.3 : 0; r.shieldT = q.shield ? 0.3 : 0; r.starT = q.star ? 0.3 : 0; r.gooseT = q.goose ? 0.3 : 0; r.groedT = q.groed ? 0.6 : 0; r.cookies = q.cookies; r.air = Math.max(0, r.y - R.track.groundY(r.s, r.x, r.y)); }
     if (f && !r.finished) { r.finished = true; r.time = f.time; }
   }
   R.netT = R.t; room.sendState(R.pk, room.isHost ? R.pb : undefined);

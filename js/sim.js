@@ -3,13 +3,15 @@ import { OB, ITEMS, entityX, clamp, lerp, rng } from './defs.js';
 
 export const DT = 1 / 60;
 const G = 24, JUMP = 8.9, BASE = 22;
-const NITRO = 2.2, TRICK = 0.62, STUN = 1.05, FROZEN = 1.4;
+const NITRO = 2.2, TRICK = 0.62, FROZEN = 1.4;
+/** Så længe ligger man ned efter et styrt */
+export const STUN = 1.3;
 
 const wid = (e, o, tr) => (e.type === 'snor' ? tr.halfWidth(e.s) * 2 : e.w || o.w); // tøjsnoren går altid helt over vejen
 export function makeRacer(o) {
   return { id: '', name: '', char: 'nisse', sled: 'klassisk', color: '#fff', kind: 'bot', helper: false, skill: 0.5,
     s: 5, x: 0, y: 0, speed: 0, vx: 0, vy: 0, steer: 0, grounded: true, duck: false, duckT: 0, jumpBuf: 0, coyote: 0, air: 0,
-    stunT: 0, frozenT: 0, boostT: 0, nitroT: 0, nitroBuf: 0, itemBuf: 0, tank: 0.4, shieldT: 0, starT: 0, gooseT: 0, groedT: 0, ryst: 0, slipT: 0, invulnT: 0, trickT: 0, tricks: 0, flying: false,
+    stunT: 0, frozenT: 0, boostT: 0, nitroT: 0, nitroBuf: 0, itemBuf: 0, tank: 0.4, shieldT: 0, starT: 0, gooseT: 0, groedT: 0, ryst: 0, slipT: 0, invulnT: 0, trickT: 0, tricks: 0, flying: false, opT: 0,
     item: null, rollT: 0, cookies: 0, finished: false, time: 0, place: 1, ptr: 0, hit: null, fare: -9, gribS: -9, gribT: 0, skubT: 0, retur: null, baalT: 1.5, done: new Map(), hintKind: null,
     ai: { x: 0, next: 0, jump: false, duck: 0, itemAt: 0 }, ...o };
 }
@@ -37,8 +39,8 @@ export class Sim {
 
   stepRacer(r, inp, dt, t) {
     const tr = this.track;
-    if (r.stunT > 0 && r.stunT <= dt && !r.finished) r.boostT = Math.max(r.boostT, 0.7); // et lille puf i ryggen efter et styrt
-    for (const k of ['stunT', 'frozenT', 'boostT', 'nitroT', 'shieldT', 'starT', 'gooseT', 'groedT', 'slipT', 'invulnT', 'skubT', 'gribT', 'baalT', 'jumpBuf', 'coyote', 'duckT']) if (r[k] > 0) r[k] = Math.max(0, r[k] - dt);
+    if ((r.stunT > 0 && r.stunT <= dt) || (r.frozenT > 0 && r.frozenT <= dt)) if (!r.finished) { r.opT = r.helper ? 0.5 : 0.8; this.emit('op', r); } // på benene igen: slæden skal først have fart på
+    for (const k of ['stunT', 'frozenT', 'boostT', 'nitroT', 'shieldT', 'starT', 'gooseT', 'groedT', 'slipT', 'invulnT', 'skubT', 'gribT', 'baalT', 'opT', 'jumpBuf', 'coyote', 'duckT']) if (r[k] > 0) r[k] = Math.max(0, r[k] - dt);
     if (r.rollT > 0) { r.rollT -= dt; if (r.rollT <= 0) { r.rollT = 0; r.item = r.next || this.pickItem(r); r.next = null; } }
     const ctl = this.control(r, inp, t);
     const out = r.stunT > 0 || r.frozenT > 0;
@@ -48,7 +50,7 @@ export class Sim {
     const star = r.starT > 0;
 
     // fart
-    let target = BASE + clamp((tr.slopeAt(r.s) - 0.132) * 60, -2.5, 4.6) + Math.min(r.cookies, 10) * 0.13;
+    let target = BASE + clamp((tr.faldAt(r.s) - 0.13) * 27, -2.5, 10) + Math.min(r.cookies, 10) * 0.13;
     if (r.duck && r.grounded) target += 1.1;
     const behind = clamp((this.leadS - r.s - 12) / 150, 0, 1);
     if (r.kind === 'bot') {
@@ -62,11 +64,11 @@ export class Sim {
       if (tr.skaal) { const c = tr.curvature(r.s), u = Math.abs(c) > 0.004 ? clamp(-Math.sign(c) * r.x / Math.max(1, tr.halfWidth(r.s) - 1), 0, 1) : 0; if (u > 0.25) { target += 6.5 * u * Math.min(1, Math.abs(c) / 0.011); r.medvind = u > 0.55 ? 2 : 0; } }
       const b = r.x < 0 ? tr.boelge(r.s, t) : null; if (b !== null && b > -6.5 && b < 2.5) { r.medvind = 3; target = Math.max(target, 30.5); } }
     if (r.medvind !== (r.medvindF || 0)) { if (r.medvind && t - (r.medvindT ?? -9) > 1.2) this.emit('medvind', r, { slags: r.medvind }); if (r.medvindF) r.medvindT = t; r.medvindF = r.medvind; }
-    target *= this.pace; let k = r.medvind ? 2.6 : 1.1;
+    target *= this.pace; let k = r.medvind ? 2.6 : r.opT > 0 ? 0.85 : 1.1;
     if (r.nitroT > 0) { target += 14 * this.pace; k = 6.5; } else if (r.boostT > 0) { target += 9 * this.pace; k = 4.5; }
     if (star) { target = 36 * this.pace; k = 5; }
-    if (r.stunT > 0) { target = 7; k = 3; }
-    if (r.frozenT > 0) { target = 6; k = 4; }
+    if (r.stunT > 0) { target = r.helper ? 7 : 4; k = 3; }
+    if (r.frozenT > 0) { target = r.helper ? 6 : 4; k = 4; }
     const lp = tr.loop(r.s); if (lp) { target = Math.max(target, 24 * this.pace); k = Math.max(k, 2.4); } if (lp !== (r.loop || null)) { r.loop = lp; if (lp) { r.loopT = t; this.emit('loop', r); } else if (!r.finished && t - (r.loopT ?? t) > 1) { r.boostT = Math.max(r.boostT, 0.8); this.emit('loopud', r); } } // farten holder en oppe hele vejen rundt, også efter et styrt
     if (r.finished) { target = Math.max(0, (tr.length - 22 - r.place * 2.2 - r.s) * 0.9); k = 2.2; }
     r.speed += (target - r.speed) * (1 - Math.exp(-k * dt));
@@ -110,7 +112,8 @@ export class Sim {
     }
 
     // op og ned
-    for (const p of tr.toppe) if (ps < p.s && r.s >= p.s && r.grounded && !out && !r.finished) { this.launch(r, 6.4 + clamp(r.speed, 12, 32) * 0.16, 'bakketop'); r.svaev = true; }
+    for (const p of tr.toppe) if (ps < p.s && r.s >= p.s && r.grounded && !out && !r.finished) { r.svaev = !!tr.course.svaev; this.launch(r, r.svaev ? 6.4 + clamp(r.speed, 12, 32) * 0.16 : 8.4 + clamp(r.speed, 12, 34) * 0.17, 'bakketop'); }
+    for (const p of tr.bumps) if (ps < p.s && r.s >= p.s && r.grounded && !out && !r.finished) { this.launch(r, 3.3 + clamp(r.speed, 12, 34) * 0.115, 'bump'); break; } // vejen falder væk under slæden, og den letter
     // kløften i broen: man bliver altid sendt over, og farten slipper ikke op undervejs
     for (const p of tr.spring) { if (ps < p.s && r.s >= p.s && r.s < p.s + 6 && !r.finished) { r.speed = Math.max(r.speed, 23); r.grounded = true; r.y = Math.max(0, r.y); this.launch(r, Math.max(9.6, G * (p.s1 - p.s + 7) / r.speed / 2), 'kloeft'); } else if (r.s >= p.s && r.s < p.s1 + 1 && !r.finished) { r.speed = Math.max(r.speed, 23); if (r.y < 0.3) { r.y = 0.3; r.vy = Math.max(r.vy, 0); r.grounded = false; } } }
     // en snebold lige ved en: et tryk griber den i stedet for at hoppe, medmindre der også er noget at hoppe over
@@ -192,11 +195,13 @@ export class Sim {
     if (r.invulnT > 0 || r.starT > 0) return;
     if (r.shieldT > 0) { r.shieldT = 0; r.invulnT = 1; this.emit('skjoldvaek', r, { e }); return; }
     const f = r.helper ? 0.6 : 1;
-    r.stunT = STUN * f; r.invulnT = 2.4; r.speed *= r.helper ? 0.55 : 0.35; r.boostT = r.nitroT = 0; r.trickT = 0; r.tricks = 0; this.emit(kind, r, { e });
+    this.tab(r, 4); r.stunT = STUN * f; r.invulnT = 1.6 + STUN * f; r.speed *= r.helper ? 0.55 : 0.35; r.boostT = r.nitroT = 0; r.trickT = 0; r.tricks = 0; this.emit(kind, r, { e });
   }
+  /** Nogle af kagerne ryger af slæden, når man bliver ramt */
+  tab(r, n) { n = Math.min(r.cookies, r.helper ? 1 : n); if (n > 0) { r.cookies -= n; this.emit('tabt', r, { n }); } }
   freeze(r) {
     if (r.starT > 0 || r.invulnT > 0 || r.finished) return; if (r.shieldT > 0) { r.shieldT = 0; r.invulnT = 1; this.emit('skjoldvaek', r); return; }
-    r.frozenT = r.helper ? FROZEN * 0.6 : FROZEN; r.invulnT = 3; r.boostT = r.nitroT = 0; this.emit('fryse', r);
+    r.frozenT = r.helper ? FROZEN * 0.6 : FROZEN; r.invulnT = 3.2; r.boostT = r.nitroT = 0; this.tab(r, 3); this.emit('fryse', r);
   }
 
   // ---- genstande
@@ -274,7 +279,7 @@ export class Sim {
         if (it.s > this.track.length) dead = true;
       } else if (it.kind === 'is') {
         for (const r of this.racers) if (!dead && !r.finished && (r.id !== it.by || t - it.t0 > 1.5) && r.grounded && Math.abs(r.s - it.s) < 1.7 && Math.abs(r.x - it.x) < 1.9 && Math.abs(r.y - it.y) < 0.8) {
-          dead = true; this.hit(r, it, own, (q) => { q.stunT = 0.75; q.slipT = 1.3; q.invulnT = 2; q.speed *= 0.6; q.boostT = q.nitroT = 0; this.emit('glid', q); return 'glid'; }); }
+          dead = true; this.hit(r, it, own, (q) => { q.stunT = q.helper ? 0.7 : 1.1; q.slipT = 1.5; q.invulnT = 2.6; q.speed *= 0.5; this.tab(q, 2); q.boostT = q.nitroT = 0; this.emit('glid', q); return 'glid'; }); }
       } else if (it.kind === 'kugle') { // ruller ligeud i sporet, vokser og vælter alle, den når. Styr udenom, eller hop, mens den er lille
         const tr = this.track, R = it.R = Math.min(2.3, 0.8 + 0.45 * (t - it.t0)); it.s += it.v * dt; const W = tr.halfWidth(it.s) - R, is = tr.island(it.s); it.x = clamp(it.x, -W, W); if (is > 0 && Math.abs(it.x) < is + R) it.x = (it.x < 0 ? -1 : 1) * (is + R);
         it.y = Math.max(tr.groundY(it.s, it.x, it.y), it.y - 9 * dt); const ramte = it.ramte ||= new Set();

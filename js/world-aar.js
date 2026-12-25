@@ -145,6 +145,7 @@ export function baand(root, track, course, anim) {
   if (course.strom) for (let s = 60; s < track.finish - 30; s += 80) strip(s, s + 81.6, (q) => track.strom(q), 2.3, '#ffffff');
   if (track.skaal) { let a = null, sg = 0; for (let s = 30; s < track.finish - 20; s += 2) { const c = track.curvature(s), on = Math.abs(c) > .0085 ? -Math.sign(c) : 0; if (on !== sg) { if (sg && s - a > 24) { const q = sg; strip(a, s, (z) => q * (track.halfWidth(z) - 1.9), 1.7, '#fff27a'); } a = s; sg = on; } } }
   for (const p of track.toppe) strip(p.s - 24, p.s - 1, () => 0, 3.2, '#ff5f9e');
+  for (const p of track.bumps) { const L = p.L * .5; strip(p.s - L * .72, p.s + .5, () => 0, Math.min(5.4, track.halfWidth(p.s) - 2.4), ['blad', 'majs', 'strand', 'eng', 'aa'].includes(course.theme) ? '#ffffff' : '#ffb21f'); } // gule pile op ad hvert bump
   if (out.length) anim.push((time) => { t.offset.y = -(time * 1.6) % 1; }); return { far: out, dispose() { t.dispose(); mats.forEach((m) => m.dispose()); } };
 }
 

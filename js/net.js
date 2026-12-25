@@ -1,4 +1,5 @@
 // Netspil. Kører kun på "presence" (seneste tilstand); hændelser ligger i en rullende log med numre.
+import { pak, udpak } from './stilling.js';
 import { relayChannel } from './relay.js';
 import { okChar, CHARACTERS, SLEDS, ITEMS, PLAYER_COLORS } from './defs.js';
 
@@ -92,7 +93,7 @@ const cleanBots = (list) => (Array.isArray(list) ? list.slice(0, 7).map((b, i) =
   const { name, char, sled, color } = cleanPlayer(b); return { id: 'bot' + i, name, char, sled, color }; }) : []);
 function cleanLobby(l) {
   l = isObj(l) ? l : {};
-  return { course: slug(l.course), cup: !!l.cup, bots: Math.floor(num(l.bots, 0, 7, 3)), level: Math.floor(num(l.level, 0, 2, 0)) };
+  return { course: slug(l.course), cup: !!l.cup, bots: Math.floor(num(l.bots, 0, 7, 3)), level: Math.floor(num(l.level, 0, 2, 0)), stil: pak(udpak(l.stil)) };
 }
 function cleanEvent(ev) {
   if (!isObj(ev)) return null;

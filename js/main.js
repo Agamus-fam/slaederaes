@@ -30,7 +30,7 @@ let pr = Math.min(window.devicePixelRatio || 1, 2);
 const quality = Q.get('q') || ((navigator.deviceMemory || 8) < 4 ? 'low' : 'high');
 const isMulti = () => G.views.length > 2;
 const BOTNAMES = ['Tante Vante', 'Onkel Uld', 'Fru Frost', 'Lille Lakrids', 'Kaptajn Kagle', 'Bedste Boost', 'Snusfornuft'];
-const POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
+import { POINTS, tael, vis, pak, udpak } from './stilling.js';
 
 const G = { mode: 'menu', kind: 'solo', players: [], setupN: 1, face: false, course: null, cup: null, race: null, stage: null, views: [], paused: false,
   net: null, rooms: [], screen: '', lobbySet: null, room: null, tutorial: true, opts: { bots: 3, level: 0 } };
@@ -61,7 +61,7 @@ const ui = createUI(document.getElementById('ui'), {
   onLeave() { glemGaest(); leaveRoom(); if (!WEB && G.kind === 'online' && G.players.length && G.mode === 'menu') online(); else toTitle(); },
   onAar() { G.cup = null; nyStage(); if (G.mode === 'menu') audio.music(menuSang()); },
   onOpts(o) { G.opts = { bots: clamp(o.bots | 0, 0, 7), level: clamp(o.level | 0, 0, 2) }; if (G.room?.isHost) { G.lobbySet = { ...G.lobbySet, ...G.opts }; G.room.setLobby(G.lobbySet); lobbyScreen(); } },
-  onNext: next, onAgain: again,
+  onNext: next, onAgain: again, onNulstil: nulstil,
   onKlip() { const R = G.race; if (R?.klip?.on && performance.now() - R.klipT > 450) klipSlut(R); }, onSeIgen() { const R = G.race; if (R?.klip?.start()) { R.klipT = performance.now(); ui.show('klip', { tekst: R.klip.tekst }); } }, onFoto: () => G.race?.foto2 || null,
   onShort: () => showShort(G.code, brokers()), // kort kode til den der sidder ved siden af
   async onCode(c) { const f = await findShort(c, brokers()); if (!f) return false; if (f === G.code) return true; try { sessionStorage.setItem('slaederaes.direkte', '1'); } catch {} leaveRoom(); try { sessionStorage.setItem('slaederaes.gaest', f); location.reload(); } catch { location.hash = f; } return true; }, // siden henter selv det nye hold
@@ -110,7 +110,7 @@ function killStage() {
 const glemGaest = () => { try { sessionStorage.removeItem('slaederaes.gaest'); } catch {} }; // gået hjem med vilje: næste genindlæsning åbner forsiden
 /** Android: væk med adresselinjen, når løbet går i gang. På iPhone og iPad kræver det hjemmeskærmen */
 function fuld() { if (/Android/.test(navigator.userAgent) && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); }
-function toTitle() { G.figur = false; leaveRoom(); endRace(); G.cup = null; G.paused = false; G.mode = 'menu'; aar.saet(ui.aarstid()); if (G.stage && (G.stage.key !== familyKey() || G.stage.aar !== aar.nu)) killStage(); ensureStage(); input.setViews([]); audio.music(menuSang()); audio.slide(0, 0, false); ui.show('title', { muted: audio.muted, courses: COURSES, kendt: !!store('ovet'), kode: WEB }); }
+function toTitle() { G.figur = false; leaveRoom(); endRace(); G.cup = null; G.paused = false; G.mode = 'menu'; aar.saet(ui.aarstid()); if (G.stage && (G.stage.key !== familyKey() || G.stage.aar !== aar.nu)) killStage(); ensureStage(); input.setViews([]); audio.music(menuSang()); audio.slide(0, 0, false); ui.show('title', { muted: audio.muted, courses: COURSES, kendt: !!store('ovet'), kode: WEB }); setTimeout(() => nyUdgave(), 300); }
 function setup(n) { G.setupN = n; const old = G.players;
   const ps = []; for (let i = 0; i < n; i++) ps.push(old[i] || { name: '', char: CHARACTERS[i].id, sled: SLEDS[i].id, helper: false, color: PLAYER_COLORS[i] });
   ui.show('setup', { players: ps, index: 0, max: n }); }
@@ -416,9 +416,15 @@ function showResults(R) {
   }
   if (!R.counted && R.final) { R.counted = true; try { localStorage.setItem('slaederaes.runs', String((+localStorage.getItem('slaederaes.runs') || 0) + 1)); } catch {} G.tutorial = false; }
   if (R.final) G.sidst = { navn: rows[0].name, mig: rows[0].me };
+  const folk = rows.filter((w) => w.r.kind !== 'bot'); if (R.final && !R.talt && !R.nul && folk.length > 1) { R.talt = true; const h = holdStil(); if (G.room && !G.room.isHost && h && h.n > (G.stil?.n || 0)) G.stil = h; else { const noegle = G.room ? 'net' : folk.map((w) => w.id + w.name + w.char).sort().join('|'); if (G.stilNoegle !== noegle) { G.stilNoegle = noegle; if (!G.room) G.stil = null; } G.stil = tael(G.stil, folk); } if (G.room?.isHost) G.room.setLobby({ stil: pak(G.stil) }); } // stillingen over flere runder
   const final = !G.cup || G.cup.i >= G.cup.L.length - 1; if (G.cup && final && R.final) rows.sort((a, b) => b.total - a.total || a.time - b.time).forEach((w, i) => { w.place = i + 1; });
-  ui.show('results', { rows: rows.map(({ r, ...w }) => w), cup: G.cup ? { race: G.cup.i + 1, of: G.cup.L.length } : null, final, canContinue: !G.room || G.room.isHost, waiting: wait, snemand: R.snow, hold: !!G.room, duel: R.sam.duel(rows), rekord: !!R.record, foto: R.fotoUrl || '', klip: R.klip?.tekst || '' });
+  ui.show('results', { stil: R.talt ? vis(G.stil, (q) => folk.some((w) => w.me && w.id === q.id)) : null, rows: rows.map(({ r, ...w }) => w), cup: G.cup ? { race: G.cup.i + 1, of: G.cup.L.length } : null, final, canContinue: !G.room || G.room.isHost, waiting: wait, snemand: R.snow, hold: !!G.room, duel: R.sam.duel(rows), rekord: !!R.record, foto: R.fotoUrl || '', klip: R.klip?.tekst || '' });
 }
+/** Værtens stilling, som den ligger på holdet */
+const holdStil = () => udpak(G.room?.lobby?.stil);
+/** Den nyeste stilling på et hold. Værten ejer den */
+function hentStil() { const h = holdStil(), r = G.room; if (r && h && (!r.isHost || h.n > (G.stil?.n || 0))) G.stil = h; else if (r && !h && !r.isHost && !G.race) G.stil = null; return G.stil; }
+function nulstil() { G.stil = null; if (G.room?.isHost) G.room.setLobby({ stil: null }); if (G.race) G.race.talt = false, G.race.nul = true; }
 function next() {
   if (G.cup && G.cup.i < G.cup.L.length - 1) { if (G.room) return startOnline(G.cup.i + 1); G.cup.i++; return startLocal(G.cup.L[G.cup.i].id); }
   if (G.room) { endRace(); if (G.room.isHost) G.room.endRace(); lobbyScreen(); return audio.music(menuSang()); }
@@ -451,7 +457,7 @@ function mergeRooms() { const o = G.rooms[0], r = G.room; if (!o || G.choosing |
 const netPlayer = () => { const p = G.players[0]; return { name: p.name, char: p.char, sled: p.sled, color: p.color, helper: !!p.helper, ready: !G.choosing }; };
 function online() { ensureNet(); G.screen = 'online'; const st = G.net.status; if (WEB && (!GUEST || G.vaert) && st !== 'unavailable' && !(G.rooms.length && G.rooms.every((r) => r.count >= r.max))) { const p = G.players[0]; ui.show('lobby', { players: [{ name: p.name, char: p.char, color: p.color, me: true, host: true, ready: true }], isHost: true, courses: COURSES, off: st === 'offline', invite: inviteUrl() }); return webJoin(); } /* invitationen vises straks, mens holdet samles */ ui.show('online', { rooms: WEB ? [] : G.rooms, status: WEB && st === 'ready' ? (G.rooms.length && G.rooms.every((r) => r.count >= r.max) ? 'fuldt' : 'connecting') : st, web: WEB }); if (WEB) webJoin(); }
 function joined(room) {
-  G.room = room; G.lobbySet = { course: room.lobby?.course || (ui.savedCourse() === 'cup' ? pokalen(ui.aarstid())[0].id : ui.savedCourse()), cup: room.lobby?.cup ?? ui.savedCourse() === 'cup', bots: room.isHost ? G.opts.bots : room.lobby?.bots ?? 3, level: room.isHost ? G.opts.level : room.lobby?.level ?? 0 };
+  G.room = room; G.stil = null; G.stilNoegle = 'net'; G.lobbySet = { course: room.lobby?.course || (ui.savedCourse() === 'cup' ? pokalen(ui.aarstid())[0].id : ui.savedCourse()), cup: room.lobby?.cup ?? ui.savedCourse() === 'cup', bots: room.isHost ? G.opts.bots : room.lobby?.bots ?? 3, level: room.isHost ? G.opts.level : room.lobby?.level ?? 0 };
   if (room.isHost) room.setLobby(G.lobbySet); andenFigur();
   room.onChange(() => { if (G.room !== room) return; andenFigur(); if (G.screen === 'lobby') lobbyScreen(); else if (ui.screen === 'inviteret') inviteret(); }); room.onHost(() => { if (G.room === room) { if (G.screen === 'lobby') lobbyScreen(); takeBots(); if (G.race?.results) showResults(G.race); } });
   room.onStart((i) => { if (G.room === room) netStart(i); });
@@ -462,7 +468,7 @@ function joined(room) {
 function andenFigur() { const r = G.room, p = G.players[0], ps = r.players().filter((q) => !q.me); if (r.isHost || ui.family().length || !ps.some((q) => q.host && q.char === p.char)) return; const c = CHARACTERS.find((x) => !ps.some((q) => q.char === x.id)); if (!c) return; Object.assign(p, { name: c.name, char: c.id }); r.setPlayer(netPlayer()); }
 /** Linket er åbnet: hvem inviterer, og ét tryk for at være med */
 function inviteret() { G.screen = 'setup'; const p = G.players[0], h = G.room?.players().find((q) => q.host && !q.me); ui.show('inviteret', { mig: { char: p.char, sled: p.sled, color: p.color }, vaert: h ? { name: h.name, char: h.char } : null }); }
-const lobbyData = () => { const r = G.room, l = r.isHost ? G.lobbySet : { ...G.lobbySet, ...r.lobby }; return { players: r.players(), isHost: r.isHost, course: l.course, cup: l.cup, opts: { bots: l.bots, level: l.level }, aar: COURSES.find((c) => c.id === l.course)?.aar, courses: COURSES, waiting: r.waiting, off: !r.connected, name: r.name, invite: WEB ? inviteUrl() : '', gaest: GUEST && !G.vaert }; };
+const lobbyData = () => { const r = G.room, l = r.isHost ? G.lobbySet : { ...G.lobbySet, ...r.lobby }; return { players: r.players(), isHost: r.isHost, course: l.course, cup: l.cup, opts: { bots: l.bots, level: l.level }, stil: vis(hentStil(), (q) => r.players().some((p) => p.me && p.id === q.id)), aar: COURSES.find((c) => c.id === l.course)?.aar, courses: COURSES, waiting: r.waiting, off: !r.connected, name: r.name, invite: WEB ? inviteUrl() : '', gaest: GUEST && !G.vaert }; };
 function lobbyScreen() { if (G.race) return; G.screen = 'lobby'; G.mode = 'menu'; const d = lobbyData(), for_ = aar.nu; nyStage(COURSES.find((c) => c.id === d.course)?.aar); if (for_ !== aar.nu) audio.music(menuSang()); ui.show('lobby', d); }
 function startOnline(i) {
   const room = G.room; if (!room?.isHost) return; const idx = Math.max(0, i), cup = G.lobbySet.cup, ps = room.players(), seed = ((Math.random() * 1e9) | 0) * 4 + G.lobbySet.level; // farten ligger i de to nederste bit, så alle får den samme
@@ -471,7 +477,7 @@ function startOnline(i) {
   room.start({ seed, course: cup ? L[idx].id : G.lobbySet.course, raceIndex: cup ? idx : -1, bots });
 }
 function netStart(info) {
-  G.screen = 'race'; G.course = COURSES.find((c) => c.id === info.course) || COURSES[0]; G.kind = 'online'; G.info = info;
+  hentStil();  G.screen = 'race'; G.course = COURSES.find((c) => c.id === info.course) || COURSES[0]; G.kind = 'online'; G.info = info;
   if (info.raceIndex >= 0) { if (info.raceIndex === 0 || !G.cup) G.cup = { i: 0, L: pokalen(G.course.aar), pts: new Map() }; G.cup.i = info.raceIndex; } else G.cup = null;
   const list = info.players.map((p) => ({ id: p.id, name: p.name, char: p.char, sled: p.sled, color: p.color, kind: p.me ? 'local' : 'remote', helper: p.me && !!G.players[0].helper, view: 0 }));
   info.bots.forEach((b, i) => list.push({ ...b, kind: 'bot', skill: SKILL(i), seed: i * 77 + (info.seed % 9999) }));
@@ -499,7 +505,7 @@ function netFrame(R, now) {
   }
   R.netT = R.t; room.sendState(R.pk, room.isHost ? R.pb : undefined);
 }
-function leaveRoom() { G.choosing = false; const r = G.room; if (r) { G.room = null; r.leave(); G.cup = null; } G.screen = ''; }
+function leaveRoom() { G.choosing = false; const r = G.room; if (r) { G.room = null; r.leave(); G.cup = null; G.stil = null; G.stilNoegle = ''; } G.screen = ''; }
 //NET-END
 
 // ---------------------------------------------------------------- løkke
@@ -526,4 +532,12 @@ if (Q.has('auto')) { // kun til afprøvning
   window.__start = (c, n = 1, o) => { if (o) G.opts = o; G.players = Array.from({ length: n }, (_, i) => ({ name: 'Test ' + (i + 1), char: CHARACTERS[i].id, sled: SLEDS[i].id, helper: false, color: PLAYER_COLORS[i] })); G.kind = n > 1 ? 'local' : 'solo'; startLocal(c); };
   window.__ove = practice; window.__skip = (sec) => { const R = G.race; if (!R || R.t < 0) return; for (let i = 0; i < sec * 60; i++) R.sim.step(R.inputs, R.own); R.startAt = performance.now() - R.sim.t * 1000; };
 }
+// Er der kommet en ny udgave? Browseren gemmer siden i ti minutter, så her spørges der direkte. Kun på forsiden, og aldrig midt i noget
+const UDGAVE = /[?&]v=(\w+)/.exec(document.querySelector('link[rel=stylesheet]')?.href || '')?.[1]; let set = 0;
+async function nyUdgave() {
+  if (!UDGAVE || document.hidden || performance.now() - set < 45000 && set) return; set = performance.now();
+  try { const v = /style\.css\?v=(\w+)/.exec(await (await fetch(location.pathname, { cache: 'reload' })).text())?.[1]; if (!v || v === UDGAVE || sessionStorage.getItem('slaederaes.udgave') === v) return;
+    if (G.mode === 'menu' && !G.room && !G.race && (ui.screen === 'title' || ui.screen === 'inviteret' && !G.net?.joining)) { sessionStorage.setItem('slaederaes.udgave', v); location.reload(); } else set = 1; } catch {}
+}
+document.addEventListener('visibilitychange', nyUdgave); setTimeout(nyUdgave, 600);
  toTitle(); requestAnimationFrame(frame);

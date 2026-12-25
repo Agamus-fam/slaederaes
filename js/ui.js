@@ -268,6 +268,7 @@ export function createUI(root, handlers = {}) {
         el('div.bund', null, ready ? btn('groen.stor', icon('plus'), 'Start et hold', () => call('onCreateRoom')) : st !== 'connecting' && btn('gul.stor', icon('sammen'), SAME, () => show('local'))));
     },
     lobby() {
+      const stl = (p) => (data.stil ? data.stil.rows.find((q) => q.id === p.id) : null);
       const ps = data.players || [], h = !!data.isHost, cs = data.courses || lastCourses, c = data.cup ? 'cup' : data.course;
       const o = fixOpts(data.opts), navn = c === 'cup' ? 'Pokalen' : (cs.find((x) => x.id === c) || {}).name || '';
       const andre = ps.filter((p) => !p.me), klar = andre.filter((p) => p.ready !== false), vaert = ps.find((p) => p.host), nv = (p) => cleanName(p.name) || 'Den anden', vent = (t) => el('div.vent', null, el('span', null, t));
@@ -279,7 +280,7 @@ export function createUI(root, handlers = {}) {
       }
       const besked = data.off ? 'Ingen forbindelse. Vi prøver igen' : data.waiting ? 'De andre kører nu. Du er med i næste løb' : !andre.length ? 'Din ven er her ikke endnu. Bed om at få spillet åbnet på den anden ' + ENHED : !h ? `${nv(vaert || {})} starter løbet for jer alle` : !klar.length ? 'Din ven er på vej' : '';
       mount('lobby', el('div.top', null, round(icon('tilbage'), 'Forlad holdet', () => leave('onLeave')), sign(h ? 'Holdet' : 'Du er med!'), h && data.invite && andre.length > 0 && btn('gul.inviter', icon('plus'), 'Få flere med', () => kommed(data.invite))),
-        el('div.hold.scroll', null, ps.map((p, i) => el('div.medl' + (p.me ? '.mig' : '') + (p.ready === false ? '.ikke' : ''), { css: { '--pc': okColor(p.color, i) } }, face(p.char), p.host && ic(icon('krone'), 'kr'), el('span', null, p.ready === false && !p.me ? 'På vej…' : cleanName(p.name) || 'Ukendt'),
+        el('div.hold.scroll', null, ps.map((p, i) => el('div.medl' + (p.me ? '.mig' : '') + (p.ready === false ? '.ikke' : ''), { css: { '--pc': okColor(p.color, i) } }, face(p.char), p.host && ic(icon('krone'), 'kr'), el('span', null, p.ready === false && !p.me ? 'På vej…' : cleanName(p.name) || 'Ukendt'), stl(p) && el('small.pt', null, stl(p).nr === 1 && ic(icon('pokal')), `${stl(p).point} point`),
             p.me && el('button.ret', { type: 'button', 'aria-label': 'Skift figur', on: () => { snd('klik'); call('onLobbyEdit'); } }, ic(icon('blyant')))))),
         data.gaest && !andre.length && el('div.enlig', null, btn('gul.stor', icon('plus'), 'Inviter selv', () => call('onInviter'))),
         el('div.bakke', null, el('div.plan', null, [navn, o.bots ? o.bots + ' ekstra' : '', SPEED[o.level][1]].filter(Boolean).join('  ·  ')),
@@ -287,15 +288,16 @@ export function createUI(root, handlers = {}) {
           h && (andre.length || !data.gaest) ? el('div.raekke', null, valgKnap({ course: c, aar: data.aar, opts: o, ekstra: true, onCourse: (id) => call('onLobbyCourse', id) }), besked && (!klar.length && andre.length || data.off) ? vent(besked) : btn('groen.stor', icon('start'), 'Kør!', () => call('onLobbyStart'))) : vent(besked)));
     },
     results() {
+      const st = data.stil && data.stil.rows && data.stil.rows.length > 1 ? data.stil : null;
       const rows = (data.rows || []).slice().sort((a, b) => (a.place || 99) - (b.place || 99)), cup = data.cup, final = !!data.final;
       const me = rows.find((r) => r.me), solo = rows.filter((r) => r.me).length === 1;
       const one = rows.length === 1, head = one && !cup ? (data.rekord === true ? 'Ny bedste tid!' : 'I mål!') : final && cup ? 'Pokalen er kørt!' : solo && me && me.place === 1 ? 'Du kom først hjem!' : solo && me ? `Du blev nummer ${me.place}` : rows[0] ? `${cleanName(rows[0].name)} kom først hjem!` : 'I mål!';
-      const pts = (r) => (r.live === false ? 'På vej hjem' : cup && r.total != null ? `${r.total} point` : fmtTime(r.time));
+      const pts = (r) => (r.live === false ? 'På vej hjem' : cup && r.total != null && (!st || final) ? `${r.total} point` : fmtTime(r.time));
       const pod = [1, 0, 2].map((k) => rows[k] && el('div.pod.p' + (k + 1) + (rows[k].me ? '.mig' : ''), { css: { '--pc': okColor(rows[k].color, k) } }, k === 0 && !one && ic(icon(final && cup ? 'pokal' : 'krone'), 'top1'), face(rows[k].char), el('span.pn', null, cleanName(rows[k].name)), el('div.trin', null, !one && el('b', null, String(k + 1)), el('small', null, pts(rows[k])))));
       const next = data.canContinue && !final, guestWait = !data.waiting && cup && !final && !data.canContinue;
-      mount('results', el('div.top.c', null, sign(head), data.rekord === true && !(one && !cup) && el('div.lob.rek', null, 'Ny bedste tid!'), typeof data.duel === 'string' && data.duel && el('div.lob.duel', null, cleanName(data.duel, 60)), cup && el('div.lob', null, `Bane ${cup.race} af ${cup.of}`), kanApp() && !load().hjemme && !data.waiting && !cup && !data.foto && btn('blaa.fuldk', icon('hjem'), 'Spil i fuld skærm', hjemme)),
+      mount('results', el('div.top.c', null, sign(head), data.rekord === true && !(one && !cup) && el('div.lob.rek', null, 'Ny bedste tid!'), typeof data.duel === 'string' && data.duel && el('div.lob.duel', null, cleanName(data.duel, 60)), cup && el('div.lob', null, `Bane ${cup.race} af ${cup.of}`), kanApp() && !load().hjemme && !data.waiting && !cup && !st && !data.foto && btn('blaa.fuldk', icon('hjem'), 'Spil i fuld skærm', hjemme)),
         el('div.podie' + (one ? '.ene' : ''), null, pod),
-        el('div.bakke' + (data.snemand ? '.medsne' : ''), null, snowman(data.snemand), rows.length > 3 && el('div.liste.scroll', null, rows.slice(3).map((r, i) => el('div.rk' + (r.me ? '.mig' : ''), { css: { '--pc': okColor(r.color, i + 3) } }, el('b', null, String(r.place || i + 4)), face(r.char), el('span', null, cleanName(r.name)), el('small', null, pts(r))))),
+        el('div.bakke' + (data.snemand && !st ? '.medsne' : ''), null, !st && snowman(data.snemand), st ? tavle(st, !data.hold || data.canContinue) : rows.length > 3 && el('div.liste.scroll', null, rows.slice(3).map((r, i) => el('div.rk' + (r.me ? '.mig' : ''), { css: { '--pc': okColor(r.color, i + 3) } }, el('b', null, String(r.place || i + 4)), face(r.char), el('span', null, cleanName(r.name)), el('small', null, pts(r))))),
           data.foto && el('button.polaroid', { type: 'button', 'aria-label': 'Se og send billedet', on: () => { snd('klik'); billede(data.foto, data.klip); } }, el('img', { src: data.foto, alt: '' }), el('span', null, 'Løbets sjoveste øjeblik'), ic(icon('frem'))),
           data.waiting || guestWait ? el('div.raekke', null, round(icon('hjem'), 'Til forsiden', () => call('onMenu')), el('div.vent', null, el('span', null, guestWait ? 'Værten starter næste bane' : 'Venter på de andre'))) :
           el('div.raekke', null, round(icon('hjem'), 'Til forsiden', () => call('onMenu')), next ? btn('groen.stor', icon('frem'), 'Næste bane', () => call('onNext')) : btn('groen.stor', icon('igen'), 'Kør igen', () => call('onAgain')), !next && round(icon('bane'), 'Vælg en anden bane', () => (data.hold ? call('onNext') : ark('Hvilken bane?', 'baner2', baner(), lbane(), (v) => { gemBane(v); call('onStart'); }))))));
@@ -312,6 +314,13 @@ export function createUI(root, handlers = {}) {
     },
     none() { if (layer) layer.remove(); layer = null; },
   };
+  /** Stillingen: hvem fører samlet, når man har kørt flere runder sammen */
+  function tavle(st, kan) {
+    let sikker = false; const nul = kan && st.n > 1 && el('button.nulst', { type: 'button', 'aria-label': 'Start stillingen forfra', on: (e) => { snd('klik'); const k = e.currentTarget; if (!sikker) { sikker = true; k.textContent = 'Sikker?'; return later(() => { sikker = false; k.textContent = 'Nulstil'; }, 3000); } call('onNulstil'); box.classList.add('nul'); later(() => { data.stil = null; if (cur === 'results') screens.results(); }, 350); } }, 'Nulstil');
+    const box = el('div.tavle', null, el('div.tvh', null, ic(icon('pokal')), el('div', null, el('b', null, st.n > 1 ? `Stilling efter ${st.n} runder` : 'Stillingen'), el('small', null, cleanName(st.tekst, 40))), nul),
+      el('div.liste.scroll', null, st.rows.map((r, i) => el('div.rk.tv' + (r.me ? '.mig' : '') + (r.nr === 1 ? '.nr1' : ''), { css: { '--pc': okColor(r.color, i), '--flyt': (r.flyt || 0) * 48 + 'px' } }, el('b', null, String(r.nr)), face(r.char), el('span', null, cleanName(r.name)), r.sejre > 0 && el('em', { 'aria-label': `Vundet ${r.sejre}` }, ic(icon('krone')), String(r.sejre)), el('small.plus', null, r.plads ? `+${r.plus}` : ''), el('strong', null, `${r.point}`, el('small', null, ' point'))))));
+    return box;
+  }
   // Familiens snemand: peberkagerne samles på tværs af løb
   function snowman(o) {
     if (!o || typeof o !== 'object') return null;

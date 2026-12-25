@@ -40,7 +40,8 @@ export function makeKlip(R, { sidst, audio, renderer, tegnIgen }) {
   }
   /** Noget skete. a gjorde det, b blev ramt */
   K.sket = (art, a, b, x) => {
-    if (K.on || !(art in POINT) || !b) return; const t = R.sim.t; a = a || b;
+    if (K.on || !(art in POINT) || !b || T.loop(b.s) || T.loop(b.s + 9)) return; // kameraet i klippet kan ikke stå på hovedet
+    const t = R.sim.t; a = a || b;
     if (art === 'skub') skubbet.set(b.id, { t, a }); if (art === 'crash') { const s = skubbet.get(b.id); if (s && t - s.t < 1.8) { art = 'skubcrash'; a = s.a; } x = TINGNAVN(x); }
     const folk = [a, b].filter((r, i, l) => r.kind !== 'bot' && l.indexOf(r) === i), mig = folk.filter((r) => r.kind === 'local').length; if (!folk.length) return; // kun øjeblikke med en, der spiller
     const p = POINT[art] + mig * 2 + (folk.length > 1 ? 2.5 : 0) + Math.random() * 2 - (sidst.art === art ? 4 : 0) + (b.s > T.finish * 0.7 ? 0.6 : 0);

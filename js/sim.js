@@ -67,6 +67,7 @@ export class Sim {
     if (star) { target = 36 * this.pace; k = 5; }
     if (r.stunT > 0) { target = 7; k = 3; }
     if (r.frozenT > 0) { target = 6; k = 4; }
+    const lp = tr.loop(r.s); if (lp) { target = Math.max(target, 24 * this.pace); k = Math.max(k, 2.4); } if (lp !== (r.loop || null)) { r.loop = lp; if (lp) { r.loopT = t; this.emit('loop', r); } else if (!r.finished && t - (r.loopT ?? t) > 1) { r.boostT = Math.max(r.boostT, 0.8); this.emit('loopud', r); } } // farten holder en oppe hele vejen rundt, også efter et styrt
     if (r.finished) { target = Math.max(0, (tr.length - 22 - r.place * 2.2 - r.s) * 0.9); k = 2.2; }
     r.speed += (target - r.speed) * (1 - Math.exp(-k * dt));
 
@@ -110,6 +111,8 @@ export class Sim {
 
     // op og ned
     for (const p of tr.toppe) if (ps < p.s && r.s >= p.s && r.grounded && !out && !r.finished) { this.launch(r, 6.4 + clamp(r.speed, 12, 32) * 0.16, 'bakketop'); r.svaev = true; }
+    // kløften i broen: man bliver altid sendt over, og farten slipper ikke op undervejs
+    for (const p of tr.spring) { if (ps < p.s && r.s >= p.s && r.s < p.s + 6 && !r.finished) { r.speed = Math.max(r.speed, 23); r.grounded = true; r.y = Math.max(0, r.y); this.launch(r, Math.max(9.6, G * (p.s1 - p.s + 7) / r.speed / 2), 'kloeft'); } else if (r.s >= p.s && r.s < p.s1 + 1 && !r.finished) { r.speed = Math.max(r.speed, 23); if (r.y < 0.3) { r.y = 0.3; r.vy = Math.max(r.vy, 0); r.grounded = false; } } }
     // en snebold lige ved en: et tryk griber den i stedet for at hoppe, medmindre der også er noget at hoppe over
     if (ctl.jump && !out && !r.finished) { if (t - r.gribS < 0.1 && r.hintKind !== 'jump' && !this.hopNu(r, t)) r.gribT = 0.9; else r.jumpBuf = 0.16; }
     if (r.retur && t > r.retur.t) this.kastRetur(r);

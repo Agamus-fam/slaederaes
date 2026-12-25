@@ -20,6 +20,7 @@ const iceTex = (F = PYT[aar.nu] || ['rgba(96,196,240,.86)', 'rgba(240,252,255,.9
 function bend(track, geo, s0) {
   const p = geo.attributes.position, n = geo.attributes.normal, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) { const s = s0 - p.getZ(i); track.toWorld(s, p.getX(i), p.getY(i), v); p.setXYZ(i, v.x, v.y, v.z);
+    if (track.loop(s)) { const a = track.loopVinkel(s), y0 = n.getY(i), z0 = n.getZ(i); n.setY(i, y0 * Math.cos(a) - z0 * Math.sin(a)); n.setZ(i, y0 * Math.sin(a) + z0 * Math.cos(a)); }
     const h = track.heading(s), nx = n.getX(i), nz = n.getZ(i); n.setX(i, Math.cos(h) * nx - Math.sin(h) * nz); n.setZ(i, Math.sin(h) * nx + Math.cos(h) * nz); }
   geo.computeBoundingSphere(); return geo;
 }
@@ -106,7 +107,7 @@ export function createEntities(scene, track, entities, theme = 'by', quality = '
   const shadow = inst(flat(), keep(new THREE.MeshBasicMaterial({ map: rad, color: '#1d3a78', transparent: true, opacity: .42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })), N);
   const halo = inst(new THREE.PlaneGeometry(1, 1), keep(new THREE.MeshBasicMaterial({ map: rad, transparent: true, opacity: theme === 'tivoli' || theme === 'skov' ? .55 : .24, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })), N);
   // --- pr. ting: fast grundstilling ---
-  const o = new THREE.Object3D(), rec = list.map((e) => { const r = { e, mesh: types[e.type] || null, base: new THREE.Vector3(), q: new THREE.Quaternion(), rx: Math.cos(track.heading(e.s)), rz: Math.sin(track.heading(e.s)), gone: 0, mode: 0, ph: (e.id * 1.7) % 6.28 };
+  const o = new THREE.Object3D(), rec = list.map((e) => { const r = { e, mesh: types[e.type] || null, base: new THREE.Vector3(), q: new THREE.Quaternion(), rx: Math.cos(track.heading(e.s)), rz: Math.sin(track.heading(e.s)), gone: 0, mode: 0, ph: (e.id * 1.7) % 6.28, op: track.loop(e.s) ? track.normal(e.s) : null };
     track.place(o, e.s, 0, e.y, true); r.base.copy(o.position); if (track.skaal) { r.base.y -= track.rejs(e.s, 0); if (!e.motion) { o.rotation.z = track.krumning(e.s, e.x); } } r.q.copy(o.quaternion); byId.set(e.id, r); return r; });
   const q2 = new THREE.Quaternion(), qa = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), m4 = new THREE.Matrix4(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
   const skaal = (r, x) => { if (!track.skaal) return; v.y += track.rejs(r.e.s, x); };
@@ -125,8 +126,8 @@ export function createEntities(scene, track, entities, theme = 'by', quality = '
     if (e.type !== 'fartpil' && e.type !== 'is' && e.type !== 'snor' && e.type !== 'rampe') { const g = v.y; v.y += .05; const w = e.type === 'port' || e.type === 'kage' ? 1 : 1.35; sc.set(ob.w * wide * w * k, 1, ob.d * w * k); put(shadow, v, r.q, sc); v.y = g; sc.setScalar(k); }
     if (e.type === 'fartpil') { v.y += .5; sc.set(6, 3.4, 1); halo.setColorAt(halo.count, colors.fartpil); put(halo, v, r.q, sc); return; }
     if (e.type === 'is') { v.y += .05; sc.set(ob.w * wide * 1.06, 1, ob.d * 1.06); put(r.mesh, v, r.q, sc); return; }
-    if (e.type === 'gave') { v.y += 1.12 + Math.sin(t * 2.4 + r.ph) * .16 + lift; q2.setFromAxisAngle(Y, t * 1.6 + r.ph); put(r.mesh, v, q2, sc); sc.set(3.3 * k, 3.3 * k, 1); halo.setColorAt(halo.count, colors.gave); put(halo, v, r.q, sc); return; }
-    if (e.type === 'kage') { v.y += .8 + Math.sin(t * 3 - e.s * .5) * .07 + lift; q2.setFromAxisAngle(Y, t * 2.6 - e.s * .25); put(r.mesh, v, q2, sc); sc.set(1.7 * k, 1.7 * k, 1); halo.setColorAt(halo.count, colors.kage); put(halo, v, r.q, sc); return; }
+    if (e.type === 'gave') { v.y += 1.12 + Math.sin(t * 2.4 + r.ph) * .16 + lift; q2.setFromAxisAngle(Y, t * 1.6 + r.ph); if (r.op) { v.y -= 1.12; v.addScaledVector(r.op, 1.12); } put(r.mesh, v, q2, sc); sc.set(3.3 * k, 3.3 * k, 1); halo.setColorAt(halo.count, colors.gave); put(halo, v, r.q, sc); return; }
+    if (e.type === 'kage') { v.y += .8 + Math.sin(t * 3 - e.s * .5) * .07 + lift; q2.setFromAxisAngle(Y, t * 2.6 - e.s * .25); if (r.op) { v.y -= .8; v.addScaledVector(r.op, .8); } put(r.mesh, v, q2, sc); sc.set(1.7 * k, 1.7 * k, 1); halo.setColorAt(halo.count, colors.kage); put(halo, v, r.q, sc); return; }
     q2.copy(r.q); sc.x *= wide;
     if (e.type === 'kaempebold') { v.y += 1.75 * k; q2.multiply(qa.setFromAxisAngle(Z, -x / 1.75)); }
     else if (e.type === 'gaes') { if (e.motion && e.motion.to < e.motion.from) q2.multiply(qa.setFromAxisAngle(Y, PI)); q2.multiply(qa.setFromAxisAngle(X, Math.sin(t * 9) * .09)); v.y += Math.abs(Math.sin(t * 9)) * .06; }

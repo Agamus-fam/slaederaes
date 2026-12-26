@@ -154,6 +154,9 @@ export function createFx(scene, quality = 'high') {
     fri(p) { pop(16, T.PUF, 0, KAST1, p, 5, 5, 0.8, 0.5, 1.5, 2.4, 7, 2); pop(26, T.BLOED, 0, KLUMP, p, 8, 8, 0.9, 0.3, 0.14, 0.8, 15); },
     sne(p, c) { pop(16, T.PUF, 0, c || HVID, p, 5, 4.5, 0.75, 0.35, 1.3, 2.6, 7, 2); pop(14, T.BLOED, 0, KLUMP, p, 6, 7, 0.8, 0.16, 0.08, 1, 14); },
     stoed(p) { pop(9, T.PUF, 0, HVID, p, 4, 3.5, 0.6, 0.35, 1.1, 2.6, 6, 2); pop(12, T.BLOED, 0, KLUMP, p, 5, 6, 0.7, 0.16, 0.08, 1, 14); pop(5, T.GNIST, 1, GULD, p, 4, 5, 0.5, 0.6, 0.2, 2, 3, 3, 0.8); },
+    hop(p) { P(T.RING, 0, HVID, p.x, p.y + 0.15, p.z, 0, 0, 0, 0.45, 1, 6.5, 1, 0); P(T.RING, 1, GULD, p.x, p.y + 0.3, p.z, 0, 0, 0, 0.35, 0.6, 4.2, 1, 0); pop(26, T.PUF, 0, HVID, p, 7, 3.5, 0.7, 0.5, 1.6, 2.6, 6, 2); pop(12, T.BLOED, 0, KLUMP, p, 6, 8, 0.8, 0.2, 0.1, 1, 14); },
+    duk(p) { P(T.RING, 0, HIMMEL, p.x, p.y + 0.3, p.z, 0, 0, 0, 0.35, 0.8, 5, 1, 0); pop(18, T.PUF, 0, HVID, p, 9, 1, 0.55, 0.4, 1.2, 2.8, 3, 1); },
+    vind(p, d) { for (const m of [-1, 1]) { const w = m * U(1.2, 2.3), f = U(-0.5, 3), v = U(17, 21); P(T.STRIBE, 0, Math.random() < .5 ? HVID : ISB, p.x - d.z * w + d.x * f, p.y + U(0.3, 1.5), p.z + d.x * w + d.z * f, d.x * v, 0, d.z * v, 0.45, 2.4, 1.2, 0.2, 0); } }, // fartstriber på begge sider, mens man dukker sig
     crash(p, c) { pop(18, T.PUF, 0, HVID, p, 6, 5, 0.85, 0.5, 1.7, 2.4, 6, 2); pop(18, T.BLOED, 0, KLUMP, p, 7, 8, 0.9, 0.2, 0.1, 0.9, 15); pop(9, T.GNIST, 0, c || GULD, p, 5, 6, 1.0, 0.65, 0.4, 2.2, 2, 5, 1); P(T.RING, 0, HIMMEL, p.x, p.y + 0.8, p.z, 0, 0, 0, 0.35, 0.6, 4.2, 1, 0); },
     gave(p, c) { P(T.BLOED, 1, c || GULD, p.x, p.y + 1, p.z, 0, 0, 0, 0.35, 1.5, 4.5, 1, 0); P(T.RING, 1, c || GULD, p.x, p.y + 1, p.z, 0, 0, 0, 0.45, 0.8, 4.6, 1, 0);
       pop(16, T.BAAND, 0, FEST, p, 6, 9, 1.3, 0.5, 0.45, 1.8, 7, 7, 0.8); pop(14, T.KONFETTI, 0, FEST, p, 7, 8, 1.2, 0.24, 0.22, 1.8, 7, 6, 0.8); pop(10, T.GNIST, 1, GULD, p, 5, 6, 0.9, 0.7, 0.2, 2, 1, 3, 1); },
@@ -205,7 +208,7 @@ export function createFx(scene, quality = 'high') {
       if (o.star) { s.h += dt * 48 * Q; while (s.h >= 1) { s.h--; const a = Math.random() * 6.283, r = U(0.6, 1.2), c = REGN[((now * 14 | 0) + (Math.random() * 5 | 0)) % 24];
         P(Math.random() < 0.55 ? T.GNIST : T.BLOED, 1, c, pos.x + rx * Math.cos(a) * r - dx * 0.4, pos.y + 0.8 + Math.sin(a) * r * 0.7, pos.z + rz * Math.cos(a) * r - dz * 0.4, dx * sp * 0.5 + R(0.8), U(-0.3, 1.4), dz * sp * 0.5 + R(0.8), U(0.45, 0.9), 0.95, 0.25, 1.5, 0, R(4)); } }
     },
-    burst(kind, pos, color) { const f = BURST[kind]; if (f && near(pos, 90)) f(pos, col(color)); },
+    burst(kind, pos, color) { const f = BURST[kind]; if (f && near(pos, 90)) f(pos, color?.isVector3 ? color : col(color)); },
     dispose() { scene.remove(parts, snow); pg.dispose(); sg.dispose(); pm.dispose(); sm.dispose(); map.dispose(); ids.clear(); },
   };
 }

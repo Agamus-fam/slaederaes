@@ -204,14 +204,14 @@ function onSim(kind, r, d) {
   const near = !R.klip?.on && (loc || R.locals.some((l) => Math.abs(l.s - r.s) < 28)), vol = loc ? 1 : 0.35, p = R.track.toWorld(r.s, r.x, r.y + 0.6, tmp);
   const S = (n) => near && audio.sfx(n, { vol, pan: 0 }), B = (k, c) => near && R.fx.burst(k, p, c);
   switch (kind) {
-    case 'hop': S('hop'); B('sne'); break;
+    case 'hop': S('hop'); B('hop'); if (loc) navigator.vibrate?.(18); break;
     case 'husind': S('hus'); B('sne'); break;
     case 'husud': S('hop'); B('sne'); if (loc) B('stjerner'); break;
     case 'skub': { const o = R.views.get(d.o.id), q = d.o; if (!o) break; v.skub = -d.d * 0.6; o.skub = d.d * 2; if (near || q.kind === 'local') { audio.sfx('skub', { vol: loc || q.kind === 'local' ? 1 : 0.35 }); R.tm.vis('skub', o.v.group); R.fx.burst('stoed', R.track.toWorld((r.s + q.s) / 2 + 1, (r.x + q.x) / 2, q.y + 0.5, tmp)); } if (loc) { shake(r, 0.15); ui.message(r.view, 'Du skubbede ' + q.name + '!', 'godt', { char: q.char }); } if (q.kind === 'local') { shake(q, 0.35); if (!loc) ui.message(q.view, r.name + ' skubbede dig!', 'av', { char: r.char }); }
       if (G.room && d.fjern && R.own(r)) G.room.event({ k: 'skub', by: r.id, to: q.id, d: d.d }); break; }
     case 'stoed': { const o = R.views.get(d.o.id), me = [r, d.o].find((q) => q.kind === 'local'); if (!o || !me) break; v.skub = -d.d; o.skub = d.d; audio.sfx('stoed'); R.fx.burst('stoed', R.track.toWorld((r.s + d.o.s) / 2 + 2, (r.x + d.o.x) / 2, Math.max(r.y, d.o.y) + 0.4, tmp)); for (const q of [r, d.o]) if (q.kind === 'local') shake(q, 0.14); break; }
     case 'land': S('land'); if (d.hard) { B('land'); if (loc) shake(r, 0.22); } break;
-    case 'duk': if (loc) S('duk'); break;
+    case 'duk': S('duk'); B('duk'); if (loc) navigator.vibrate?.(12); break;
     case 'trick': S('trick'); B('stjerner'); if (loc) ui.message(r.view, 'Trick!', 'godt'); break;
     case 'boost': S('boost'); B('boost'); break;
     case 'fart': S('boost'); B('boost'); break;
@@ -288,7 +288,8 @@ const LK = { B: 14.5, U: 5.8, F: 16, S: 6.5 }, lkUp = new THREE.Vector3();
 const loopGrad = (T, s) => { let m = 0; for (const l of T.loops) m = Math.max(m, Math.min(smooth(clamp((s - l.s0 + 16) / 26, 0, 1)), 1 - smooth(clamp((s - l.s1 - 2) / 24, 0, 1)))); return m; };
 function camera(R, i, dt) {
   const r = R.locals[i], c = R.cams[i], u = c.userData, v = G.views[i].rect, asp = (innerWidth * v.w) / (innerHeight * v.h), tall = clamp((1.1 - asp) / 0.65, 0, 1), wide = clamp((asp - 1.6) / 2, 0, 1);
-  const T = R.track; u.x = damp(u.x, r.dx * (u.f ?? 0.6), 20, dt); u.y = damp(u.y, r.dy, r.dy < u.y ? 7 : 5, dt); u.boost = damp(u.boost || 0, r.boostT > 0 || r.starT > 0 || r.nitroT > 0 ? 1 : 0, 4, dt); u.nitro = damp(u.nitro || 0, r.nitroT > 0 ? 1 : 0, r.nitroT > 0 ? 7 : 2.5, dt);
+  const T = R.track; u.x = damp(u.x, r.dx * (u.f ?? 0.6), 20, dt); { const y = !r.grounded && !r.flying ? r.dy - r.air * 0.85 : r.dy; u.y = damp(u.y, y, y < u.y ? 7 : 5, dt); } u.duk = damp(u.duk || 0, r.duck && r.grounded && !reduced ? 1 : 0, 9, dt); // et hop ses mod vejen, så kameraet bliver nede. Dukker man sig, går det lidt med ned
+  u.boost = damp(u.boost || 0, r.boostT > 0 || r.starT > 0 || r.nitroT > 0 ? 1 : 0, 4, dt); u.nitro = damp(u.nitro || 0, r.nitroT > 0 ? 1 : 0, r.nitroT > 0 ? 7 : 2.5, dt);
   const intro = R.t < 0 ? clamp(-R.t / 3.6, 0, 1) : 0, maal = 1 - (R.tempo ?? 1), back = 14.2 + tall * 2.3 - wide * 0.4 + u.boost * 0.9 - u.nitro * 2.6 + intro * 4 - maal * 4, up = 8.4 + tall * 1.9 - wide * 0.3 + intro * 2 - maal * 2.6 - (u.loft = R.t < 0 ? 0 : damp(u.loft || 0, loft(R, r.ds - back), 4, dt)); // langt nok ude til, at dem lige bag en også er med i billedet
   if (r.finished) { // hjemme: følg slæden ind, og kreds så roligt om bålet, hvor alle samles
     const F = R.world.home.fire, g = R.views.get(r.id).v.group.position; u.orbit = Math.min(u.orbit + dt, 40); const dril = !!R.sim.baalMaal(r); if (u.orbit > (dril ? 0.7 : 1.1)) u.hj = Math.min(1, (u.hj || 0) + dt / (dril ? 1.7 : 2.8)); const e = u.hj || 0, k = e * e * (3 - 2 * e), a = (0.34 - tall * 0.3) * k + Math.sin(u.orbit * 0.25) * 0.1 * k + Math.PI * (u.vend = damp(u.vend || 0, e > 0.93 && dril ? 1 : 0, 2.6, dt)), h = T.heading(F.s), d = 11.5 + tall * 4.5;
@@ -296,7 +297,7 @@ function camera(R, i, dt) {
     const mig = R.world.home.seats[R.views.get(r.id).seat % R.world.home.seats.length], mx = mig ? lerp(F.x, mig.x, 0.35 + tall * 0.25) : F.x; T.toWorld(F.s, mx, 0, tmp); u.to.set(tmp.x - Math.sin(h - a) * d, tmp.y + 5 + tall * 1.4, tmp.z + Math.cos(h - a) * d); tmp.y += 1.1; u.see.copy(g).add(u.at0); tmp.lerpVectors(u.see, tmp.clone(), k); u.see.copy(g).add(u.off); c.position.lerpVectors(u.see, u.to, k); }
   else { // hvor vejen deler sig, bliver kameraet på ens egen side, også til det selv er forbi øen
     const oe = Math.max(T.island(r.ds - back), T.island(r.ds - back + 5), T.island(r.ds)); if (T.island(r.ds) > 0 || !oe) u.side = r.dx < 0 ? -1 : 1; u.kx = damp(u.kx || 0, r.husInd ? r.dx * 0.8 - u.x : oe > 0 ? u.side * Math.max(u.side * u.x, oe + 0.8) - u.x : 0, 4.5, dt); const cx = u.x + u.kx;
-    const g = u.lp = loopGrad(T, r.ds), cs = r.ds - lerp(back, LK.B + tall * 1.5, g), h = lerp(up, LK.U + tall, g);
+    const g = u.lp = loopGrad(T, r.ds), cs = r.ds - lerp(back, LK.B + tall * 1.5, g), h = lerp(up - u.duk * 1.3, LK.U + tall, g);
     const sp = r.ds + lerp(7, LK.S, g); T.toWorld(cs, cx, u.y + h - T.bumpAt(cs), c.position); T.toWorld(sp, cx, u.y * 0.8 + 0.4 + tall * 0.3 - T.bumpAt(sp), tmp); // kameraet glider jævnt hen over bump, så det er slæden, man ser hoppe
    
     const v = T.loopVinkel(lerp(cs, r.ds, 0.6)), th = T.heading(r.ds); lkUp.set(-Math.sin(th) * Math.sin(v), Math.cos(v), Math.cos(th) * Math.sin(v));
@@ -351,13 +352,13 @@ function raceFrame(dt, now) {
   for (const r of sim.racers) {
     const o = R.views.get(r.id), s = o.st, rs = r.ds;
     R.track.place(o.v.group, rs, r.dx, r.dy); if (r.finished) hjem(R, r, o, sd);
-    if (r.air > 0.3 && !R.track.loop(rs)) o.v.group.rotation.x *= 0.5; o.v.group.rotateY(-r.steer * 0.16);
-    s.speed = r.speed; s.steer = r.steer; s.y = r.y; s.air = r.air; s.vy = r.vy; s.grounded = r.grounded; s.duck = r.duck; s.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; s.stun = clamp(r.stunT / STUN, 0, 1);
+    s.hael = 0; if (r.air > 0.3 && !R.track.loop(rs)) { s.hael = o.v.group.rotation.x *= 0.5; } o.v.group.rotateY(-r.steer * 0.16);
+    s.speed = r.speed; s.steer = r.steer; s.y = r.y; s.air = r.air; s.vy = r.vy; s.grounded = r.grounded; s.hopper = !r.grounded && !r.flying && r.stunT <= 0; s.duck = r.duck; s.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; s.stun = clamp(r.stunT / STUN, 0, 1);
     o.kast = Math.max(0, (o.kast || 0) - sd / 0.6); s.kast = o.kast; o.skub = damp(o.skub || 0, 0, 5, sd); s.skub = o.skub; s.frozen = r.frozenT > 0; s.nitro = r.nitroT > 0; s.boost = r.boostT > 0 || s.nitro; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished && o.k > 0.7 ? (r.place <= 3 ? 1 : 0) : 0; if (r.finished) { s.speed = r.speed * (1 - (o.k || 0)) ** 2; s.steer = 0; }
     if (o.is && !s.frozen) { const p = tmp.copy(o.v.group.position); p.y += 0.7; R.fx.burst('fri', p); } o.is = s.frozen; // sneen ryger af, når man er fri igen
     o.skaerm?.update(sd, !r.grounded && R.track.toppe.some((p) => r.s > p.s && r.s < p.s + 70) && r.air > 0.6, t);
     o.v.update(sd, s);
-    o.pos.copy(o.v.group.position); R.track.retning(rs, o.dir); s.grounded = r.grounded; R.fx.trail(r.id, o.pos, o.dir, s);
+    o.pos.copy(o.v.group.position); R.track.retning(rs, o.dir); if (r.duck && r.grounded && sd && (o.vind = (o.vind || 0) + sd) > 0.035) { o.vind = 0; R.fx.burst('vind', o.pos, o.dir); } s.grounded = r.grounded; R.fx.trail(r.id, o.pos, o.dir, s);
   }
   if (R.klip && sd && t > 0 && !R.results) R.klip.optag(sim.t);
   for (let i = 0; i < R.cams.length; i++) camera(R, i, Math.max(sd, 0.0001));

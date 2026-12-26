@@ -16,7 +16,7 @@ export function makeRacer(o) {
     ai: { x: 0, next: 0, jump: false, duck: 0, itemAt: 0 }, ...o };
 }
 
-const PACE = [1.0, 1.02, 1.04]; // computernes egen fart ved rolig, frisk og vild
+const PACE = [0.97, 0.99, 1.005]; // computernes egen fart ved rolig, frisk og vild
 export class Sim {
   /** emit(kind, racer, data): hændelser til lyd, effekter og netværk */
   constructor(track, entities, seed, emit, level = 1) {
@@ -39,7 +39,7 @@ export class Sim {
 
   stepRacer(r, inp, dt, t) {
     const tr = this.track;
-    if ((r.stunT > 0 && r.stunT <= dt) || (r.frozenT > 0 && r.frozenT <= dt)) if (!r.finished) { r.opT = r.helper ? 0.5 : 0.8; this.emit('op', r); } // på benene igen: slæden skal først have fart på
+    if ((r.stunT > 0 && r.stunT <= dt) || (r.frozenT > 0 && r.frozenT <= dt)) if (!r.finished) { r.opT = r.helper ? 1.1 : 3.4; this.emit('op', r); } // på benene igen: slæden skal først have fart på
     for (const k of ['stunT', 'frozenT', 'boostT', 'nitroT', 'shieldT', 'starT', 'gooseT', 'groedT', 'slipT', 'invulnT', 'skubT', 'gribT', 'baalT', 'opT', 'jumpBuf', 'coyote', 'duckT']) if (r[k] > 0) r[k] = Math.max(0, r[k] - dt);
     if (r.rollT > 0) { r.rollT -= dt; if (r.rollT <= 0) { r.rollT = 0; r.item = r.next || this.pickItem(r); r.next = null; } }
     const ctl = this.control(r, inp, t);
@@ -55,7 +55,7 @@ export class Sim {
     const behind = clamp((this.leadS - r.s - 12) / 150, 0, 1);
     if (r.kind === 'bot') {
       target *= 0.93 + r.skill * 0.05; target *= this.pack(r, t);
-    } else target *= 1 + behind * (r.helper ? 0.12 : 0.07);
+    } else target *= 1 + behind * (r.helper ? 0.12 : 0.03);
     if (this.slip(r)) target += 1.2; if (r.husInd) target += 0.8; // glat trægulv: huset er en genvej
     if (r.gooseT > 0) target *= r.helper ? 0.86 : 0.78;
     if (r.groedT > 0) { target *= r.helper ? 0.84 : 0.74; const v = Math.abs(r.vx) > 2.4 ? Math.sign(r.vx) : 0; if (v && v !== r.ryst) { if (r.ryst) r.groedT = Math.max(0.01, r.groedT - 0.9); r.ryst = v; } } // sving fra side til side, så ryger grøden af
@@ -64,7 +64,7 @@ export class Sim {
       if (tr.skaal) { const c = tr.curvature(r.s), u = Math.abs(c) > 0.004 ? clamp(-Math.sign(c) * r.x / Math.max(1, tr.halfWidth(r.s) - 1), 0, 1) : 0; if (u > 0.25) { target += 6.5 * u * Math.min(1, Math.abs(c) / 0.011); r.medvind = u > 0.55 ? 2 : 0; } }
       const b = r.x < 0 ? tr.boelge(r.s, t) : null; if (b !== null && b > -6.5 && b < 2.5) { r.medvind = 3; target = Math.max(target, 30.5); } }
     if (r.medvind !== (r.medvindF || 0)) { if (r.medvind && t - (r.medvindT ?? -9) > 1.2) this.emit('medvind', r, { slags: r.medvind }); if (r.medvindF) r.medvindT = t; r.medvindF = r.medvind; }
-    target *= this.pace; let k = r.medvind ? 2.6 : r.opT > 0 ? 0.85 : tr.faldAt(r.s) > 0.35 ? 1.9 : 1.1;
+    target *= this.pace; let k = r.medvind ? 2.6 : r.opT > 0 ? (r.helper ? 0.6 : 0.34) : tr.faldAt(r.s) > 0.35 ? 1.9 : 1.1;
     if (r.nitroT > 0) { target += 14 * this.pace; k = 6.5; } else if (r.boostT > 0) { target += 9 * this.pace; k = 4.5; }
     if (star) { target = 36 * this.pace; k = 5; }
     if (r.stunT > 0) { target = r.helper ? 7 : 4; k = 3; }
@@ -89,7 +89,7 @@ export class Sim {
     if (r.hit) { const e = r.hit, o = OB[e.type], half = wid(e, o, tr) / 2 + 0.8, ex = entityX(e, t), front = e.s - o.d / 2 - 0.7;
       if (r.starT > 0 || r.finished || Math.abs(r.x - ex) >= half || r.s > e.s + o.d / 2 + 0.6) r.hit = null; else {
         const L = ex - half, Rr = ex + half, is = tr.island(e.s), ok = (x) => Math.abs(x) <= W && (is <= 0 || Math.abs(x) > is + 0.95), l = ok(L), h = ok(Rr), to = l && (!h || r.x < ex) ? L - 0.05 : h ? Rr + 0.05 : r.x < ex ? L : Rr;
-        if (ps <= front + 1.2) { r.s = Math.min(r.s, Math.max(front, ps - 6 * dt)); r.speed = Math.min(r.speed, 5); } r.x += clamp(to - r.x, -7.5 * dt, 7.5 * dt); r.vx = 0; } }
+        if (ps <= front + 1.2) { r.s = Math.min(r.s, Math.max(front, ps - 6 * dt)); r.speed = Math.min(r.speed, 5); } r.opT = Math.max(r.opT, r.helper ? 0.8 : 2.2); const sk = r.helper ? 7 : r.stunT > 0 ? 0 : 3.6; r.x += clamp(to - r.x, -sk * dt, sk * dt); r.vx = 0; } }
 
     // øen i en vejgaffel: man glider blødt ned langs siden, aldrig et styrt
     const isl = tr.island(r.s);
@@ -155,10 +155,10 @@ export class Sim {
     const B = this.racers.filter((o) => o.kind === 'bot'), i = B.indexOf(r), d = r.s - h.s; // d: hvor langt computeren er foran mennesket
     const form = Math.sin(t * (0.16 + (q % 5) * 0.025) + i * 2.1 + (q % 7)) * 0.03; // gode og dårlige stræk, så der byttes plads
     const fart = PACE[this.level] + [0, -0.018, -0.008, -0.03, -0.014, -0.036, -0.024][i % 7] + (r.skill - 0.5) * 0.02 - (h.helper ? 0.055 : 0) + form;
-    const vent = clamp((d - (h.helper ? 2 : 10) - (i % 3) * 4) / 110, 0, h.helper ? 0.25 : 0.16); // for langt foran: vent lidt på den bagved
-    const hent = clamp((-d - (B.length > 1 ? 24 : 15) - (i % 4) * 5) / 150, 0, 0.13); // en føring er til at mærke, men de slipper ikke helt
+    const vent = clamp((d - (h.helper ? 2 : 38) - (i % 3) * 8) / 160, 0, h.helper ? 0.25 : 0.1); // for langt foran: vent lidt på den bagved
+    const hent = clamp((-d - (B.length > 1 ? 42 : 34) - (i % 4) * 9) / 200, 0, 0.09); // en føring er til at mærke, men de slipper ikke helt
     // på skift sætter én af dem et angreb ind på den, der fører: føringen skal forsvares, men aldrig mod alle på én gang
-    const angreb = t > 14 && t % 21 < 9 && Math.floor(t / 21) % B.length === i && d < 2 ? clamp((4 - d) / 200, 0, 0.12) : 0;
+    const angreb = t > 14 && t % 21 < 9 && Math.floor(t / 21) % B.length === i && d < 2 ? clamp((4 - d) / 260, 0, 0.075) : 0;
     return fart - vent + Math.max(hent, angreb);
   }
   first(s) { let a = 0, b = this.ents.length; while (a < b) { const m = (a + b) >> 1; if (this.ents[m].s < s) a = m + 1; else b = m; } return a; }
@@ -183,7 +183,7 @@ export class Sim {
         case 'bounce': this.launch(r, e.type === 'hvirvel' ? 15 : 17.5, 'trampolin'); break;
         case 'blade': this.fyld(r, 0.05); this.emit('blade', r, { e }); if (e.skjul === 'gave') { if (!r.item && r.rollT <= 0) r.rollT = 0.9; else this.fyld(r, 0.2); this.emit('gave', r, { e }); } else if (e.skjul === 'fart') { r.boostT = Math.max(r.boostT, 1.15); this.emit('fart', r); } else { r.cookies += 2; this.fyld(r, 0.07); this.emit('kage', r, { e }); } break;
         case 'slip': if (r.starT <= 0) { r.slipT = 1; this.emit('glid', r); } break;
-        case 'smash': this.emit('smash', r, { e }); if (r.starT <= 0 && r.shieldT <= 0) { r.speed *= 0.62; r.invulnT = 0.5; } break;
+        case 'smash': this.emit('smash', r, { e }); if (r.starT <= 0 && r.shieldT <= 0) { r.speed *= 0.5; r.opT = Math.max(r.opT, r.helper ? 0.3 : 0.9); r.invulnT = 0.7; } break;
         case 'crash':
           if (r.starT > 0) { this.emit('smash', r, { e }); break; }
           if (r.invulnT <= 0 && r.shieldT <= 0) { if (o.avoid === 'side') r.hit = e; else if (o.avoid === 'jump' && r.grounded) { r.vy = 5.5; r.grounded = false; } } this.crash(r, 'crash', e); break;

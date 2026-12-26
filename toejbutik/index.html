@@ -1082,6 +1082,8 @@ function animate(p,dt){
  p.reach=Math.max(0,p.reach-dt*(p.at&&p.at[1]<.62?.95:1.25));if(p.reach>0&&p.at)W.rd+=(Math.hypot(p.at[0]-P.x,p.at[2]-P.z)-W.rd)*ea(9);const r=sm(0,.4,p.reach)*sm(0,.4,1-p.reach),rk=p.reach>.3&&p.at?cl((.86*W.ht/1.7-p.at[1])/.62,0,1):0;
  W.dk+=cl(Math.max(rk,p.duk||0)-W.dk,-dt*2.2,dt*2.6);W.kn+=cl((p.kn?1:0)-W.kn,-dt*1.1,dt*1.1);
  if(W.dk>.001)mix(A,KLIP.hug,sm(0,1,W.dk)*(KLIP.hug.n-1),sm(0,.25,W.dk));if(W.kn>.001)mix(A,KLIP.kn,sm(0,1,W.kn)*(KLIP.kn.n-1),sm(0,.3,W.kn));
+ /* Sidde: hofter og knæ bøjes, og ryggen læner sig lidt tilbage. I liggestolen ligger man næsten ned */
+ W.si=cl((W.si||0)+((p.sidT?1:0)-(W.si||0)>0?dt*1.15:-dt*1.3),0,1);if(p.sidT)W.sl=p.sidT;if(W.si>.001){const e=sm(0,1,W.si),q=W.sl===2,s=(k,x)=>{const l=A[k]*Math.sin(x/2)+A[k+3]*Math.cos(x/2)<0?-e:e,g=1-e;A[k]=A[k]*g+Math.sin(x/2)*l;A[k+1]*=g;A[k+2]*=g;A[k+3]=A[k+3]*g+Math.cos(x/2)*l;const n=1/Math.hypot(A[k],A[k+1],A[k+2],A[k+3]);A[k]*=n;A[k+1]*=n;A[k+2]*=n;A[k+3]*=n};s(0,q?-.95:-.16);A[68]*=1-e;A[70]*=1-e;for(const l of LL){const i=p.B.indexOf(l.hip)*4;s(i,q?-.12:-1.33);s(p.B.indexOf(l.knee)*4,q?.12:1.42);s(p.B.indexOf(l.foot)*4,q?.35:.06)}}
  for(let k=0;k<17;k++)B[k].quaternion.set(A[k*4],A[k*4+1],A[k*4+2],A[k*4+3]);
  const L0=LL[0].L,up=1-Math.max(W.dk,W.kn);B[0].position.set(p.pel.x+A[68]*L0,p.pel.y,p.pel.z+A[70]*L0);
  /* Overkroppen læner sig i fart, stop og sving */
@@ -1100,6 +1102,7 @@ function animate(p,dt){
  const hand=p.hand||[-.16,1.05,.3],lf=p.body.position.y,ht=p.wk.ht;
  for(const X of p.arm){const R=X.side<0;let t=null;X.out=.45;X.flat=0;const o=R?p.hR:p.hL;
   if(o)t=aT.set(o[0],o[1],o[2]);
+  else if(W.si>.3&&!p.mode&&!(r>0&&p.at))t=W.sl===2?aT.set(X.side*.2,p.pel.y+.1,.12):aT.set(X.side*.12,p.pel.y+.075,.3);
   else if(p.boxAt||p.mode==='box'){const b=p.boxAt,y0=b?b.rotation.y:0,n9=Math.round(y0/(Math.PI/2)),y=y0-n9*Math.PI/2,a=X.side*(n9&1?.262:CRX+.012);t=aT.set(a*Math.cos(y)+(b?b.position.x:0),(b?b.position.y:.92)+.06,-a*Math.sin(y)+(b?b.position.z:.44)-.03);X.out=1.1}
   else if(p.mode==='klap'){const k=.5+.5*Math.sin(W.idle*(13+(p.look||0)*2));t=aT.set(X.side*(.015+.12*k),ht*.7,.33);X.out=.9}
   else if(W.ge==='hofte'&&m<.4){t=aT.set(X.side*.2,ht*.585,.02);X.out=2.2}
@@ -1357,7 +1360,7 @@ const FX=[
  {id:'s2',t:'shelf',x:-7.65,z:-.7,r:Math.PI/2,price:1500,name:'Skohylde ved væggen'},{id:'r3',t:'rack',x:-3.5,z:-.6,r:0,price:1800,name:'Tøjstativ i midten til venstre'},
  {id:'r4',t:'rack',x:3.9,z:-.1,r:0,price:2200,name:'Tøjstativ i midten til højre'},{id:'b1',t:'lux',x:-3.6,z:-5.7,r:0,price:3500,name:'Taskevæg med lys'},{id:'s3',t:'shelf',x:-6.2,z:-5.65,r:0,price:3000,name:'Skohylde ved bagvæggen'},{id:'r5',t:'rack',x:-4.4,z:-3.1,r:0,price:4000,name:'Tøjstativ ved lageret'}];
 const TYPE={rack:'Tøjstativ med skobræt',shelf:'Skohylde',show:'Udstillingsbord',lux:'Taskevæg',mann:'Mannequin',sofa:'Sofa',plant:'Plante'};
-const CAT=[['rack',600,'Plads til 7 stykker tøj og 4 par sko eller tasker'],['shelf',500,'16 pladser til sko eller tasker'],['show',400,'6 pladser til det, du vil vise frem'],['lux',1500,'12 pladser til dine fineste tasker og sko'],['mann',300,'Pynt med fint tøj på'],['sofa',400,'Pynt, så butikken føles hyggelig'],['plant',100,'Pynt med grønne blade']];
+const CAT=[['rack',600,'Plads til 7 stykker tøj og 4 par sko eller tasker'],['shelf',500,'16 pladser til sko eller tasker'],['show',400,'6 pladser til det, du vil vise frem'],['lux',1500,'12 pladser til dine fineste tasker og sko'],['mann',300,'Pynt med fint tøj på'],['sofa',400,'To kan sidde her. Det giver mere tålmodighed i køen'],['plant',100,'Pynt med grønne blade']];
 const FP={rack:[1.05,.32],show:[.95,.55],shelf:[1.05,.27],lux:[1.05,.27],mann:[.42,.42],sofa:[1.0,.45],plant:[.3,.3]};
 function buildFixture(d){
  const k=new Kit(),b=new Kit(),slots=[],S=(t,x,y,z,r=0,o)=>slots.push({t,x,y,z,r,item:null,mesh:null,res:null,...o});let[hw,hd]=FP[d.t];const g=new THREE.Group();g.userData.mob=1;
@@ -1450,6 +1453,8 @@ function daylight(min){hands[0].rotation.z=-min/720*Math.PI*2;hands[1].rotation.
 
 /* ---------- Plakater og prøverum ---------- */
 const booths=[0,1,2].map(i=>{const x=-17.03+i*1.84,k=new Kit(9);for(let j=0;j<9;j++)k.cyl(.105,.12,2.2,j%2?'#e23a5f':'#c92f52',-.8+j*.2,1.25,0);const m=k.mesh();m.position.set(x,0,ZB+1.17);leftG.add(m);const b={x,m,open:1,busy:null};m.scale.x=.25;m.position.x=x-.6;return b});
+/* Spejlet i hvert prøverum, sat i den gyldne ramme */
+for(const b of booths){const m=new THREE.Mesh(new THREE.PlaneGeometry(.62,1.62),mirrorM);m.position.set(b.x,1.25,ZB+.062);leftG.add(m)}
 let leftOn=false;
 function setLeft(v){leftOn=v;leftG.visible=v;leftHide.visible=!v;leftPlank.visible=!v&&stage>1;const o=v||stage<2;Object.assign(archS,o?OFF:archS.b)}
 const OFF={x0:1e6,x1:1e6,z0:1e6,z1:1e6};
@@ -1480,19 +1485,19 @@ const MOB={
  stair:{n:'Skotrappe',price:600,txt:'14 par sko på runde trin, som kan ses fra alle sider',nm:'skotrappen',fp:[.98,.66],sides:1,top:1,make(k,b,S){const T=[[.98,.66,0],[.7,.46,.3],[.36,.26,.6]];b.disc(1,.68,.03,GOLD,0,.005,0,.012);T.forEach(([w,d,y])=>{k.disc(w-.03,d-.03,.27,'#fff1ee',0,y+.02,0);k.disc(w,d,.035,'#e23a5f',0,y+.275,0,.014)});
   S('small',-.13,.912,0,.3);S('small',.15,.912,0,-.3);for(let i=0;i<5;i++){const a=i*Math.PI*2/5+.3;S('small',Math.sin(a)*.54,.612,Math.cos(a)*.355,a)}for(let i=0;i<7;i++){const a=i*Math.PI*2/7;S('small',Math.sin(a)*.83,.312,Math.cos(a)*.555,a)}}},
  tree:{n:'Tallerkentræ',price:450,txt:'Ni små fade til hatte, tasker, smykker og sko',nm:'tallerkentræet',fp:[.5,.5],sides:1,top:1.8,make(k,b,S){k.disc(.36,.36,.07,'#fff1ee',0,.02,0);b.cyl(.03,.036,1.8,GOLD,0,.95,0);k.sph(.06,'#e23a5f',0,1.88,0);for(let i=0;i<9;i++){const a=i*2.094+(i/3|0)*.5,y=.34+i*.155,x=Math.sin(a)*.32,z=Math.cos(a)*.32;b.tube([[0,y-.06,0],[x*.5,y-.05,z*.5],[x,y-.012,z]],.012,GOLD);k.disc(.17,.17,.022,i%3===1?'#f3bdb9':'#ffffff',x,y-.012,z,.01);S('small',x,y+.012,z,a,{k:.86})}}},
- glas:{n:'Glasmontre',price:1200,txt:'Seks pladser bag glas til det allerfineste',nm:'montren',fp:[.82,.4],sides:1,top:1.35,make(k,b,S,g){k.slab(1.64,.8,.62,'#5e1431',0,.05,0,.2);b.slab(1.68,.84,.03,GOLD,0,.67,0,.21,.008);k.slab(1.58,.74,.03,'#fff1ee',0,.7,0,.18);b.slab(1.66,.82,.025,GOLD,0,1.33,0,.2,.008);const n=new Kit().slab(1.62,.78,.6,'#ffffff',0,.72,0,.19).mesh(GLASM);n.castShadow=n.receiveShadow=false;n.renderOrder=2;g.add(n);for(const x of[-.5,0,.5])for(const z of[-.17,.17]){k.disc(.14,.12,.05,'#e23a5f',x,.73,z,.014);S('small',x,.782,z,z<0?Math.PI+.2:.2,{k:.8})}}},
+ glas:{n:'Glasmontre',price:1200,txt:'Seks pladser bag glas til det allerfineste',nm:'montren',fp:[.82,.4],sides:1,top:1.35,make(k,b,S,g){k.slab(1.64,.8,.62,'#5e1431',0,.05,0,.2);b.slab(1.68,.84,.03,GOLD,0,.67,0,.21,.008);k.slab(1.58,.74,.03,'#fff1ee',0,.7,0,.18);const L=new THREE.Group(),lp=[];for(let c=0;c<4;c++)for(let i=0;i<=5;i++){const t=(c+i/5)*Math.PI/2,sx=[1,-1,-1,1][c],sz=[1,1,-1,-1][c];lp.push([sx*.62+Math.cos(t)*.2,0,sz*.2+Math.sin(t)*.2])}lp.push(lp[0]);{const lk=new Kit().tube(lp,.017,GOLD);for(const s of[-1,1])lk.cap(.012,.16,GOLD,0,.02,s*.37,0,0,Math.PI/2);const lg=new Kit().slab(1.62,.78,.012,'#ffffff',0,0,0,.19,.004).mesh(GLASM);lg.castShadow=lg.receiveShadow=false;lg.renderOrder=3;L.add(lk.mesh(BRASS),lg)}L.position.set(0,1.335,-.4);L.children.forEach(m=>m.position.z=.4);g.userData.lid=L;g.add(L);const n=new Kit().slab(1.62,.78,.6,'#ffffff',0,.72,0,.19).mesh(GLASM);n.castShadow=n.receiveShadow=false;n.renderOrder=2;g.add(n);for(const x of[-.5,0,.5])for(const z of[-.17,.17]){k.disc(.14,.12,.05,'#e23a5f',x,.73,z,.014);S('small',x,.782,z,z<0?Math.PI+.2:.2,{k:.8})}}},
  kurv:{n:'Tilbudskurv',price:250,txt:'Otte små ting, man kan rode i, fx sokker',nm:'kurven',fp:[.44,.44],sides:1,top:.8,make(k,b,S){for(const y of[.1,.3,.5,.7])b.tor(.34+y*.12,.012,Math.PI*2,GOLD,0,y,0,Math.PI/2);for(let i=0;i<16;i++){const a=i*Math.PI/8;b.tube([[Math.sin(a)*.35,.08,Math.cos(a)*.35],[Math.sin(a)*.39,.4,Math.cos(a)*.39],[Math.sin(a)*.425,.7,Math.cos(a)*.425]],.007,GOLD)}k.cyl(.385,.35,.4,'#f3bdb9',0,.3,0);k.disc(.385,.385,.03,'#fff1ee',0,.48,0);S('small',0,.515,0,.4,{k:.85});for(let i=0;i<7;i++){const a=i*.897;S('small',Math.sin(a)*.25,.515,Math.cos(a)*.25,a,{k:.78})}}},
  bust:{n:'Buste',price:350,txt:'Til dit flotteste tøj. Står den ved vinduet, lokker den kunder ind',nm:'busten',fp:[.34,.34],sides:1,top:1.7,make(k,b,S){k.disc(.3,.3,.05,'#fff1ee',0,.02,0);b.cyl(.02,.02,.72,GOLD,0,.4,0);k.lathe([[0,.76],[.1,.76],[.13,.8],[.125,.94],[.1,1.06],[.112,1.22],[.125,1.34],[.1,1.42],[.05,1.47],[.042,1.56],[0,1.57]],'#f3dcc9',0,0,0,0,0,0,1,1,.42);k.sph(.045,'#e23a5f',0,1.6,0);S('cloth',0,1.56,0,0,{k:1.02});S('small',.16,.072,.16,.5,{k:.7})}},
  /* Pynt. Spilleren bestemmer selv, hvad det skal bruges til */
  lampe:{n:'Gulvlampe',price:150,txt:'Hyggeligt lys',nm:'lampen',fp:[.24,.24],deco:1,top:1.6,make(k,b,S,g){b.disc(.2,.2,.03,GOLD,0,.01,0,.01);b.tube([[0,.03,0],[0,1.2,0],[.02,1.55,0],[.14,1.66,0],[.2,1.58,0]],.014,GOLD);k.lathe([[.2,0],[.12,.22],[.1,.23]],'#ffe6bf',.2,1.32,0);const m=new Kit().sph(.07,'#ffe9b8',.2,1.4,0).mesh(new THREE.MeshBasicMaterial({color:'#ffe9b8'}));m.castShadow=false;g.add(m)}},
- spejl:{n:'Gulvspejl',price:200,txt:'Så kunderne kan se sig selv',nm:'spejlet',fp:[.42,.25],back:1,deco:1,top:1.8,make(k,b,S,g){const h=new THREE.Group();h.position.set(0,.1,-.12);h.rotation.x=-.07;const G=new THREE.ShapeGeometry(ashape(.7,1.65),20),q=G.attributes.position,u=G.attributes.uv;for(let i=0;i<q.count;i++)u.setXY(i,q.getX(i)/.7+.5,q.getY(i)/1.65);h.add(new THREE.Mesh(G,mirrorM),new Kit().rim(.68,1.64,.045,.05,GOLD,0,0,-.03).mesh(BRASS));g.add(h);for(const s of[-.3,.3])b.cap(.016,.34,GOLD,s,.05,.02,Math.PI/2)}},
- puf:{n:'Rund puf',price:120,txt:'Et blødt sted at sidde',nm:'puffen',fp:[.36,.36],deco:1,top:.6,make(k,b){k.disc(.35,.35,.36,'#e23a5f',0,.06,0,.09);k.sph(.03,GOLD,0,.42,0);for(let i=0;i<4;i++){const a=i*Math.PI/2+.8;b.cyl(.018,.014,.08,GOLD,Math.sin(a)*.24,.04,Math.cos(a)*.24)}}},
+ spejl:{n:'Gulvspejl',price:200,txt:'Kunderne holder tøjet op foran sig. Så køber de oftere en ting mere',nm:'spejlet',fp:[.42,.25],back:1,deco:1,top:1.8,make(k,b,S,g){const h=new THREE.Group();h.position.set(0,.1,-.12);h.rotation.x=-.07;const G=new THREE.ShapeGeometry(ashape(.7,1.65),20),q=G.attributes.position,u=G.attributes.uv;for(let i=0;i<q.count;i++)u.setXY(i,q.getX(i)/.7+.5,q.getY(i)/1.65);h.add(new THREE.Mesh(G,mirrorM),new Kit().rim(.68,1.64,.045,.05,GOLD,0,0,-.03).mesh(BRASS));g.add(h);for(const s of[-.3,.3])b.cap(.016,.34,GOLD,s,.05,.02,Math.PI/2)}},
+ puf:{n:'Rund puf',price:120,txt:'Kunder, der har hvilet sig, har mere tålmodighed i køen',nm:'puffen',fp:[.36,.36],deco:1,top:.6,make(k,b){k.disc(.35,.35,.36,'#e23a5f',0,.06,0,.09);k.sph(.03,GOLD,0,.42,0);for(let i=0;i<4;i++){const a=i*Math.PI/2+.8;b.cyl(.018,.014,.08,GOLD,Math.sin(a)*.24,.04,Math.cos(a)*.24)}}},
  palme:{n:'Palme',price:180,txt:'Høj og grøn',nm:'palmen',fp:[.34,.34],deco:1,top:1.8,make(k){k.lathe([[0,0],[.2,0],[.26,.3],[.24,.36],[.2,.36],[.19,.32],[0,.32]],'#c89a66',0,0,0);k.tube([[0,.3,0],[.03,.7,0],[.08,1.15,.02],[.1,1.55,.03]],.045,'#9a6f43');for(let i=0;i<9;i++){const a=i*.698,s=Math.sin(a),c=Math.cos(a);const g=new THREE.SphereGeometry(1,8,6),q=g.attributes.position;for(let j=0;j<q.count;j++){const u=(q.getY(j)+1)/2;q.setXYZ(j,q.getX(j)*.085*Math.sin(Math.PI*Math.min(1,u*.9+.08)),u*.2-u*u*.5+q.getZ(j)*.012,u*.72)}g.computeVertexNormals();k.add(g,i%2?'#3f9a5e':'#5cb870',.1,1.56,.03,0,a)}for(const[x,z]of[[.04,.07],[.17,.05],[.1,-.05]])k.sph(.055,'#7a4d2b',x,1.52,z)}},
- parasol:{n:'Parasol og liggestol',price:300,txt:'Sol og sommer, hvor du vil have det',nm:'liggestolen',fp:[.62,.62],deco:1,top:1.9,make(k,b){k.cyl(.02,.02,2.1,'#f3e2c4',-.35,1.08,-.3);k.disc(.2,.2,.08,'#fff1ee',-.35,.01,-.3);for(let q=0;q<8;q++)k.add(new THREE.ConeGeometry(.62,.3,3,1,false,q*Math.PI/4,Math.PI/4),q%2?'#ffffff':'#ff7f6b',-.35,2.05,-.3);const w='#c89a66';for(const x of[-.12,.42]){k.cap(.02,.95,w,x,.42,.02,1.15);k.cap(.02,.8,w,x,.32,.06,-1.0)}k.rr(.5,.95,.02,.03,'#59c1dc',.15,.42,.05,-1.2+.1);for(const s of[-.14,.02,.18])k.rr(.06,.95,.024,.01,'#ffffff',.15+s-.02,.421,.051,-1.1)}},
+ parasol:{n:'Parasol og liggestol',price:300,txt:'Sol og sommer. Både du og kunderne kan ligge i den',nm:'liggestolen',fp:[.62,.62],deco:1,top:1.9,make(k,b){k.cyl(.02,.02,2.1,'#f3e2c4',-.35,1.08,-.3);k.disc(.2,.2,.08,'#fff1ee',-.35,.01,-.3);for(let q=0;q<8;q++)k.add(new THREE.ConeGeometry(.62,.3,3,1,false,q*Math.PI/4,Math.PI/4),q%2?'#ffffff':'#ff7f6b',-.35,2.05,-.3);const w='#c89a66';for(const x of[-.12,.42]){k.cap(.02,1.36,w,x,.48,-.04,-1.1);k.cap(.02,.8,w,x,.3,.02,-.55-.0);k.cap(.02,.66,w,x,.3,-.24,.5)}k.rr(.5,1.36,.02,.03,'#59c1dc',.15,.5,-.03,-1.1);for(const s of[-.14,.02,.18])k.rr(.06,1.36,.024,.01,'#ffffff',.15+s-.02,.501,-.029,-1.1)}},
  sne:{n:'Snemand',price:200,txt:'Han smelter ikke',nm:'snemanden',fp:[.36,.36],deco:1,top:1.4,make(k){k.sph(.34,'#f7fbff',0,.3,0,0,0,0,1,.92,1);k.sph(.245,'#f7fbff',0,.76,0);k.sph(.18,'#f7fbff',0,1.1,0);k.cyl(.0,.032,.17,'#f08a35',0,1.1,.24,Math.PI/2);for(const s of[-1,1]){k.sph(.02,'#26232a',s*.065,1.15,.165);k.tube([[s*.22,.8,0],[s*.36,.92,.03],[s*.44,1.04,.03]],.012,'#7a5537')}for(const y of[.72,.82,.62])k.sph(.02,'#26232a',0,y,.24);k.tor(.165,.04,Math.PI*2,'#d8433f',0,.955,0,Math.PI/2);k.rr(.08,.24,.03,.02,'#d8433f',.09,.84,.225,-.15);k.disc(.19,.19,.025,'#26232a',0,1.225,0,.01);k.cyl(.12,.125,.2,'#26232a',0,1.34,0);k.cyl(.127,.127,.045,'#d8433f',0,1.27,0)}},
  gran:{n:'Grantræ med lys',price:250,txt:'Pyntet med kugler og stjerne',nm:'grantræet',fp:[.5,.5],deco:1,top:1.8,make(k,b,S,g){k.cyl(.06,.07,.3,'#7a5537',0,.15,0);for(let i=0;i<4;i++){const r=.5-i*.105,h=.55-i*.05,c=new THREE.ConeGeometry(r,h,18,3),q=c.attributes.position;for(let j=0;j<q.count;j++){const a=Math.atan2(q.getX(j),q.getZ(j)),n=1+.1*Math.cos(a*9);q.setX(j,q.getX(j)*n);q.setZ(j,q.getZ(j)*n)}c.computeVertexNormals();k.add(c,i%2?'#35804f':'#2d7a4b',0,.5+i*.36,0)}const L=new Kit(),C=['#ff5d6e','#ffd257','#59c1dc','#ff9ad5'];for(let i=0;i<22;i++){const u=i/22,a=i*2.4,r=.46*(1-u)+.05;(i%2?L:k).sph(i%2?.022:.036,i%2?'#fff0b0':C[(i>>1)%4],Math.sin(a)*r,.36+u*1.3,Math.cos(a)*r)}const s=new THREE.Shape();for(let i=0;i<10;i++){const a=i*Math.PI/5,r=i%2?.05:.12;s[i?'lineTo':'moveTo'](Math.sin(a)*r,Math.cos(a)*r)}s.closePath();L.add(new THREE.ExtrudeGeometry(s,{depth:.03,bevelEnabled:false}),'#ffd12e',0,1.92,-.015);const m=L.mesh(GLOW);m.castShadow=false;g.add(m)}},
  ballon:{n:'Balloner',price:90,txt:'Til fest og åbning',nm:'ballonerne',fp:[.28,.28],deco:1,top:1.8,make(k,b){k.rbox(.18,.12,.18,.03,'#e23a5f',0,.06,0);[['#ff7f6b',-.16,1.5,.05],['#ffd257',.13,1.68,-.05],['#59c1dc',.02,1.38,.16],['#ff9ad5',-.03,1.86,.02],['#7ccf9a',.2,1.42,.08]].forEach(([c,x,y,z])=>{k.sph(.15,c,x,y,z,0,0,0,1,1.18,1);k.cyl(.0,.022,.03,c,x,y-.185,z);k.tube([[x,y-.2,z],[x*.6,y*.6,z*.6],[0,.1,0]],.0035,'#c9b8bd')})}},
- trug:{n:'Blomsterkasse',price:110,txt:'Lav, bred og god til at dele rummet op',nm:'blomsterkassen',fp:[.7,.2],deco:1,top:.8,make(k,b){k.rbox(1.4,.4,.38,.05,'#fff1ee',0,.22,0);k.rbox(1.42,.05,.4,.02,'#e23a5f',0,.41,0);const C=['#ff7f9f','#ffd257','#ffffff','#c58bff'];for(let i=0;i<20;i++){const x=-.6+(i%10)*.133,z=i<10?-.08:.08,h=.5+((i*7)%5)*.045;k.cyl(.006,.006,h-.35,'#4fae6c',x,(h+.4)/2-.02,z);if(i%3)k.leaf(.16,.05,.03,LEAFC[i%4],x,.44,z,0,i*2.1,.5);for(let q=0;q<5;q++)k.sph(.026,C[i%4],x+Math.sin(q*1.257)*.032,h,z+Math.cos(q*1.257)*.032,0,0,0,1,.55,1);k.sph(.02,'#f2a51f',x,h+.01,z)}}}};
+ trug:{n:'Blomsterkasse',price:110,txt:'Lav, bred og god til at dele rummet op',nm:'blomsterkassen',fp:[.7,.2],deco:1,top:.8,make(k,b){k.rbox(1.4,.4,.38,.05,'#fff1ee',0,.22,0);for(const s of[-1,1]){k.rbox(1.42,.06,.045,.018,'#e23a5f',0,.41,s*.178);k.rbox(.045,.06,.4,.018,'#e23a5f',s*.688,.41,0)}k.st(6).rbox(1.36,.05,.34,.02,'#4e3423',0,.405,0).st();const C=['#ff7f9f','#ffd257','#ffffff','#c58bff'];for(let i=0;i<20;i++){const x=-.6+(i%10)*.133,z=i<10?-.08:.08,h=.5+((i*7)%5)*.045;k.cyl(.006,.006,h-.35,'#4fae6c',x,(h+.4)/2-.02,z);if(i%3)k.leaf(.16,.05,.03,LEAFC[i%4],x,.44,z,0,i*2.1,.5);for(let q=0;q<5;q++)k.sph(.026,C[i%4],x+Math.sin(q*1.257)*.032,h,z+Math.cos(q*1.257)*.032,0,0,0,1,.55,1);k.sph(.02,'#f2a51f',x,h+.01,z)}}}};
 for(const t in MOB){const m=MOB[t];TYPE[t]=m.n;FP[t]=m.fp}
 const backs=t=>t==='shelf'||t==='lux'||t==='sofa'||!!MOB[t]?.back,topOf=t=>MOB[t]?.top??(t==='show'?.9:t==='plant'||t==='sofa'?1:2);
 /* Foldet tøj: ærmerne lægges ind bagpå, og resten foldes ned under, så brystet med motivet ligger øverst */
@@ -2087,20 +2092,20 @@ function boxPut(b,from,r){bmEnd();bm={b,up:false,t:0,p:from,r,to:[b.x,b.y,b.z],l
 function bmTick(dt){if(!bm)return;const m=bm,g=m.b.g;if(!g.parent||(m.up?carry!==m.b:!boxes.includes(m.b))){bm=null;pl.boxAt=null;pl.duk=0;return}
  m.t+=dt*(pl.v>.6?1.7:1);const D=.62+m.low*.45,t=m.t/D;pl.root.updateMatrixWorld();
  if(m.up){const e=ez(.42,1,t);hV.copy(m.p);pl.body.worldToLocal(hV);hW.set(...HOLD);g.position.lerpVectors(hV,hW,e);g.position.y+=Math.sin(e*Math.PI)*.05;g.rotation.set(0,m.b.hr+adiff(m.b.hr,adiff(pl.h,m.r))*(1-e),0);pl.duk=m.low*(1-ez(.4,.75,t));pl.boxAt=g}
- else{const e=ez(0,.62,t);hW.set(m.to[0],m.b.y,m.to[2]);g.position.lerpVectors(m.p,hW,e);g.position.y+=Math.sin(e*Math.PI)*.06;g.rotation.y=m.r+adiff(m.r,m.b.r)*e;pl.duk=m.low*(1-ez(.6,.8,t));if(t<.68){hO.position.copy(g.position);pl.body.worldToLocal(hO.position);hO.rotation.y=adiff(pl.h,g.rotation.y);pl.boxAt=hO}else pl.boxAt=null}
+ else{const e=ez(0,.5,t);hW.set(m.to[0],m.b.y,m.to[2]);g.position.lerpVectors(m.p,hW,e);g.position.y+=Math.sin(e*Math.PI)*.06;g.rotation.y=m.r+adiff(m.r,m.b.r)*e;pl.duk=m.low*ez(.06,.42,t)*(1-ez(.6,.8,t));if(t<.68){hO.position.copy(g.position);pl.body.worldToLocal(hO.position);hO.rotation.y=adiff(pl.h,g.rotation.y);pl.boxAt=hO}else pl.boxAt=null}
  if(t>=1)bmEnd()}
 const hO=new THREE.Object3D();
 /* En vare flytter sig fra ét sted til et andet i hånden. to() giver målet i verden */
 const mv=[];
 function carryItem(o){mv.push(Object.assign(o,{t:0}));return o}
 function mvTick(dt){for(let i=mv.length;i--;){const o=mv[i];if(o.dead?.()||!o.m.parent){mv.splice(i,1);o.stop?.();continue}o.t+=dt/o.d;const e=ez(o.w||0,1,o.t),q=o.to();
-  hV.copy(o.a).lerp(hW.set(...q),e);hV.y+=Math.sin(e*Math.PI)*(o.up??.12);o.p[0]=hV.x;o.p[1]=hV.y+(o.g||0);o.p[2]=hV.z;if(o.t<.9&&o.c.at===o.p)o.c.reach=Math.max(o.c.reach,Math.min(.5,o.c.reach<.5?.5:o.c.reach));
+  hV.copy(o.a).lerp(hW.set(...q),e);hV.y+=Math.sin(e*Math.PI)*(o.up??.12);o.p[0]=hV.x;o.p[1]=hV.y+(o.g||0);o.p[2]=hV.z;if(o.of){const k=o.ind?ez(.2,1,o.t):1-ez(0,.8,o.t);o.p[0]+=o.of[0]*k;o.p[1]+=o.of[1]*k;o.p[2]+=o.of[2]*k}if(o.t<.9&&o.c.at===o.p)o.c.reach=Math.max(o.c.reach,Math.min(.5,o.c.reach<.5?.5:o.c.reach));
   if(o.m.parent!==scene){o.m.parent.updateWorldMatrix(true,false);o.m.parent.worldToLocal(hV)}o.m.position.copy(hV);o.m.scale.setScalar(o.s0+(o.s1-o.s0)*e);if(o.q0)o.m.quaternion.slerpQuaternions(o.q0,o.q1,e);
   if(o.t>=1){mv.splice(i,1);o.end?.()}}}
 /* Spilleren hænger en vare op: den er i hånden på vejen fra kassen til pladsen */
 function hangUp(f,s,b){const it=s.item,g0=itemMesh(it.p,it.c),m=s.t==='fold'?new THREE.Mesh(foldGeo(g0.geometry,it.p.id+it.c+'f'),g0.material):g0;m.castShadow=false;scene.add(m);pl.root.updateMatrixWorld();const a=pl.body.localToWorld(new THREE.Vector3(.02,1.3,.46)),r=(f.r||0)+s.r,at=slotAt(f,s);
  s.pop=0;const p=[a.x,a.y,a.z],hide=()=>{if(s.item===it)poseItem(f,s,.0001)};hide();pl.at=p;pl.reach=1;
- const k=s.t==='cloth'?.15:0;carryItem({c:pl,m,a,d:.62,w:.12,p,g:-k*.4,up:.07,s0:.8*(s.k||1),s1:s.k||1,q0:new THREE.Quaternion().setFromAxisAngle(hW.set(0,1,0),pl.h),q1:new THREE.Quaternion().setFromAxisAngle(hW.set(0,1,0),r),to:()=>{hide();return[at[0],at[1]+k+(s.up||0),at[2]]},dead:()=>s.item!==it||!fixtures.includes(f),stop:()=>{m.removeFromParent();if(s.item===it)poseItem(f,s)},end:()=>{m.removeFromParent();if(s.item===it)poseItem(f,s);shT=.2}})}
+ const k=s.t==='cloth'?.15:0;carryItem({c:pl,ind:1,of:k?grib(pl,at[0],at[1]+k,at[2]):null,m,a,d:.62,w:.12,p,g:-k*.4,up:.07,s0:.8*(s.k||1),s1:s.k||1,q0:new THREE.Quaternion().setFromAxisAngle(hW.set(0,1,0),pl.h),q1:new THREE.Quaternion().setFromAxisAngle(hW.set(0,1,0),r),to:()=>{hide();return[at[0],at[1]+k+(s.up||0),at[2]]},dead:()=>s.item!==it||!fixtures.includes(f),stop:()=>{m.removeFromParent();if(s.item===it)poseItem(f,s)},end:()=>{m.removeFromParent();if(s.item===it)poseItem(f,s);if(s.t==='cloth')sving(f,s);shT=.2}})}
 
 /* ---------- Indkøbskurve ---------- */
 const KH=.37,kurvG=(()=>{const C='#e23b4e',D='#a91f38',k=new Kit(),ring=(y,w,l,r)=>{const a=[];for(let c=0;c<4;c++)for(let i=0;i<=4;i++){const t=(c+i/4)*Math.PI/2,sx=[1,-1,-1,1][c],sz=[1,1,-1,-1][c];a.push([sx*(w-r)+Math.cos(t)*r,y,sz*(l-r)+Math.sin(t)*r])}return a};
@@ -2119,20 +2124,25 @@ const kTop=()=>{const n=Math.max(1,KSTAK.n-KSTAK.ude);return[KSTAK.x,.05+(n-1)*.
 function kVis(){KSTAK.ude=people.filter(c=>c.kurv).length;kStak.forEach((m,i)=>m.visible=i<Math.max(1,KSTAK.n-KSTAK.ude))}
 const kLow=c=>[c.wk.sh+.19,Math.max(.44,c.wk.ht*.462),.05],kHigh=c=>[.13,c.wk.ht*.7,.36];
 function kurvFra(c){const g=new THREE.Mesh(kurvG.up,MAT);g.castShadow=false;const q=kTop();c.kurv={g,up:.9,u:.9,t:0,fra:new THREE.Vector3(...q)};c.body.add(g);kVis()}
-function kurvTick(c,dt){const k=c.kurv;if(!k)return;k.t+=dt;const d=k.up-k.u;k.u+=cl(d,-dt*1.7,dt*1.9);const e=ez(0,1,k.u),a=kLow(c),b=kHigh(c),s=Math.sin(c.wk.ph*Math.PI*2)*c.wk.m,p=a.map((v,i)=>v+(b[i]-v)*e);p[2]+=s*.045*(1-e);p[1]=Math.max(p[1]+Math.abs(s)*.006,KH+.015-c.body.position.y);const h=c.hL=p;
+function kurvTick(c,dt){const k=c.kurv;if(!k)return;k.t+=dt;if(k.ned||k.nu>0){kurvNed(c,k,dt);return}const d=k.up-k.u;k.u+=cl(d,-dt*1.7,dt*1.9);const e=ez(0,1,k.u),a=kLow(c),b=kHigh(c),s=Math.sin(c.wk.ph*Math.PI*2)*c.wk.m,p=a.map((v,i)=>v+(b[i]-v)*e);p[2]+=s*.045*(1-e);p[1]=Math.max(p[1]+Math.abs(s)*.006,KH+.015-c.body.position.y);const h=c.hL=p;
  k.g.position.set(h[0],h[1]-KH+.005,h[2]);k.g.rotation.set(-s*.07*(1-e),e*Math.PI/2*.9,0);
  if(k.til||k.t<.7){const u=k.til?ez(0,1,(k.t-k.t1)/.55):1-ez(.12,.7,k.t);hV.copy(k.til||k.fra);c.root.updateMatrixWorld();c.body.worldToLocal(hV);k.g.position.lerp(hV,u);h[0]=k.g.position.x;h[1]=k.g.position.y+KH-.005;h[2]=k.g.position.z}}
-function kurvVaek(c){if(!c.kurv)return;c.kurv.g.removeFromParent();c.kurv=null;c.hL=null;kVis()}
+function kurvVaek(c){c.duk=0;if(!c.kurv)return;c.kurv.g.removeFromParent();c.kurv=null;c.hL=null;kVis()}
+/* Kurven sættes på gulvet ved siden af, mens man sidder eller ser sig i spejlet, og tages op igen bagefter */
+function kurvNed(c,k,dt){if(!k.nu){k.nu=0;const s=c.wk.sh+.24,q=.16;k.wx=c.x+Math.cos(c.h)*s+Math.sin(c.h)*q;k.wz=c.z-Math.sin(c.h)*s+Math.cos(c.h)*q;k.wh=c.h}k.nu=cl(k.nu+(k.ned?dt:-dt)*1.9,0,1);k.u=k.up=0;const e=ez(0,1,k.nu),a=kLow(c),h=c.hK||(c.hK=[0,0,0]);
+ hV.set(k.wx,0,k.wz);c.root.updateMatrixWorld();c.body.worldToLocal(hV);k.g.position.set(a[0]+(hV.x-a[0])*e,a[1]-KH+.005+(hV.y-a[1]+KH)*e,a[2]+(hV.z-a[2])*e);k.g.rotation.set(0,adiff(c.h,k.wh)*e,0);h[0]=k.g.position.x;h[1]=k.g.position.y+KH-.005;h[2]=k.g.position.z;c.hL=k.nu>.94&&k.ned?c.hB||null:h;c.duk=c.sid?0:Math.sin(Math.min(1,k.nu*1.05)*Math.PI)*.42;if(!k.ned&&!k.nu)c.duk=0}
 /* Hent en kurv ved døren, og sæt den tilbage igen */
 function*hentKurv(c){yield*go(c,.98,5.3);face(c,KSTAK.x,KSTAK.z);yield*wait(.22);kurvFra(c);sfx.put();yield*wait(.5);c.kurv.up=0;yield*wait(.35)}
 function*aflever(c){if(!c.kurv)return;yield*go(c,.98,5.3);face(c,KSTAK.x,KSTAK.z);c.kurv.up=1;yield*wait(.4);const k=c.kurv;if(!k)return;k.til=new THREE.Vector3(...kTop());k.til.y+=.06;k.t1=k.t;yield*wait(.4);kurvVaek(c);sfx.box()}
 /* Pladser i kurven: tre bunker, så man kan se, hvad der er købt */
 const KPL=[[.0,.03,-.075],[.0,.03,.085],[.0,.1,.005]];
-function iKurv(c,it,a){const n=c.items.length,g0=itemMesh(it.p,it.c),cloth=it.p.t==='cloth',m=cloth?new THREE.Mesh(foldGeo(g0.geometry,it.p.id+it.c+'f'),g0.material):g0;m.castShadow=false;it.m=m;c.items.push(it);const k=c.kurv,q=KPL[Math.min(2,n)];m.geometry.computeBoundingBox();const b=m.geometry.boundingBox,z=b.max.z-b.min.z,x=b.max.x-b.min.x,y=b.max.y-b.min.y,s=Math.min(.95,.2/x,.26/z,.24/y);
+/* Tøj på en bøjle gribes i siden og ikke oppe ved krogen, så armen kan nå det */
+const grib=(c,x,y,z)=>{const dx=c.x-x,dz=c.z-z,d=Math.hypot(dx,dz)||1,k=Math.min(.22,d*.3);return y>1.15?[dx/d*k,-Math.min(.36,y-1.1),dz/d*k]:null};
+function iKurv(c,it,a,of){const n=c.items.length,g0=itemMesh(it.p,it.c),cloth=it.p.t==='cloth',m=cloth?new THREE.Mesh(foldGeo(g0.geometry,it.p.id+it.c+'f'),g0.material):g0;m.castShadow=false;it.m=m;c.items.push(it);const k=c.kurv,q=KPL[Math.min(2,n)];m.geometry.computeBoundingBox();const b=m.geometry.boundingBox,z=b.max.z-b.min.z,x=b.max.x-b.min.x,y=b.max.y-b.min.y,s=Math.min(.95,.2/x,.26/z,.24/y);
  const mid=new THREE.Vector3((b.min.x+b.max.x)/2,b.min.y,(b.min.z+b.max.z)/2).multiplyScalar(s);k.g.add(m);k.up=1;const p=[a[0],a[1],a[2]];c.at=p;c.reach=Math.max(.5,c.reach);
- carryItem({c,m,a:new THREE.Vector3(...a),d:1.0,w:.05,p,g:.1,up:.1,s0:1,s1:s,to:()=>{k.g.updateWorldMatrix(true,false);hV.set(q[0]-mid.x,q[1]-mid.y,q[2]-mid.z);k.g.localToWorld(hV);return hV.toArray()},dead:()=>c.kurv!==k,end:()=>{m.position.set(q[0]-mid.x,q[1]-mid.y,q[2]-mid.z);m.quaternion.identity();if(c.kurv===k)k.up=0}})}
+ carryItem({c,m,of,a:new THREE.Vector3(...a),d:1.0,w:.05,p,g:.1,up:.1,s0:1,s1:s,to:()=>{k.g.updateWorldMatrix(true,false);hV.set(q[0]-mid.x,q[1]-mid.y,q[2]-mid.z);k.g.localToWorld(hV);return hV.toArray()},dead:()=>c.kurv!==k,end:()=>{m.position.set(q[0]-mid.x,q[1]-mid.y,q[2]-mid.z);m.quaternion.identity();if(c.kurv===k)k.up=0}})}
 /* Tag en vare fra hylden: hånden når den først, så følger varen med */
-function*tagVare(c,f,s){const it=s.item,a=slotAt(f,s);c.at=a;c.reach=1;yield*wait(.27);if(s.item!==it)return false;const w=[a[0],a[1]+(s.t==='cloth'?.15:0)+(s.up||0),a[2]];clearItem(s);if(c.kurv){iKurv(c,it,w);yield*wait(.75)}else{hold(c,it);const m=it.m,q=m.position.clone(),e=m.scale.x;const p=w.slice();c.at=p;carryItem({c,m,a:new THREE.Vector3(...w),d:.5,p,up:.03,s0:1,s1:e,to:()=>{hV.copy(q);c.body.localToWorld(hV);return hV.toArray()},end:()=>{m.position.copy(q)}});yield*wait(.4)}return true}
+function*tagVare(c,f,s){const it=s.item,a=slotAt(f,s),cl0=s.t==='cloth',of=cl0?grib(c,a[0],a[1]+.15,a[2]):null;c.at=of?[a[0]+of[0],a[1]+.15+of[1],a[2]+of[2]]:a;c.reach=1;for(let t=0;t<.405;){const dt=yield;t+=dt;const d=Math.hypot(a[0]-c.x,a[2]-c.z)||1,ux=(a[0]-c.x)/d,uz=(a[2]-c.z)/d;c.want=Math.atan2(ux,uz);if(d>.62&&!hit(c.x+ux*.1,c.z+uz*.1,.2)){c.x+=ux*dt*.5;c.z+=uz*dt*.5}}if(s.item!==it)return false;const w=[a[0],a[1]+(s.t==='cloth'?.15:0)+(s.up||0),a[2]];clearItem(s);if(s.t==='cloth')sving(f,s);if(c.kurv){iKurv(c,it,w,of);yield*wait(.75)}else{hold(c,it);const m=it.m,q=m.position.clone(),e=m.scale.x;const p=w.slice();c.at=p;carryItem({c,m,of,a:new THREE.Vector3(...w),d:.5,p,up:.03,s0:1,s1:e,to:()=>{hV.copy(q);c.body.localToWorld(hV);return hV.toArray()},end:()=>{m.position.copy(q)}});yield*wait(.4)}return true}
 /* Ved kassen: varerne tages op én ad gangen og lægges på disken */
 function*paaDisk(c,it,i){const cloth=it.p.t==='cloth',old=it.m,to=cloth?[T.x+(i*.42-1.25)*T.k,1.09+i*.05,T.z-.22]:[T.x+(i*.45-1.35)*T.k,1.065,T.z+.05];old.updateWorldMatrix(true,false);const a=new THREE.Vector3().setFromMatrixPosition(old.matrixWorld),s0=old.scale.x;
  if(c.kurv){const p=[a.x,a.y+.12,a.z];c.at=p;c.reach=1;yield*wait(.27)}else{c.at=null;c.reach=1;yield*wait(.2)}
@@ -2455,6 +2465,76 @@ function tagEn(k){const f=tagF;if(!f||paused)return;if(carry&&carry.n>=boxn()){s
 function tagUI(C){const f=tagF,m=new Map();for(const s of f.slots)if(s.item&&!s.res){const k=kid([s.item.p,s.item.c]),e=m.get(k)||[s.item.p,s.item.c,0];e[2]++;m.set(k,e)}const key='tag'+[...m].map(([k,e])=>k+e[2]).join()+(carry?.n||0);if(C.k===key)return;C.k=key;const st=C.querySelector('.kg')?.scrollTop||0,h=el('header'),t=el('div'),u=el('button','ku','Færdig');t.append(el('b','','Tag varer ned'),el('small','',carry?carry.n+' af '+boxn()+' i kassen':'Tryk på det, du vil tage ned'));u.onclick=tagStop;h.append(t,u);const G=el('div','kg');
  for(const[k,e]of m){const b=el('button'),i=el('img');i.alt='';i.src=thumbs[e[0].id+e[1]];b.append(i);if(e[2]>1)b.append(el('i','',e[2]));b.setAttribute('aria-label','Tag '+e[0].name+' ned');b.onclick=()=>tagEn(k);G.append(b)}C.replaceChildren(h,G);G.scrollTop=st;$('hud').style.setProperty('--kh',C.offsetHeight+'px');$('hint').hidden=true}
 $('tag').onclick=tagStart;$('bBog').onclick=()=>{if(!paused)openBog()};
+/* ---------- Liv i butikken: gå uden om hinanden, sid ned, se dig i spejlet, og ting der bevæger sig ---------- */
+/* Retningen ud til siden, når nogen eller noget står i vejen. Alle viger til deres egen højre side, ligesom på et fortov.
+   u er den vej, man vil gå, og L er afstanden til målet. Svaret er, hvor meget man skal gå til siden (UD.s), og hvor meget farten skal ned (UD.f) */
+const UD={s:0,f:1};
+function vigFor(c,x,z,r,ux,uz,L,rul){const rx=x-c.x,rz=z-c.z,d=Math.hypot(rx,rz);if(d>1.35||d>L+.15)return;const a=rx*ux+rz*uz;if(a<-.05)return;const l=rx*uz-rz*ux;if(Math.abs(l)>=r)return;
+ const side=rul&&l>-.25||Math.abs(l)<.12?-1:l>0?-1:1,q=side<0?r-l:r+l,k=(1.35-d)/.95;UD.s+=side*Math.min(1,q/r)*Math.min(1,k)*1.5;if(d<.55&&a>.2)UD.f=Math.min(UD.f,.55)}
+function uden(c,ux,uz,L){UD.s=0;UD.f=1;const ude=c.z>ZF;
+ for(const o of people)if(o!==c&&!o.sid&&o.z>ZF===ude&&!(o.id2&&o.laid&&c.ready))vigFor(c,o.x,o.z,.5,ux,uz,L,o.mv>.3&&Math.cos(o.h-Math.atan2(ux,uz))<-.3);
+ if(pl&&running&&!pl.sidS&&pl.z>ZF===ude)vigFor(c,pl.x,pl.z,.52,ux,uz,L,pl.v>.3);
+ if(!ude){for(const b of boxes)if(!b.s&&!b.fly&&b.y<.3)vigFor(c,b.x,b.z,.56,ux,uz,L);if(c!==cat&&cat.pose!=='sleep')vigFor(c,cat.x,cat.z,.4,ux,uz,L)}
+ UD.s=cl(UD.s,-1.6,1.6);c.vs=(c.vs||0)+(UD.s-(c.vs||0))*.2;return Math.abs(c.vs)>.02}
+/* Ét skridt: sp meter i sekundet i retningen u, uden om det, der er i vejen, men aldrig ind i et møbel */
+function skridt(c,ux,uz,st,L){let vx=ux,vz=uz;if(uden(c,ux,uz,L)){const s=c.vs,l=Math.hypot(1,s);vx=(ux+uz*s)/l;vz=(uz-ux*s)/l;if(hit(c.x+vx*.12,c.z+vz*.12,.21)){const x=(ux-uz*s)/l,z=(uz+ux*s)/l;if(!hit(c.x+x*.12,c.z+z*.12,.21)){vx=x;vz=z}else{vx=ux;vz=uz}}}
+ st*=UD.f;c.x+=vx*st;c.z+=vz*st;return Math.atan2(vx,vz)}
+/* Er pladsen, man er på vej til, allerede taget? */
+const optaget=(c,x,z)=>{for(const o of people)if(o!==c&&!o.sid&&!o.mv&&Math.hypot(o.x-x,o.z-z)<.36)return true;for(const b of boxes)if(!b.s&&!b.fly&&b.y<.3&&Math.hypot(b.x-x,b.z-z)<.45)return 2;return!!pl&&Math.hypot(pl.x-x,pl.z-z)<.36};
+/* To, der alligevel er kommet for tæt på hinanden, glider roligt fra hinanden */
+const fast=c=>c.sid||c.kn||c.ready;
+function plads(dt){for(let i=0;i<people.length;i++){const c=people[i];if(c.sid)continue;for(let j=i+1;j<people.length;j++){const o=people[j];if(!o.sid)skub(c,o,dt,fast(c)?0:fast(o)?1:.5)}
+  if(pl&&!pl.sidS&&!tillOn){const d=Math.hypot(c.x-pl.x,c.z-pl.z);if(d<.44){const px=pl.x,pz=pl.z;skub(c,pl,dt,fast(c)?0:.75,.44);if(hit(pl.x,pl.z,.29)){pl.x=px;pl.z=pz}}}}}
+function skub(a,b,dt,w,r=.42){let dx=a.x-b.x,dz=a.z-b.z,d=Math.hypot(dx,dz);if(d>=r)return;if(d<.02){dx=.02;dz=.01;d=.0224}const s=Math.min((r-d),dt*.95),ux=dx/d,uz=dz/d,A=a.x+(ux+uz*.4)*s*w,B=a.z+(uz-ux*.4)*s*w;if(w&&!hit(A,B,.2)){a.x=A;a.z=B}const C=b.x-(ux+uz*.4)*s*(1-w),D=b.z-(uz-ux*.4)*s*(1-w);if(w<1&&!hit(C,D,.2)){b.x=C;b.z=D}}
+/* Kasser på gulvet: man går uden om dem, men man kan altid komme fri */
+function kasseTick(dt){for(const b of boxes){if(b.s||b.fly||b.y>.3||bm&&bm.b===b)continue;const dx=pl.x-b.x,dz=pl.z-b.z,d=Math.hypot(dx,dz);if(d>=.46||d<.01)continue;const s=Math.min(.46-d,dt*1.35);const t=pl.v>.2?(Math.cos(pl.h)*dx-Math.sin(pl.h)*dz>0?1:-1):0;pl.x+=(dx/d*.8+Math.cos(pl.h)*t*.7)*s;pl.z+=(dz/d*.8-Math.sin(pl.h)*t*.7)*s}}
+
+/* ---------- Sidde ned ----------
+   x og z er pladsen på møblet, h er den vej, man kigger, ud er stedet foran, og lig = liggestol */
+const SIDP={sofa:[[-.43,.06,0],[.43,.06,0]],puf:[[0,.02,0]],parasol:[[.15,.1,0,1]]};
+const iV=(f,x,z)=>[f.x+x*Math.cos(f.r)+z*Math.sin(f.r),f.z-x*Math.sin(f.r)+z*Math.cos(f.r)];
+const friTil=(x,z)=>!hit(x,z,.25)&&reach&&reach[freeCell(x,z)]&&Math.hypot(...cellAt(freeCell(x,z)).map((v,i)=>v-[x,z][i]))<.35;
+function sidde(f,c){const L=SIDP[f.t];if(!L)return[];const o=[];L.forEach(([x,z,h,lig],i)=>{const k=f.id+'/'+i;if(people.some(p=>p!==c&&p.sp0===k)||pl&&pl.sp0===k&&pl!==c)return;const u=lig?[[.9,.2],[-.75,.35],[.15,1.05]]:f.t==='puf'?[[0,.72],[.72,0],[-.72,0],[0,-.72]]:[[x,FP[f.t][1]+.36]];for(const[a,b]of u){const q=iV(f,a,b);if(friTil(...q)){const w=iV(f,x,z);o.push({k,f,x:w[0],z:w[1],h:f.t==='puf'?Math.atan2(q[0]-f.x,q[1]-f.z):f.r+h,ud:q,lig,fx:f.x,fz:f.z,fr:f.r});break}}});return o}
+const sidGod=s=>fixtures.includes(s.f)&&s.f.x===s.fx&&s.f.z===s.fz&&s.f.r===s.fr;
+/* Sæt sig: vend ryggen til, og gå ned i knæ, mens kroppen flyttes tilbage på sædet */
+function*saetSig(c,s,t,on){c.sp0=s.k;yield*go(c,...s.ud);if(!sidGod(s)||Math.hypot(c.x-s.ud[0],c.z-s.ud[1])>.4){c.sp0=null;return false}c.want=s.h;for(let q=0;q<.9&&Math.abs(adiff(c.h,s.h))>.12;)q+=yield;
+ if(c.kurv){c.kurv.ned=1;yield*wait(.4)}c.sid=1;const x0=c.x,z0=c.z;for(let u=0;u<1&&sidGod(s);){u=Math.min(1,u+(yield)/1.05);const e=sm(.1,.95,u);c.x=x0+(s.x-x0)*e;c.z=z0+(s.z-z0)*e;c.sidT=s.lig?2:1;c.want=s.h}
+ on?.();while(t>0&&sidGod(s)&&open)t-=yield;c.sidT=0;c.gaze=0;
+ if(sidGod(s)){for(let u=0;u<1;){u=Math.min(1,u+(yield)/1);const e=sm(.05,.9,u);c.x=s.x+(s.ud[0]-s.x)*e;c.z=s.z+(s.ud[1]-s.z)*e}}else{nudge(c,.27)}c.sid=0;c.sp0=null;if(c.kurv){c.kurv.ned=0;yield*wait(.3)}return true}
+/* Et hvil på turen. Den, der har siddet lidt, har mere tålmodighed i køen */
+function*hvil(c){const l=fixtures.flatMap(f=>sidde(f,c));if(!l.length||c.mode)return;const s=pick(l);if(yield*saetSig(c,s,rnd(6,11),()=>{say(c,s.lig?pick(['Åh, næsten som sommerferie!','Her bliver jeg liggende lidt.']):pick(['Åh, det er rart lige at sidde.','Mine fødder trængte til en pause.','Sikke en god butik. Her kan man hvile sig!']),null,2.8);c.mood=.9;S.today.hvil=(S.today.hvil||0)+1}))c.ro=1.4}
+/* Et sted at stå, når man vil se på en ting, der ikke har varer */
+function foran(f,c,d=.62){const b=f.box,m=[(b.x0+b.x1)/2,(b.z0+b.z1)/2],w=(b.x1-b.x0)/2+d,h=(b.z1-b.z0)/2+d;let q=null,qd=1e9;for(const[x,z]of BACK(f.t)&&f.t!=='sofa'?[iV(f,0,FP[f.t][1]+d)]:[[m[0]+w,m[1]],[m[0]-w,m[1]],[m[0],m[1]+h],[m[0],m[1]-h]]){if(!friTil(x,z)||optaget(c,x,z))continue;const e=Math.hypot(x-c.x,z-c.z);if(e<qd){qd=e;q=[x,z]}}return q}
+/* Spejlet: hold tøjet op foran sig, drej lidt fra side til side, og beslut sig */
+function*spejle(c){const l=fixtures.filter(f=>f.t==='spejl');let f=null,q=null;for(const s of l.sort(()=>Math.random()-.5))if(q=foran(s,c,.8)){f=s;break}if(!f)return false;
+ yield*go(c,...q);if(!fixtures.includes(f)||Math.hypot(c.x-q[0],c.z-q[1])>.4)return false;const a=Math.atan2(f.x-c.x,f.z-c.z);c.want=a;for(let t=0;t<.9&&Math.abs(adiff(c.h,a))>.12;)t+=yield;
+ const it=c.kurv&&c.items.slice().reverse().find(i=>i.p.t==='cloth');let m=null;
+ if(it){c.kurv.ned=1;yield*wait(.4);c.reach=0;m=itemMesh(it.p,it.c);m.castShadow=false;const ht=c.wk.ht,y=['bukser','shorts','nederdel'].includes(it.p.w)?.62:.8;m.position.set(0,ht*y,.21);m.scale.setScalar(.001);c.body.add(m);if(it.m)it.m.visible=false;c.spm=m;for(let u=0;u<1;){u=Math.min(1,u+(yield)/.45);m.scale.setScalar(.35+.6*sm(0,1,u));m.position.set(-.1*(1-u),ht*(.5+(y-.5)*sm(0,1,u)),.3-.09*u);c.hR=[-.13,m.position.y-.05,.25];c.hB=[.13,m.position.y-.05,.25]}}
+ else c.wk.ge='hofte';
+ for(const d of[.45,-.45,0]){c.want=a+d;yield*wait(rnd(.55,.9))}
+ c.mood=1;say(c,pick(['Den klæder mig!','Hvor ser det godt ud!','Ja, den er lige mig.','Den passer til mine øjne.']),it?it.p.id+it.c:null,2.4);S.today.spejl=(S.today.spejl||0)+1;yield*wait(1.1);c.wk.ge='';
+ if(m){for(let u=1;u>0;){u-=(yield)/.4;const k=Math.max(0,u);m.scale.setScalar(.35+.6*k);m.position.y=c.wk.ht*(.45+.4*k);c.hR=[-.13,m.position.y-.05,.27];c.hB=[.13,m.position.y-.05,.27]}m.removeFromParent();c.spm=null;c.hR=c.hB=null;if(it.m)it.m.visible=true}if(c.kurv){c.kurv.ned=0;yield*wait(.3)}c.set=1;return true}
+/* Pynten bliver lagt mærke til */
+const PYNTS={sne:['Haha, en snemand!','Hej, hr. Snemand!'],gran:['Sikke et flot træ!','Det dufter af jul.'],ballon:['Balloner! Er der fest?','Hvor festligt!'],palme:['En palme! Så er det sommer.','Den palme er høj.'],plant:['Flotte planter.'],trug:['Sikke fine blomster!','De blomster dufter dejligt.'],lampe:['Hvor er lampen hyggelig.'],mann:['Det sæt er flot!','Sådan vil jeg også se ud.'],parasol:['Sådan en stol vil jeg have derhjemme.'],puf:['Den ser blød ud.'],sofa:['Flot sofa.']};
+function*beundr(c){const l=fixtures.filter(f=>PYNTS[f.t]&&!c.seen.includes(f)&&Math.hypot(f.x-c.x,f.z-c.z)<6);if(!l.length)return;const f=pick(l),q=foran(f,c);c.seen.push(f);if(!q)return;yield*go(c,...q);if(!fixtures.includes(f))return;face(c,f.x,f.z);c.gaze=topOf(f.t)>1.5?-.05:.28;yield*wait(.7);say(c,pick(PYNTS[f.t]),null,2.2);c.mood=Math.max(c.mood||0,.7);if(!c.hyg){c.hyg=1;S.rep=Math.min(5,S.rep+.01)}yield*wait(rnd(1,1.8));c.gaze=0}
+function livSlip(c){c.spm?.removeFromParent();c.spm=null;c.sid=0;c.sidT=0;c.sp0=null;c.hB=null;c.ro=0;c.set=0;c.hyg=0;c.vs=0;if(c.wk)c.wk.si=0}
+
+/* Spilleren kan også sætte sig */
+function plSid(f){const l=sidde(f,pl);if(!l.length)return;const s=l.sort((a,b)=>pd(...a.ud)-pd(...b.ud))[0];walk=null;pl.vx=pl.vz=pl.v=0;pl.sp0=s.k;pl.sidS={s,t:0,x0:pl.x,z0:pl.z,op:0};$('hint').hidden=true;bump()}
+function plRejs(){if(pl.sidS&&!pl.sidS.op&&pl.sidS.t>.2){pl.sidS.op=1;pl.sidS.x1=pl.x;pl.sidS.z1=pl.z;pl.sidS.t=0;bump()}}
+function plSidTick(dt){const q=pl.sidS,s=q.s;q.t+=dt;if(!sidGod(s)){pl.sidS=null;pl.sidT=0;pl.sp0=null;nudge(pl);good=null;return}
+ if(!q.op){pl.want=s.h;if(q.t<.35&&Math.abs(adiff(pl.h,s.h))>.5)q.t=Math.min(q.t,.3);const e=sm(.3,1.35,q.t);pl.x=q.x0+(s.x-q.x0)*e;pl.z=q.z0+(s.z-q.z0)*e;pl.sidT=q.t>.35?s.lig?2:1:0}
+ else{pl.sidT=0;const e=sm(0,.85,q.t);pl.x=q.x1+(s.ud[0]-q.x1)*e;pl.z=q.z1+(s.ud[1]-q.z1)*e;if(q.t>=.9){pl.sidS=null;pl.sp0=null;good=null;bump()}}}
+
+/* ---------- Ting, der bevæger sig ---------- */
+/* Tøj på bøjler svinger, når det bliver hængt op, eller naboen bliver taget */
+function sving(f,s,k=1){for(const o of f.slots)if(o.item&&o.t==='cloth'){const d=Math.hypot(o.x-s.x,o.y-s.y,o.z-s.z);if(d<.34){o.sv=Math.max(o.sv||0,(o===s?1:.55*(1-d/.5))*k);o.st0=o.st0||0}}}
+const svQ=new THREE.Quaternion();
+function tingTick(dt,T){for(const f of fixtures){for(const s of f.slots){if(s.pop>0){s.pop-=dt*4;if(s.t==='cloth'){s.pop=0;sving(f,s,.8);poseItem(f,s)}else poseItem(f,s,1+Math.sin(Math.max(0,s.pop)*Math.PI)*.12)}
+   if(s.sv>0){s.sv-=dt*.75;if(s.sv<=0||!s.item){s.sv=0;s.st0=0}else s.st0+=dt;if(s.item)poseItem(f,s)}}
+  if(f.t==='ballon'){f.g.rotation.x=Math.sin(T*.9+f.x)*.022;f.g.rotation.z=Math.sin(T*1.23+f.z)*.026}
+  if(f.t==='glas'){const L=f.g.userData.lid;let on=0;for(let i=-1;i<people.length;i++){const p=i<0?pl:people[i];if(p.reach>.12&&p.at&&Math.abs(p.at[0]-f.x)<1&&Math.abs(p.at[2]-f.z)<.8&&p.at[1]<1.4&&Math.hypot(p.x-f.x,p.z-f.z)<1.9){on=(p.x-f.x)*Math.sin(f.r)+(p.z-f.z)*Math.cos(f.r)>0?-1:1}}
+   L.u=L.u||0;if(on&&L.u<.02&&L.sd!==on){L.sd=on;L.position.z=on*.4;L.children.forEach(m=>m.position.z=-on*.4)}const q=L.u;L.u+=cl((on?1:0)-L.u,-dt*1.6,dt*3.4);if(q!==L.u)L.rotation.x=(L.sd||-1)*sm(0,1,L.u)*.95}}}
 
 /* ---------- Spillets tilstand ---------- */
 const OPEN=480,CLOSE=1200,KEY='min-toejbutik-v1';
@@ -2550,7 +2630,8 @@ function addInst(p,c,fold){const src=itemMesh(p,c),b=batchFor(src.material),key=
  if(id===undefined){const v=g.attributes.position.count,x=g.index.count;if(b.v+v>b.V||b.x+x>b.I){b.V=Math.max(b.V*1.6|0,b.v+v);b.I=Math.max(b.I*1.6|0,b.x+x);b.m.setGeometrySize(b.V,b.I)}id=b.m.addGeometry(g);b.v+=v;b.x+=x;b.ids.set(key,id)}
  if(b.n>=b.N){b.N*=2;b.m.setInstanceCount(b.N)}b.n++;return{b,id:b.m.addInstance(id)}}
 const iM=new THREE.Matrix4(),iL=new THREE.Matrix4(),iE=new THREE.Euler(),iQ=new THREE.Quaternion(),iP=new THREE.Vector3(),iS=new THREE.Vector3();
-function poseItem(f,s,k=1){if(!s.inst)return;f.g.updateMatrix();iL.compose(iP.set(s.x,s.y+(s.up||0),s.z),iQ.setFromEuler(iE.set(0,s.r,0)),iS.setScalar(k*(s.k||1)));s.inst.b.m.setMatrixAt(s.inst.id,iM.multiplyMatrices(f.g.matrix,iL))}
+let tingT=0;
+function poseItem(f,s,k=1){if(!s.inst)return;const w=s.sv>0?Math.sin(s.st0*8.5)*s.sv*s.sv:0;f.g.updateMatrix();iL.compose(iP.set(s.x,s.y+(s.up||0),s.z),iQ.setFromEuler(iE.set(0,s.r+w*.1,w*.13)),iS.setScalar(k*(s.k||1)));s.inst.b.m.setMatrixAt(s.inst.id,iM.multiplyMatrices(f.g.matrix,iL))}
 let shT=0;
 function setItem(f,i,p,c){const s=f.slots[i];clearItem(s);s.item={p,c,f,i};s.inst=addInst(p,c,s.t==='fold');s.f=f;poseItem(f,s);if(s.st!==undefined)restack(f,s.st);s.pop=1;shT=.4;return s}
 const slotAt=(f,s)=>{const c=Math.cos(f.r||0),q=Math.sin(f.r||0);return[f.x+s.x*c+s.z*q,s.y-(s.t==='cloth'?.15:0),f.z-s.x*q+s.z*c]};
@@ -2583,15 +2664,15 @@ const pool=[];let seenN=0;for(const h of GUESTS)h.seen=Math.random()*GUESTS.leng
 function npc(o,x,z,reg){const own=!Object.keys(o).length;let r=null;if(own){/* den person, det er længst tid siden man har set, så to ens aldrig er her samtidig */
   const busy=new Set(people.map(c=>c.who));let h=reg?FOLK[reg.id]:null;if(!h)for(const q of GUESTS)if(!REGID.has(q.id)&&!busy.has(q)&&(!h||q.seen<h.seen))h=q;h??=pick(GUESTS.filter(q=>!REGID.has(q.id)));h.seen=++seenN+Math.random()*7;const i=pool.findIndex(c=>c.who===h);if(i>=0){r=pool.splice(i,1)[0];restyle(r)}else o={id:h.id}}
  if(!r){r=person(o);gait(r);r.root.traverse(q=>{q.castShadow=false})}
- for(const k of['say','want','ready','laid','scan','paid','warn','wait','sum','pay','given','back','card','id2','walk','inside','party','wp','replan','life','at','gaze','spn','seen','fell','mood','reg','regDone','hL','hR','kn','duk','ask','hj','fejl'])r[k]=undefined;r.pooled=own;r.reg=reg;if(reg)sameLook(r,reg);else if(own&&S.egne){const l=S.egne.filter(d=>d.sold&&PID[d.id]);if(l.length&&Math.random()<Math.min(.3,.06+.03*S.tot.egen))wearTop(r,PID[pick(l).id],0)}r.mode='';r.sp=0;r.reach=0;r.x=x;r.z=z;r.h=0;r.items=[];r.v=rnd(1,1.28);r.root.position.set(x,0,z);scene.add(r.root);return r}
+ for(const k of['say','want','ready','laid','scan','paid','warn','wait','sum','pay','given','back','card','id2','walk','inside','party','wp','replan','life','at','gaze','spn','seen','fell','hv','set','hyg','mood','reg','regDone','hL','hR','kn','duk','ask','hj','fejl','sid','sidT','sp0','hB','ro','spm','vs','mv'])r[k]=undefined;r.pooled=own;r.reg=reg;if(reg)sameLook(r,reg);else if(own&&S.egne){const l=S.egne.filter(d=>d.sold&&PID[d.id]);if(l.length&&Math.random()<Math.min(.3,.06+.03*S.tot.egen))wearTop(r,PID[pick(l).id],0)}r.mode='';r.sp=0;r.reach=0;r.x=x;r.z=z;r.h=0;r.items=[];r.v=rnd(1,1.28);r.root.position.set(x,0,z);scene.add(r.root);return r}
 function face(c,x,z){c.want=Math.atan2(x-c.x,z-c.z)}
 function*wait(t){t*=1.5;while(t>0)t-=yield}
 function*go(c,x,z){
  let path=route(c.x,c.z,x,z);let len=0,p=[c.x,c.z];for(const q of path){len+=Math.hypot(q[0]-p[0],q[1]-p[1]);p=q}
- let left=len/c.v*2+4,sp=0;
+ let left=len/c.v*2+6,sp=0,tw=0;
  for(let n=0;n<path.length;n++){const q=path[n],nx=path[n+1],last=!nx;len=0;for(let i=n+1;i<path.length;i++)len+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);
-  while(true){const dt=yield;const dx=q[0]-c.x,dz=q[1]-c.z,d=Math.hypot(dx,dz);left-=dt;if(d<(last?.08:.16)||left<0)break;/* sæt i gang og brems blødt, vend sig først, og se mod næste hjørne i god tid */
-   const a=Math.atan2(dx,dz),f=cl(Math.cos(adiff(c.h,a))*1.5-.2,.06,1),to=Math.min(c.v*(c.st?.slow??1)*f,Math.sqrt(2*1.7*(d+len))+.12);sp+=cl(to-sp,-dt*4.5,dt*2.6);const st=Math.min(d,sp*dt);c.x+=dx/d*st;c.z+=dz/d*st;c.mv=sp;c.want=a;if(nx&&d<.55){const b=Math.atan2(nx[0]-q[0],nx[1]-q[1]);c.want=a+adiff(a,b)*.5*(1-d/.55)}if(c.replan){c.replan=false;c.mv=0;sp=0;if(c.inside){nudge(c,.27);yield*go(c,x,z);return}}}}
+  while(true){const dt=yield;const dx=q[0]-c.x,dz=q[1]-c.z,d=Math.hypot(dx,dz);left-=dt;if(d<(last?.08:Math.abs(c.vs||0)>.15?.4:.16)||left<0)break;const opt=last&&d<.75&&optaget(c,...q);if(opt===2&&d<.52)break;if(opt&&opt!==2){tw+=dt;sp=Math.max(0,sp-dt*4.5);if(d<.55||tw>1.2){if(tw>2.2)break;c.want=Math.atan2(dx,dz);continue}}/* sæt i gang og brems blødt, vend sig først, og se mod næste hjørne i god tid */
+   const a=Math.atan2(dx,dz),f=cl(Math.cos(adiff(c.h,a))*1.5-.2,.06,1),to=Math.min(c.v*(c.st?.slow??1)*f,Math.sqrt(2*1.7*(d+len))+.12);sp+=cl(to-sp,-dt*4.5,dt*2.6);const st=Math.min(d,sp*dt),a1=skridt(c,dx/d,dz/d,st,d+len);c.mv=sp;c.want=a1;if(nx&&d<.55&&Math.abs(c.vs)<.1){const b=Math.atan2(nx[0]-q[0],nx[1]-q[1]);c.want=a+adiff(a,b)*.5*(1-d/.55)}if(c.replan){c.replan=false;c.mv=0;sp=0;if(c.inside){nudge(c,.27);yield*go(c,x,z);return}}}}
  c.mv=0}
 const qpos=i=>[Math.max(RX0+.5,T.x-i*.95),T.z+(i?1.05:.86)];
 const WISH={tshirt:'en T-shirt',hoodie:'en hættetrøje',trøje:'en varm trøje',skjorte:'en skjorte',jakke:'en jakke',bukser:'et par bukser',shorts:'et par shorts',kjole:'en kjole',nederdel:'en nederdel',sportstøj:'noget sportstøj',badetøj:'noget badetøj',nattøj:'noget nattøj',sokker:'nogle sokker',sneakers:'et par sneakers',heels:'højhælede sko',ballerina:'et par ballerinaer','pæne sko':'et par pæne sko',støvler:'et par støvler',sandaler:'et par sandaler',hjemmesko:'et par hjemmesko',taske:'en taske',kasket:'en hue eller kasket',solbriller:'et par solbriller',tørklæde:'noget varmt til halsen',smykker:'et smykke',gave:'en gave'};
@@ -2614,10 +2695,10 @@ function makeWish(){
  if(Math.random()<(S.stage?.8:.9)){const g=w.filter(k=>inStock.has(k));if(g.length)l=g}
  const a=pick(l),k=[a];if(Math.random()<.4){const b=pick(l);if(b!==a)k.push(b)}return{party:false,k}}
 /* Et ledigt sted at stå ved et møbel. Helst dér, hvor ingen andre står */
-const freeStand=(f,c)=>{const o=people.concat(pl||[]),a=f.stand.filter(q=>!o.some(p=>p!==c&&Math.hypot(p.x-q[0],p.z-q[1])<.55));return pick(a.length?a:f.stand)};
+const freeStand=(f,c)=>{const o=people.concat(pl||[],boxes.filter(b=>!b.s&&!b.fly&&b.y<.3)),a=f.stand.filter(q=>!o.some(p=>p!==c&&Math.hypot(p.x-q[0],p.z-q[1])<.55));return pick(a.length?a:f.stand)};
 /* Gå rundt og kig: et par møbler, lidt til siden, rør ved noget, og sig måske noget om det */
 function*browse(c,n){c.seen??=[];
- while(n-->0){let l=fixtures.filter(f=>f.stand.length&&!c.seen.includes(f));if(!l.length)return;const w=l.map(f=>[f,Math.hypot(f.x-c.x,f.z-c.z)*rnd(.5,1.6)-(f.slots.some(s=>s.item)?3:0)]).sort((a,b)=>a[1]-b[1]),f=w[0][0];c.seen.push(f);
+ while(n-->0){if(!c.hv&&Math.random()<.3){c.hv=1;yield*hvil(c)}if(Math.random()<.28)yield*beundr(c);let l=fixtures.filter(f=>f.stand.length&&!c.seen.includes(f));if(!l.length)return;const w=l.map(f=>[f,Math.hypot(f.x-c.x,f.z-c.z)*rnd(.5,1.6)-(f.slots.some(s=>s.item)?3:0)]).sort((a,b)=>a[1]-b[1]),f=w[0][0];c.seen.push(f);
   yield*go(c,...freeStand(f,c));face(c,f.x,f.z);c.gaze=.16;yield*wait(rnd(.8,1.9));
   if(f.stand.length>1&&Math.random()<.35){c.gaze=0;yield*go(c,...freeStand(f,c));face(c,f.x,f.z);c.gaze=.16;yield*wait(rnd(.5,1.3))}
   const s=pick(f.slots.filter(s=>s.item&&!s.res));if(s&&Math.random()<.6){c.at=slotAt(f,s);if(!c.mode||c.mode==='item')c.reach=1;yield*wait(.5);if(s.item&&Math.random()<.5)say(c,pick(['Den er sød.','Fin farve!','Hmm, måske.','Sjovt mønster!','Den ligner min gamle.','Den føles blød.','Sådan en har min ven.']),s.item.p.id+s.item.c,2);yield*wait(rnd(.8,1.6))}
@@ -2654,7 +2735,7 @@ function*shopper(c){
   let hitS=hj&&hj.s.item?.p===hj.p&&fixtures.includes(hj.f)?[hj.f,hj.s]:findSlot(k,c);
   if(!hitS){const f=pick(fixtures.filter(f=>f.stand.length)),st=pick(f.stand);yield*go(c,...st);face(c,f.x,f.z);say(c,'Hmm …',null,1.4);yield*wait(1.5);hitS=findSlot(k,c)}
   if(!hitS){miss.push(k);const p=P.find(p=>p.w===k);c.mood=-.45;say(c,'Har I ikke '+WISH[k]+'?',p.id+0,2.6);S.today.miss[k]=(S.today.miss[k]||0)+1;yield*wait(1.7);continue}
-  const[f,s]=hitS;s.res=c;const st=f.stand.slice().sort((a,b)=>Math.hypot(a[0]-c.x,a[1]-c.z)-Math.hypot(b[0]-c.x,b[1]-c.z))[Math.random()*2|0];c.seen.push(f);
+  const[f,s]=hitS;s.res=c;const fri=f.stand.filter(q=>optaget(c,...q)!==2),st=(fri.length?fri:f.stand).slice().sort((a,b)=>Math.hypot(a[0]-c.x,a[1]-c.z)-Math.hypot(b[0]-c.x,b[1]-c.z))[Math.random()*2|0];c.seen.push(f);
   yield*go(c,...(st||f.stand[0]));face(c,f.x,f.z);yield*wait(rnd(.7,1.6));if(!f.stand.some(q=>Math.hypot(q[0]-c.x,q[1]-c.z)<.6)){say(c,'Hov, den er flyttet!',null,2);yield*go(c,...f.stand[0]);face(c,f.x,f.z)}
   const it=s.item;if(!it){miss.push(k);continue}
   const r=priceOf(it.p)/it.p.sell,tol=1+Math.random()**1.3*.55+(w.party?.12:0);
@@ -2665,14 +2746,15 @@ function*shopper(c){
  // prøv tøjet i festsalen
  if(S.left&&c.items.some(i=>i.p.t==='cloth')&&Math.random()<.5){const b=booths.find(b=>!b.busy);if(b){b.busy=c;say(c,'Jeg prøver den lige.',null,2.4);yield*go(c,b.x,-4.4);b.open=1;c.want=Math.PI;yield*wait(.4);
   while(c.z>-5.3){c.z-=(yield)*.85;c.mv=1}c.mv=0;c.want=0;b.open=0;yield*wait(rnd(3,5));b.open=1;yield*wait(.5);while(c.z<-4.4){c.z+=(yield)*.85;c.mv=1}b.busy=null;say(c,pick(['Den passer perfekt!','Hvor er den flot!','Den tager jeg!']),null,2.4);yield*wait(.8)}}
+ if(Math.random()<.65&&fixtures.some(f=>f.t==='spejl'))yield*spejle(c);
  // et sidste kig på vejen. Nogle finder én ting mere
- if(!w.party&&c.items.length===1&&Math.random()<(goA?.62:.45)){yield*(goA?browseA(c,goA):browse(c,1));const f=c.seen[c.seen.length-1],s=f&&fixtures.includes(f)&&f.slots.find(s=>s.item&&!s.res&&s.item.p.w!==c.items[0].p.w);if(s&&Math.random()<.55&&priceOf(s.item.p)<=s.item.p.sell*1.2&&f.stand.some(q=>Math.hypot(q[0]-c.x,q[1]-c.z)<.6)){const it=s.item;if(yield*tagVare(c,f,s)){arSold(f);c.mood=1;sfx.put();say(c,pick(['Den tager jeg også!','Den passer til!']),it.p.id+it.c,2);yield*wait(.8)}}}
+ if(!w.party&&c.items.length===1&&Math.random()<(goA?.62:.45)+(c.set?.2:0)){yield*(goA?browseA(c,goA):browse(c,1));const f=c.seen[c.seen.length-1],s=f&&fixtures.includes(f)&&f.slots.find(s=>s.item&&!s.res&&s.item.p.w!==c.items[0].p.w);if(s&&Math.random()<.55&&priceOf(s.item.p)<=s.item.p.sell*1.2&&f.stand.some(q=>Math.hypot(q[0]-c.x,q[1]-c.z)<.6)){const it=s.item;if(yield*tagVare(c,f,s)){arSold(f);c.mood=1;sfx.put();say(c,pick(['Den tager jeg også!','Den passer til!']),it.p.id+it.c,2);yield*wait(.8)}}}
  // kø ved kassen
  Q.push(c);c.wait=0;let at=-1;
  while(!c.paid){const i=Q.indexOf(c);if(at!==i){at=i;c.ready=false;yield*go(c,...qpos(i));if(Q.indexOf(c)!==at)continue;if(i)c.want=Math.PI/2;else{c.want=Math.PI;c.ready=true;yield*lay(c)}}
-  const dt=yield;c.wait+=dt;c.mood=c.scan?.7:Math.max(-1,.6-c.wait/85/taalmod());
-  if(c.wait>120*taalmod()&&!c.warn&&!c.scan){c.warn=1;say(c,'Er der nogen ved kassen?',null,3);sfx.no()}
-  if(c.wait>190*taalmod()&&!c.scan){Q.splice(Q.indexOf(c),1);for(const it of c.items)putBack(it);
+  const dt=yield;c.wait+=dt;c.mood=c.scan?.7:Math.max(-1,.6-c.wait/85/taalmod()/(c.ro||1));
+  if(c.wait>120*taalmod()*(c.ro||1)&&!c.warn&&!c.scan){c.warn=1;say(c,'Er der nogen ved kassen?',null,3);sfx.no()}
+  if(c.wait>190*taalmod()*(c.ro||1)&&!c.scan){Q.splice(Q.indexOf(c),1);for(const it of c.items)putBack(it);
    c.items=[];c.mode='';S.rep=Math.max(1,S.rep-.18);S.today.sad++;c.mood=-1;regEnd(c,false);say(c,'Jeg gider ikke vente mere!',null,3);toast('En kunde gik, fordi køen var for lang','bad');if(c.kurv)yield*aflever(c);yield*go(c,0,7);c.inside=false;yield*go(c,...exit);return}}
  c.mood=1;regEnd(c,true);const full=w.party&&c.items.length===2;S.rep=Math.min(5,S.rep+(full?.13:miss.length?.02:.07));S.today.happy++;if(full){S.tot.party++}
  say(c,full?'Nu er jeg klar til festen!':c.reg?pick(['Tak! Vi ses snart!','Du er altid så flink!']):pick(['Tak for hjælpen!','Hav en god dag!','Tak, vi ses!']),null,3);
@@ -2743,15 +2825,14 @@ function payTick(dt){if(!paying||(paying.t-=dt)>0)return;const{c,who}=paying,sum
  sfx.cash();toast('+'+kr(sum),'good');who.mood=1;setTimeout(()=>{who.mood=.3},2600);c.paid=true;Q.shift();
  const b=new Kit().rbox(.3,.34,.13,.015,c.items.some(i=>i.p.lux)?'#ffd12e':'#e23a5f',0,-.5,0).tor(.06,.008,Math.PI,'#fff',0,-.33,0).box(.18,.05,.134,'#fff',0,-.47,0).mesh();b.castShadow=false;c.body.add(b);b.fra=new THREE.Vector3(BAG.x,BAG.y+.5,BAG.z);c.bag=b;
  setTimeout(()=>{if(!running)return;say(who,'Næste!',null,1.8,true);ding()},350);bump()}
-function release(c){c.root.removeFromParent();for(const it of c.items)it.m?.removeFromParent();c.items=[];kurvVaek(c);c.hL=c.hR=null;c.bag?.removeFromParent();c.bag=null;c.card?.removeFromParent();c.card=null;c.say=null;if(c.pooled)pool.push(c)}
+function release(c){livSlip(c);c.root.removeFromParent();for(const it of c.items)it.m?.removeFromParent();c.items=[];kurvVaek(c);c.hL=c.hR=null;c.bag?.removeFromParent();c.bag=null;c.card?.removeFromParent();c.card=null;c.say=null;if(c.pooled)pool.push(c)}
 let spawnT=1.5,walkT=2;
-function spawn(){const l=Math.random()<.5;const c=npc({},l?-18.4:18.4,rnd(7.6,8.8),regNow());c.life=shopper(c);c.life.next();people.push(c)}
-function*stroll(c,to){const dir=Math.sign(to-c.x),st=c.z<12&&Math.random()<.45?rnd(-4,4):null;let seen=0;while(Math.abs(c.x-to)>.3){const dt=yield;c.x+=Math.sign(to-c.x)*c.v*dt;c.mv=c.v;c.want=to>c.x?Math.PI/2:-Math.PI/2;if(st!==null&&!seen&&(c.x-st)*dir>0){seen=1;c.mv=0;c.want=Math.PI;yield*wait(rnd(1.6,3.4))}}}
+function spawn(){const l=Math.random()<.5;const c=npc({},l?-18.4:18.4,rnd(7.6,8.8),regNow());c.h=c.want=l?Math.PI/2:-Math.PI/2;c.life=shopper(c);c.life.next();people.push(c)}
+function*stroll(c,to){const dir=Math.sign(to-c.x),st=c.z<12&&Math.random()<.45?rnd(-4,4):null;let seen=0,sp=c.v;const z0=c.z;while(Math.abs(c.x-to)>.3){const dt=yield,f=cl(Math.cos(adiff(c.h,dir*Math.PI/2))*1.4-.2,0,1);sp+=cl(c.v*f-sp,-dt*4,dt*2.4);const v=cl((z0-c.z)*.5,-.35,.35),l=Math.hypot(1,v);c.want=skridt(c,dir/l,v/l,sp*dt,9);c.mv=sp;if(st!==null&&!seen&&(c.x-st)*dir>0){seen=1;while(sp>.05){const dt=yield;sp=Math.max(0,sp-dt*2.5);c.x+=dir*sp*dt;c.mv=sp}c.want=Math.PI;c.mv=0;yield*wait(rnd(1.6,3.4))}}}
 function stepPeople(dt){
  if(open){spawnT-=dt;const n=people.filter(c=>!c.walk).length;if(spawnT<=0){const g=GROW[level()];spawnT=1.9*(15-S.rep*2)*g.f*rnd(.55,1.3)*(S.min>960?.8:1)*(1-.05*Math.min(3,new Set(vindue().map(p=>p.w)).size))*(1-.065*upv('rekl'))*pyntF();if(n<g.max)spawn()}}
- walkT-=dt;if(walkT<=0){walkT=rnd(8,18);if(people.filter(c=>c.walk).length<3){const l=Math.random()<.5?-1:1,o=Math.random()<.5,c=npc({},l*27,o?rnd(8.9,9.4):20.4);c.walk=1;c.life=stroll(c,-l*27);c.life.next();people.push(c)}}
- for(let i=people.length-1;i>=0;i--){const c=people[i];c.mv=0;const r=c.life.next(dt);if(r.done){release(c);people.splice(i,1);continue}
-  if(c.mv&&!c.walk)for(const o of people)if(o!==c&&!o.walk){const dx=c.x-o.x,dz=c.z-o.z,d=Math.hypot(dx,dz);if(d<.42&&d>.001){c.x+=dx/d*dt*.9-dz/d*dt*.7;c.z+=dz/d*dt*.9+dx/d*dt*.7}}
+ walkT-=dt;if(walkT<=0){walkT=rnd(8,18);if(people.filter(c=>c.walk).length<3){const l=Math.random()<.5?-1:1,o=Math.random()<.5,c=npc({},l*27,o?rnd(8.9,9.4):20.4);c.walk=1;c.h=c.want=-l*Math.PI/2;c.life=stroll(c,-l*27);c.life.next();people.push(c)}}
+ plads(dt);for(let i=people.length-1;i>=0;i--){const c=people[i];c.mv=0;const r=c.life.next(dt);if(r.done){release(c);people.splice(i,1);continue}
   spin(c,dt,4.6,3.4);c.root.position.set(c.x,0,c.z);c.root.rotation.y=c.h;kurvTick(c,dt);animate(c,dt,c.mv);if(c.bag)poseTick(c,dt)}mvTick(dt)}
 const adiff=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a)),turn=(a,b,k)=>a+adiff(a,b)*Math.min(1,k);
 
@@ -2829,6 +2910,8 @@ function findAction(){near=null;const L=[];const add=(d,max,label,fn,at,rep)=>{i
  if(!carry)add(pd(.8+OX,-9.22+OZ)-.3,1.05,'Design en trøje',openStudio,[.1+OX,-9.22+OZ]);
  if(!carry){let d=.75;for(const f of fixtures){const q=rd(f.box);if(q<d){d=q;near=f}}}
  if(S.left&&!carry&&pl.x<-X-.2){const c=!open&&S.showD!==S.day;if(c||pd(-8.9,-.6)<1.3)add(c&&!L.length?.1:pd(-8.9,-.6),c&&!L.length?1:1.3,'Hold modeshow',openShow,c&&pd(-8.9,-.6)>1.3?[pl.x,pl.z]:[-8.9,-.6])}
+ if(pl.sidS)return{label:'Rejs dig',fn:plRejs,at:[pl.x,pl.z]};
+ if(!L.length&&!carry)for(const f of fixtures)if(SIDP[f.t]&&rd(f.box)<.75&&sidde(f,pl).length){add(rd(f.box),.75,f.t==='parasol'?'Læg dig i stolen':'Sæt dig',()=>plSid(f),[f.x,f.z]);break}
  if(!L.length&&!carry)add(pd(cat.x,cat.z),1.15,'Klap katten',petCat,[cat.x,cat.z]);
  return L.sort((a,b)=>a.d-b.d)[0]||null}
 let tagT=0;function take(b){tagT=performance.now();boxes.splice(boxes.indexOf(b),1);settle(b);carry=b;{const w=new THREE.Vector3(b.x,b.g.position.y,b.z);pl.want=Math.atan2(b.x-pl.x,b.z-pl.z);b.g.position.set(0,.92,.44);b.g.rotation.set(0,0,0);pl.body.add(b.g);boxLift(b,w,b.r)}pl.mode='box';sfx.box();bump()}
@@ -2991,12 +3074,12 @@ $('bSound').onclick=()=>{mute=!mute;audio();$('sw').style.display=mute?'none':''
 /* Sikkerhedsnet: kommer man alligevel ind i en væg eller et lukket rum, sættes man tilbage, hvor man lige stod */
 let good=null;
 function keepIn(o){push(o,.3);push(o,.3);if(good&&Math.hypot(o.x-good[0],o.z-good[1])>.5||!canBe(o.x,o.z)||hit(o.x,o.z,.1)){const g=good&&canBe(...good)&&!hit(...good,.1)?good:cellAt(freeCell(...(good||[o.x,o.z])));o.x=g[0];o.z=g[1]}good=[o.x,o.z]}
-function standAt(x,z){[pl.x,pl.z]=hit(x,z,.3)||!canBe(x,z)?cellAt(freeCell(x,z)):[x,z];good=null;pl.vx=pl.vz=pl.v=0}
+function standAt(x,z){if(pl.sidS){pl.sidS=null;pl.sidT=0;pl.sp0=null}[pl.x,pl.z]=hit(x,z,.3)||!canBe(x,z)?cellAt(freeCell(x,z)):[x,z];good=null;pl.vx=pl.vz=pl.v=0}
 /* Farten vokser og falder blødt, så man ikke starter og stopper i ét ryk */
 function glide(x,z,k,dt){const e=1-Math.exp(-k*dt);pl.vx=(pl.vx||0)+(x-(pl.vx||0))*e;pl.vz=(pl.vz||0)+(z-(pl.vz||0))*e;pl.v=Math.hypot(pl.vx,pl.vz);if(pl.v<.03&&!x&&!z){pl.vx=pl.vz=pl.v=0}pl.x+=pl.vx*dt;pl.z+=pl.vz*dt}
 function movePlayer(dt){
  let ix=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),iy=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0);if(joy){ix=joy.dx;iy=-joy.dy}
- let m=Math.min(1,Math.hypot(ix,iy));if(m<.12)m=0;let sp=0;
+ let m=Math.min(1,Math.hypot(ix,iy));if(m<.12)m=0;let sp=0;if(pl.sidS){if(m||walk)plRejs();plSidTick(dt);spin(pl,dt,6,3.6);pl.root.position.set(pl.x,0,pl.z);pl.root.rotation.y=pl.h;animate(pl,dt,0);return}
  if(!m&&walk){const p=walk.path[0],dx=p?p[0]-pl.x:0,dz=p?p[1]-pl.z:0,d=Math.hypot(dx,dz);walk.t-=dt;
   if(!p||walk.t<0){const w=walk;walk=null;if(w.face)pl.want=Math.atan2(w.face[0]-pl.x,w.face[1]-pl.z);if(w.b&&w.t>0&&!w.b.fly&&!carry&&boxes.includes(w.b)&&pd(w.b.x,w.b.z)<1.5)take(w.b);else if(w.spot&&w.t>0&&carry&&pd(...w.spot.at)<1.1&&spotFree(w.spot.x,w.spot.y,w.spot.z))shelve(w.spot);else if(w.act&&w.t>0){action=findAction();if(action&&w.act.test(action.label)){if(w.aim&&carry&&action.rep===w.aim[0])stock(...w.aim);else press()}}}
   else if(d<(walk.path.length>1?.16:.09))walk.path.shift();
@@ -3004,7 +3087,7 @@ function movePlayer(dt){
  if(m){const sy=Math.sin(yaw),cy=Math.cos(yaw),dx=-sy*iy+cy*ix,dz=-cy*iy-sy*ix,l=Math.hypot(dx,dz);sp=m*(keys.shift?Math.max(2.7,gangV()):gangV())*(carry?.9:1);pl.want=Math.atan2(dx,dz);{/* man går dér, hvor kroppen peger hen, og drejer derfor i en blød bue. Ved en helt modsat retning vender man sig først */const a=adiff(pl.h,pl.want);sp*=Math.max(.04,Math.cos(Math.min(1.5,Math.abs(a)*.85)));const g=cl(1-Math.abs(a)/.6,0,1),u=Math.sin(pl.h)*(1-g)+dx/l*g,v=Math.cos(pl.h)*(1-g)+dz/l*g,q=Math.hypot(u,v)||1;glide(u/q*sp,v/q*sp,8,dt)};walk=null;$('hint').hidden=true;
   if(performance.now()-lastDrag>900){const d=adiff(yaw,pl.want+Math.PI);yaw+=Math.sin(d)*dt*1.5}}
  if(!m&&!walk)glide(0,0,10,dt);
- pl.x=Math.max(-18.3,Math.min(18.3,pl.x));pl.z=Math.min(ZF+3.6,pl.z);keepIn(pl);
+ pl.x=Math.max(-18.3,Math.min(18.3,pl.x));pl.z=Math.min(ZF+3.6,pl.z);kasseTick(dt);keepIn(pl);
  spin(pl,dt,8,4.8);pl.root.position.set(pl.x,0,pl.z);pl.root.rotation.y=pl.h;bmTick(dt);animate(pl,dt,sp)}
 /* Tryk på noget for at gå derhen og bruge det */
 let walk=null;const ray=new THREE.Raycaster();
@@ -3031,7 +3114,7 @@ function tapAt(cx,cy){if(paused||tillOn)return;ray.setFromCamera(new THREE.Vecto
  goTo(best||{},R)}
 /* Gå hen til en ting, og gør det, man kan gøre dér */
 function goTo(o,R){const P3=new THREE.Vector3();let to;if(o.b){const dx=pl.x-o.b.x,dz=pl.z-o.b.z,d=Math.hypot(dx,dz)||1;to=o.b.s?[o.b.x+Math.sin(o.b.r)*.82,o.b.z+Math.cos(o.b.r)*.82]:d<1?[pl.x,pl.z]:[o.b.x+dx/d*.75,o.b.z+dz/d*.75];o.face=[o.b.x,o.b.z];o.act=/Saml/}
- else if(o.f){const s=(o.f.stand.length?o.f.stand:[[o.f.x,o.f.box.z1+.6]]).slice().sort((a,b)=>Math.hypot(a[0]-pl.x,a[1]-pl.z)-Math.hypot(b[0]-pl.x,b[1]-pl.z));to=s[0];o.face=[o.f.x,o.f.z];o.act=/Hæng|Stil|Læg/}
+ else if(o.f){const s9=SIDP[o.f.t]?sidde(o.f,pl).map(q=>q.ud):[],s=(s9.length?s9:o.f.stand.length?o.f.stand:[[o.f.x,o.f.box.z1+.6]]).slice().sort((a,b)=>Math.hypot(a[0]-pl.x,a[1]-pl.z)-Math.hypot(b[0]-pl.x,b[1]-pl.z));to=s[0];o.face=[o.f.x,o.f.z];o.act=SIDP[o.f.t]?/Sæt dig|Læg dig/:/Hæng|Stil|Læg/}
  else if(o.cat){const d=pd(cat.x,cat.z)||1;to=d<1?[pl.x,pl.z]:[cat.x+(pl.x-cat.x)/d*.6,cat.z+(pl.z-cat.z)/d*.6];o.face=[cat.x,cat.z];o.act=/Klap/}
  else if(o.ask){const c=o.ask,d=pd(c.x,c.z)||1;to=d<1?[pl.x,pl.z]:[c.x+(pl.x-c.x)/d*.85,c.z+(pl.z-c.z)/d*.85];o.face=[c.x,c.z];o.act=/Hjælp kunden/}
  else if(o.to)to=o.to;else{if(!R)return;const p=R.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),P3);if(!p||p.distanceTo(R.origin)>26)return;to=[p.x,Math.min(ZF+3.4,p.z)]}
@@ -3060,7 +3143,7 @@ function step(dt){
  action=findAction();if(tagF&&(!fixtures.includes(tagF)||rd(tagF.box)>1.15||tillOn))tagStop();{const f=carry?nearAll().map(f=>f.id).join():'';if(f!==boxF){boxF=f;bump()}}
  for(const b of booths){const k=b.open?.25:1;b.m.scale.x+=(k-b.m.scale.x)*Math.min(1,dt*7);b.m.position.x=b.x-.8*(1-b.m.scale.x)}
  let near=false;for(const o of[pl,...people])if(!o.walk&&Math.abs(o.x)<1.6&&Math.abs(o.z-ZF)<1.7&&(o===pl||open||o.inside))near=true;doorOpen+=((near?1:0)-doorOpen)*Math.min(1,dt*6);for(const d of doors)d.position.x=d.s*(.6+doorOpen*1.08);
- for(const f of fixtures)for(const s of f.slots)if(s.pop>0){s.pop-=dt*4;poseItem(f,s,1+Math.sin(Math.max(0,s.pop)*Math.PI)*.22)}
+ tingT+=dt;tingTick(dt,tingT);
  goals();if((saveT+=dt)>6){saveT=0;save()}}
 let nedT=0,nedTrin=0,maalN=0,last=0,slow=0,frames=0,menuA=0,menuB=null;
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?66:54;cam.updateProjectionMatrix()}
@@ -3107,7 +3190,7 @@ function preview(n){for(const f of fixtures){f.slots.forEach(clearItem);f.g.remo
  for(const id of n>1?OWN0:S.own)addFixture(id);refresh();fixtures.forEach((f,j)=>f.slots.forEach((s,i)=>{const l=P.filter(p=>fits(s,p)&&!p.lux),p=l[(i*37+j*61)%l.length];setItem(f,i,p,(i+j)%p.col.length)}));shT=0;shadows()}
 preview(saved?saved.stage:0);
 whoOk=true;if(!$('newg').hidden&&$('newg').style.display!=='none')whoPic();$('boot').remove();$('start').hidden=false;requestAnimationFrame(frame);
-window.butik={UP,upKoeb,upG,openBog,closeBog,openPak,openPynt,openStyl,stylGaade,stylV,colOf,farveN,klareC,pyntP,pyntRunde,pakDel,opDagens,GOALS,asker,tagStart,get spil(){return spil},get tagF(){return tagF},ren:renderer,cam,get gpuLog(){return gpuLog},kalibrer,gpuTid,AMB,goerLet,BIL,rumLys,rumBestil,SPOT,NET,hemi,sun,scene,billeder,vaegSaet,openVaeg,ramNu,RAM,MOTIV,VM,tapAt,catPose,take,drop,stock,go,qpos,tagVare,hentKurv,aflever,lay,release,mv,get Q(){return Q},shelfSpots,openShow,endShow,startShow,showStep,figShot,modelFor,outfit,THEMES,goods,autoFit,showUI,get show(){return show},set show(v){show=v},openStudio,eAdd,eProd,eNew,eStock,wearTop,artTex,get dz(){return dz},areaNew,areaEdit,areaShow,areaDel,areaAt,areaOf,planSell,planAt,vindue,MOB,addFixture,setItem,mobPic,fits,itemsOf:()=>P,REG,regEnd,npc,gait,spin,get tillOn(){return tillOn},giveBack,get paying(){return paying},back,FOLK,person,restyle,animate,get reach(){return reach},canBe,area,standAt,unstick(){good=null},grow,bump,next:newDay,growNow(){rebuild(nextUp())},setStage,level,T,get stage(){return stage},get room(){return[RX0,RX1,BZ,OX,OZ]},musicStep,musicBus,EIGHT,setStyle,STYLES,get style(){return style},openPlan,closePlan,planStep,planDown,planMove,planUp,planTurn,planUndo,valid,get plan(){return plan},cat,petCat,get lev(){return lev},place,refresh,route,tapAt,cam,THREE,setLeft,get near(){return near},get walk(){return walk},get S(){return S},get people(){return people},get fixtures(){return fixtures},get boxes(){return boxes},get pl(){return pl},get Q(){return Q},get action(){return action},get open(){return open},get carry(){return carry},step,press,deliver,P,shot,mesh:itemMesh,tiles,tileC,renderer,hud,PID,set yaw(v){yaw=v},set pitch(v){pitch=v},info:renderer.info};
+window.butik={kam:camera,levt:L=>deliverMix(L,true),booths,sætÅben(v){open=v},sidde,plSid,plRejs,spejle,hvil,beundr,saetSig,sving,foran,UP,upKoeb,upG,openBog,closeBog,openPak,openPynt,openStyl,stylGaade,stylV,colOf,farveN,klareC,pyntP,pyntRunde,pakDel,opDagens,GOALS,asker,tagStart,get spil(){return spil},get tagF(){return tagF},ren:renderer,cam,get gpuLog(){return gpuLog},kalibrer,gpuTid,AMB,goerLet,BIL,rumLys,rumBestil,SPOT,NET,hemi,sun,scene,billeder,vaegSaet,openVaeg,ramNu,RAM,MOTIV,VM,tapAt,catPose,take,drop,stock,go,qpos,tagVare,hentKurv,aflever,lay,release,mv,get Q(){return Q},shelfSpots,openShow,endShow,startShow,showStep,figShot,modelFor,outfit,THEMES,goods,autoFit,showUI,get show(){return show},set show(v){show=v},openStudio,eAdd,eProd,eNew,eStock,wearTop,artTex,get dz(){return dz},areaNew,areaEdit,areaShow,areaDel,areaAt,areaOf,planSell,planAt,vindue,MOB,addFixture,setItem,mobPic,fits,itemsOf:()=>P,REG,regEnd,npc,gait,spin,get tillOn(){return tillOn},giveBack,get paying(){return paying},back,FOLK,person,restyle,animate,get reach(){return reach},canBe,area,standAt,unstick(){good=null},grow,bump,next:newDay,growNow(){rebuild(nextUp())},setStage,level,T,get stage(){return stage},get room(){return[RX0,RX1,BZ,OX,OZ]},musicStep,musicBus,EIGHT,setStyle,STYLES,get style(){return style},openPlan,closePlan,planStep,planDown,planMove,planUp,planTurn,planUndo,valid,get plan(){return plan},cat,petCat,get lev(){return lev},place,refresh,route,tapAt,cam,THREE,setLeft,get near(){return near},get walk(){return walk},get S(){return S},get people(){return people},get fixtures(){return fixtures},get boxes(){return boxes},get pl(){return pl},get Q(){return Q},get action(){return action},get open(){return open},get carry(){return carry},step,press,deliver,P,shot,mesh:itemMesh,tiles,tileC,renderer,hud,PID,set yaw(v){yaw=v},set pitch(v){pitch=v},info:renderer.info};
 </script>
 <script>if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 </body>

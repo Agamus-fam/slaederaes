@@ -358,7 +358,7 @@ function raceFrame(dt, now) {
     if (o.is && !s.frozen) { const p = tmp.copy(o.v.group.position); p.y += 0.7; R.fx.burst('fri', p); } o.is = s.frozen; // sneen ryger af, når man er fri igen
     o.skaerm?.update(sd, !r.grounded && R.track.toppe.some((p) => r.s > p.s && r.s < p.s + 70) && r.air > 0.6, t);
     o.v.update(sd, s);
-    o.pos.copy(o.v.group.position); R.track.retning(rs, o.dir); if (r.duck && r.grounded && sd && (o.vind = (o.vind || 0) + sd) > 0.035) { o.vind = 0; R.fx.burst('vind', o.pos, o.dir); } s.grounded = r.grounded; R.fx.trail(r.id, o.pos, o.dir, s);
+    o.pos.copy(o.v.group.position); R.track.retning(rs, o.dir); if (r.duck && r.grounded && sd && (o.tryk = (o.tryk || 0) + sd) > 0.045) { o.tryk = 0; R.fx.burst('tryk', o.pos, o.dir); } s.grounded = r.grounded; R.fx.trail(r.id, o.pos, o.dir, s);
   }
   if (R.klip && sd && t > 0 && !R.results) R.klip.optag(sim.t);
   for (let i = 0; i < R.cams.length; i++) camera(R, i, Math.max(sd, 0.0001));

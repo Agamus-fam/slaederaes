@@ -210,7 +210,7 @@ function onSim(kind, r, d) {
     case 'skub': { const o = R.views.get(d.o.id), q = d.o; if (!o) break; v.skub = -d.d * 0.6; o.skub = d.d * 2; if (near || q.kind === 'local') { audio.sfx('skub', { vol: loc || q.kind === 'local' ? 1 : 0.35 }); R.tm.vis('skub', o.v.group); R.fx.burst('stoed', R.track.toWorld((r.s + q.s) / 2 + 1, (r.x + q.x) / 2, q.y + 0.5, tmp)); } if (loc) { shake(r, 0.15); ui.message(r.view, 'Du skubbede ' + q.name + '!', 'godt', { char: q.char }); } if (q.kind === 'local') { shake(q, 0.35); if (!loc) ui.message(q.view, r.name + ' skubbede dig!', 'av', { char: r.char }); }
       if (G.room && d.fjern && R.own(r)) G.room.event({ k: 'skub', by: r.id, to: q.id, d: d.d }); break; }
     case 'stoed': { const o = R.views.get(d.o.id), me = [r, d.o].find((q) => q.kind === 'local'); if (!o || !me) break; v.skub = -d.d; o.skub = d.d; audio.sfx('stoed'); R.fx.burst('stoed', R.track.toWorld((r.s + d.o.s) / 2 + 2, (r.x + d.o.x) / 2, Math.max(r.y, d.o.y) + 0.4, tmp)); for (const q of [r, d.o]) if (q.kind === 'local') shake(q, 0.14); break; }
-    case 'land': S('land'); if (d.hard) B('land'); break;
+    case 'land': S('land'); if (d.hard) { B('land'); if (loc) shake(r, 0.22); } break;
     case 'duk': if (loc) S('duk'); break;
     case 'trick': S('trick'); B('stjerner'); if (loc) ui.message(r.view, 'Trick!', 'godt'); break;
     case 'boost': S('boost'); B('boost'); break;
@@ -304,7 +304,7 @@ function camera(R, i, dt) {
     u.vis = Math.tan(c.fov * Math.PI / 360) * Math.hypot(back, up) * asp; u.f = damp(u.f ?? 0.6, clamp(1 - (u.vis - 1.35) / Math.max(2, T.halfWidth(r.ds) - 0.95), 0.3, 0.86), 3, dt); }
   if (u.sh > 0 && !reduced) { u.sh = Math.max(0, u.sh - dt); c.position.x += Math.sin(R.t * 71) * u.sh * 0.5; c.position.y += Math.sin(R.t * 93) * u.sh * 0.4; }
   if (r.finished) lkUp.set(0, 1, 0); c.up.copy(lkUp); c.lookAt(tmp); if (!reduced) c.rotateZ(-r.steer * 0.018); if (G.views[i].rotated) c.rotateZ(Math.PI);
-  const f = 64 + tall * 11 - wide * 8 + (u.lp || 0) * LK.F + (reduced ? 0 : u.boost * 9 + u.nitro * 9 + (u.fart = damp(u.fart || 0, clamp((r.speed - 16) / 12, 0, 1), 2.5, dt)) * 7); if (Math.abs(f - c.fov) > 0.05 || c.aspect !== asp) { c.fov = f; c.aspect = asp; c.updateProjectionMatrix(); }
+  const f = 64 + tall * 11 - wide * 8 + (u.lp || 0) * LK.F + (reduced ? 0 : u.boost * 9 + u.nitro * 9 + (u.fart = damp(u.fart || 0, clamp((r.speed - 16) / 12, 0, 1), 2.5, dt)) * 7 + (u.styrt = damp(u.styrt || 0, clamp((r.speed - 28) / 12, 0, 1), 2.5, dt)) * 7); if (Math.abs(f - c.fov) > 0.05 || c.aspect !== asp) { c.fov = f; c.aspect = asp; c.updateProjectionMatrix(); }
   T.toWorld(r.ds + 6, r.dx, r.dy, R.focus[i]); R.focusS[i] = r.ds;
 }
 /** Efter målstregen glider alle hen på hver sin plads omkring bålet */

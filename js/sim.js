@@ -50,7 +50,7 @@ export class Sim {
     const star = r.starT > 0;
 
     // fart
-    let target = BASE + clamp((tr.faldAt(r.s) - 0.13) * 27, -2.5, 10) + Math.min(r.cookies, 10) * 0.13;
+    let target = BASE + clamp((tr.faldAt(r.s) - 0.13) * 25, -2.5, 13) + Math.min(r.cookies, 10) * 0.13;
     if (r.duck && r.grounded) target += 1.1;
     const behind = clamp((this.leadS - r.s - 12) / 150, 0, 1);
     if (r.kind === 'bot') {
@@ -64,7 +64,7 @@ export class Sim {
       if (tr.skaal) { const c = tr.curvature(r.s), u = Math.abs(c) > 0.004 ? clamp(-Math.sign(c) * r.x / Math.max(1, tr.halfWidth(r.s) - 1), 0, 1) : 0; if (u > 0.25) { target += 6.5 * u * Math.min(1, Math.abs(c) / 0.011); r.medvind = u > 0.55 ? 2 : 0; } }
       const b = r.x < 0 ? tr.boelge(r.s, t) : null; if (b !== null && b > -6.5 && b < 2.5) { r.medvind = 3; target = Math.max(target, 30.5); } }
     if (r.medvind !== (r.medvindF || 0)) { if (r.medvind && t - (r.medvindT ?? -9) > 1.2) this.emit('medvind', r, { slags: r.medvind }); if (r.medvindF) r.medvindT = t; r.medvindF = r.medvind; }
-    target *= this.pace; let k = r.medvind ? 2.6 : r.opT > 0 ? 0.85 : 1.1;
+    target *= this.pace; let k = r.medvind ? 2.6 : r.opT > 0 ? 0.85 : tr.faldAt(r.s) > 0.35 ? 1.9 : 1.1;
     if (r.nitroT > 0) { target += 14 * this.pace; k = 6.5; } else if (r.boostT > 0) { target += 9 * this.pace; k = 4.5; }
     if (star) { target = 36 * this.pace; k = 5; }
     if (r.stunT > 0) { target = r.helper ? 7 : 4; k = 3; }
@@ -112,8 +112,8 @@ export class Sim {
     }
 
     // op og ned
-    for (const p of tr.toppe) if (ps < p.s && r.s >= p.s && r.grounded && !out && !r.finished) { r.svaev = !!tr.course.svaev; this.launch(r, r.svaev ? 6.4 + clamp(r.speed, 12, 32) * 0.16 : 8.4 + clamp(r.speed, 12, 34) * 0.17, 'bakketop'); }
-    for (const p of tr.bumps) if (ps < p.s && r.s >= p.s && r.grounded && !out && !r.finished) { this.launch(r, 3.3 + clamp(r.speed, 12, 34) * 0.115, 'bump'); break; } // vejen falder væk under slæden, og den letter
+    for (const p of tr.toppe) if (ps < p.s && r.s >= p.s && r.grounded && !out && !r.finished) { r.svaev = !!tr.course.svaev; this.launch(r, r.svaev ? 6.4 + clamp(r.speed, 12, 32) * 0.16 : 12 + clamp(r.speed, 12, 34) * 0.16, 'bakketop'); }
+    for (const p of tr.bumps) if (ps < p.s && r.s >= p.s && r.grounded && !out && !r.finished) { this.launch(r, Math.min(13, G * 0.3 * p.L / clamp(r.speed, 16, 40)), 'bump'); break; } // vejen falder væk under slæden, og den letter
     // kløften i broen: man bliver altid sendt over, og farten slipper ikke op undervejs
     for (const p of tr.spring) { if (ps < p.s && r.s >= p.s && r.s < p.s + 6 && !r.finished) { r.speed = Math.max(r.speed, 23); r.grounded = true; r.y = Math.max(0, r.y); this.launch(r, Math.max(9.6, G * (p.s1 - p.s + 7) / r.speed / 2), 'kloeft'); } else if (r.s >= p.s && r.s < p.s1 + 1 && !r.finished) { r.speed = Math.max(r.speed, 23); if (r.y < 0.3) { r.y = 0.3; r.vy = Math.max(r.vy, 0); r.grounded = false; } } }
     // en snebold lige ved en: et tryk griber den i stedet for at hoppe, medmindre der også er noget at hoppe over

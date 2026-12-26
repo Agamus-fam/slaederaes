@@ -12,7 +12,7 @@ const KANT = new Set(['stamme', 'boder', 'plov', 'bold', 'gaes', 'blade', 'vaeg'
 export const GAP = [78, 58, 38];
 /** Åens strøm: midten af det hurtige bånd ved s, og steder hvor vejen selv har noget for */
 export const stromX = (s, W) => Math.sin(s / 21) * W * .5 + Math.sin(s / 47 + 1) * W * .12;
-export const stille = (c, s, m = 0) => c.forks.some((f) => s > f.s0 - 34 - m && s < f.s1 + 16 + m) || s < 60 || luft(c).some(([a, b]) => s > a + 4 - m && s < b - 4 + m) || (c.huse || []).some((h) => s > h.s0 - 30 - m && s < h.s1 + 10 + m) || (c.toppe || []).some((p) => s > p.s - 24 - m && s < p.s + 54 + m) || (c.bump || []).some((p) => s > p.s - p.L / 2 - 8 - m && s < p.s + 26 + m);
+export const stille = (c, s, m = 0) => c.forks.some((f) => s > f.s0 - 34 - m && s < f.s1 + 16 + m) || s < 60 || luft(c).some(([a, b]) => s > a + 4 - m && s < b - 4 + m) || (c.huse || []).some((h) => s > h.s0 - 30 - m && s < h.s1 + 10 + m) || (c.toppe || []).some((p) => s > p.s - 24 - m && s < p.s + 66 + m) || (c.bump || []).some((p) => s > p.s - p.L / 2 - 8 - m && s < p.s + p.L + m);
 /** Loops og kløfter: her er der kun kager og fart */
 const luft = (c) => [...(c.loops || []).map((l) => [l.s0 - 34, l.s1 + 18]), ...(c.knuder || []).filter((k) => k.spring).map((k) => [k.s0 - 46, k.s0 + 46])];
 const GODT = { kage: 1.5, gave: 2, fartpil: 3.4 }; // pebernødder viger for hinanden, gaver og fartfelter
@@ -103,9 +103,9 @@ function builder(c, seed, level) {
     }
   }
   /** Bakketop: slæden letter af sig selv. I luften ligger to buer af kager og en gave, og man vælger selv side */
-  function top_(p) { const W = base(p.s), f = flip(); if (!c.svaev) { for (const m of [-1, 1]) for (let i = 0; i < 6; i++) { const u = i / 5 * 2 - 1; add('kage', p.s + 14 + u * 10, m * W * .4, 2.5 * (1 - u * u) + .2); } add('gave', p.s + 15, f * W * .4 + (f > 0 ? -2.4 : 2.4), 1.6); return kager(p.s - 26, 0, 4); } for (const m of [-1, 1]) for (let i = 0; i < 7; i++) { const u = i / 6 * 2 - 1; add('kage', p.s + 20 + u * 14, m * W * .42, 3.5 * (1 - u * u)); } add('gave', p.s + 20, f * W * .42 + (f > 0 ? -2.4 : 2.4), 2.7); kager(p.s - 26, 0, 4); }
+  function top_(p) { const W = base(p.s), f = flip(); if (!c.svaev) { for (const m of [-1, 1]) for (let i = 0; i < 7; i++) { const u = i / 6 * 2 - 1; add('kage', p.s + 20 + u * 15, m * W * .4, 5 * (1 - u * u) + .3); } add('gave', p.s + 20, f * W * .4 + (f > 0 ? -2.4 : 2.4), 4.6); return kager(p.s - 26, 0, 4); } for (const m of [-1, 1]) for (let i = 0; i < 7; i++) { const u = i / 6 * 2 - 1; add('kage', p.s + 20 + u * 14, m * W * .42, 3.5 * (1 - u * u)); } add('gave', p.s + 20, f * W * .42 + (f > 0 ? -2.4 : 2.4), 2.7); kager(p.s - 26, 0, 4); }
   /** Bump: kagerne ligger i små buer lige der, hvor slæden er i luften, skiftevis til hver side */
-  function bumpe(L) { let f = flip(); for (const p of L) { const x = f * base(p.s) * .34; for (let i = 0; i < 4; i++) { const u = i / 3 * 2 - 1; add('kage', p.s + 7 + u * 5.5, x, 1.1 * (1 - u * u) + .1); } if (p.i === p.n - 1 && p.n > 2) add('gave', p.s + 8, -x, .5); f = -f; } }
+  function bumpe(L) { let f = flip(); for (const p of L) { const x = f * base(p.s) * .34; for (let i = 0; i < 4; i++) { const u = i / 3 * 2 - 1; const l = p.L * .3; add('kage', p.s + l + u * l * .75, x, p.L * .055 * (1 - u * u) + .3); } if (p.i === p.n - 1 && p.n > 2) add('gave', p.s + p.L * .3, -x, p.L * .045); f = -f; } }
   /** Loopet: fart på vej ind, og en stribe kager, der snor sig hele vejen rundt */
   function loop(l) { const f = flip(), N = l.s1 - l.s0; for (const x of [-1, 0, 1]) add('fartpil', l.s0 - 15, x * 4.6 * B); for (let i = 0; i < 15; i++) { const u = i / 14; add('kage', l.s0 + 7 + u * (N - 14), f * Math.sin(u * 6.283) * 2.9); } for (const x of [-1, 1]) add('gave', l.s0 + N / 2, x * f * 2.6 + (x > 0 ? -1.2 : 1.2) * 0); }
   /** Kløften i broen: man flyver over sin egen vej. Kagerne ligger i luften */
@@ -116,7 +116,7 @@ function builder(c, seed, level) {
   function spans() {
     const no = c.forks.map((f) => [f.s0 - 38, f.s1 + 18]); // hårdt: intet farligt her
     for (const p of c.platforms) if (!c.forks.some((f) => p.s0 > f.s0 && p.s1 < f.s1)) no.push([p.s0 - (p.rampIn || 0) - 20, p.s1 + 22]);
-    for (const h of c.huse || []) no.push([h.s0 - 36, h.s1 + 16]); for (const p of c.toppe || []) no.push([p.s - (c.svaev ? 26 : 34), p.s + 62]); for (const p of c.bump || []) no.push([p.s - p.L / 2 - 12, p.s + 34]);
+    for (const h of c.huse || []) no.push([h.s0 - 36, h.s1 + 16]); for (const p of c.toppe || []) no.push([p.s - (c.svaev ? 26 : 34), p.s + 74]); for (const p of c.bump || []) no.push([p.s - p.L / 2 - 12, p.s + p.L + 6]);
     no.push(...luft(c));
     no.sort((a, b) => a[0] - b[0]); const res = []; let s = 76; const keep = (x) => Math.max(x, s);
     for (const [a, b] of no) { if (a - s > 2) res.push([s, a]); s = keep(b); }
@@ -152,7 +152,7 @@ const lav = (f, o) => bane({ ...f, huse: f.huse, ...o, landmarks: f.landmarks })
 /* ---------------------------------------------------------------- Julebyen: gader med skarpe hjørner, op og ned mellem husene */
 const byF = forloeb([['lige', 84, .13], ['sving', 90, 44, .15], ['lige', 40, .24], ['lm', 'kirke', -1], ['lige', 44, .24], ['sving', -90, 44, .15], ['hus', -1], ['bump', 3], ['gaffel', ['Gaden', 'gade'], ['Tagene', 'tag']],
   ['sving', -90, 46, .16], ['top', .5, 60], ['lige', 50, .2], ['sving', 90, 44, .16], ['igennem', 'bageri', 54, .1], ['loop', 1], ['hus', 1], ['sving', 90, 44, .18], ['lige', 70, .4], ['lige', 30, .16], ['gaffel', ['Skoven', 'skov'], ['Markedet', 'marked']],
-  ['sving', -90, 44, .16], ['bump', 4, { slope: .2 }], ['lige', 60, .42], ['igennem', 'tunnel', 48, .16], ['lm', 'karrusel', -1, 40], ['maal', 150]]);
+  ['sving', -90, 44, .16], ['bump', 3, { slope: .22 }], ['top', .45, 56], ['igennem', 'tunnel', 48, .16], ['lm', 'karrusel', -1, 40], ['maal', 150]]);
 const by = lav(byF, {
   id: 'by', name: 'Julebyen', tagline: 'Skarpe gadehjørner, bageriet og det store loop', theme: 'by', aar: 'vinter',
   soft: ['snemand', 'snemand', 'tonde'], hard: ['kasser', 'tonde'], lessons: LESSONS,
@@ -164,7 +164,7 @@ const by = lav(byF, {
 /* ---------------------------------------------------------------- Isfjorden: hårnålesving ned ad fjeldsiden */
 const havnF = forloeb([['lige', 80, .14], ['lige', 70, .4], ['lige', 24, .16], ['sving', 172, 48, .13], ['lm', 'fyrtaarn', -1, 40], ['bump', 3, { slope: .22 }], ['lige', 30, .22], ['sving', -172, 48, .13], ['igennem', 'iscave', 84, .24],
   ['sving', 172, 48, .13], ['gaffel', ['Fjorden', 'is'], ['Markedet', 'marked'], { slope: .2, half: 6.5 }], ['sving', -172, 48, .13], ['hus', 1], ['top', .42, 60], ['lige', 20, .2], ['sving', 172, 48, .13], ['lige', 50, .24], ['igennem', 'tunnel', 46, .24], ['lige', 20, .2],
-  ['sving', -172, 48, .13], ['bump', 4, { slope: .24 }], ['lm', 'skib', -1, 40], ['maal', 160]]);
+  ['sving', -172, 48, .13], ['bump', 3, { slope: .24 }], ['lm', 'skib', -1, 40], ['maal', 160]]);
 const havn = lav(havnF, {
   id: 'havn', name: 'Isfjorden', tagline: 'Hårnålesving hele vejen ned ad fjeldet', theme: 'havn', aar: 'vinter',
   soft: ['snemand', 'tonde', 'tonde'], hard: ['kasser', 'tonde'], lessons: LESSONS,
@@ -173,8 +173,8 @@ const havn = lav(havnF, {
 });
 
 /* ---------------------------------------------------------------- Tivolinatten: en rutsjebane med styrt, bølger og tre loops */
-const tivoliF = forloeb([['lige', 90, .12], ['top', .56, 70], ['lige', 20, .2], ['loop', -1], ['bump', 4, { h: 3, L: 34, slope: .14 }], ['lm', 'karrusel', 1, 10], ['sving', 38, 90, .16], ['gaffel', ['Bølgerne', 'bolger'], ['Lysene', 'lys']], ['lm', 'pariserhjul', -1, 20], ['sving', -46, 80, .16], ['top', .56, 70], ['igennem', 'snekugle', 70, .14],
-  ['bump', 5, { h: 3, L: 34, slope: .16 }], ['sving', 40, 90, .16], ['top', .5, 64], ['hus', -1], ['gaffel', ['Lysene', 'lys'], ['Bølgerne', 'bolger']], ['sving', -36, 90, .3], ['lm', 'pariserhjul', -1, 10], ['loop', 1, 90], ['loop', 1, 90], ['bump', 2, { slope: .14 }], ['maal', 150]]);
+const tivoliF = forloeb([['lige', 90, .12], ['top', .56, 70], ['lige', 20, .2], ['loop', -1], ['bump', 3, { h: 5, L: 48, slope: .18 }], ['lm', 'karrusel', 1, 10], ['sving', 38, 90, .16], ['gaffel', ['Bølgerne', 'bolger'], ['Lysene', 'lys']], ['lm', 'pariserhjul', -1, 20], ['sving', -46, 80, .16], ['top', .56, 70], ['igennem', 'snekugle', 70, .14],
+  ['bump', 4, { h: 5, L: 48, slope: .19 }], ['sving', 40, 90, .16], ['top', .5, 64], ['hus', -1], ['gaffel', ['Lysene', 'lys'], ['Bølgerne', 'bolger']], ['sving', -36, 90, .3], ['lm', 'pariserhjul', -1, 10], ['loop', 1, 90], ['loop', 1, 90], ['bump', 2, { slope: .17 }], ['maal', 150]]);
 const tivoli = lav(tivoliF, {
   id: 'tivoli', name: 'Tivolinatten', tagline: 'Rutsjebane med styrt, bølger og tre loops', theme: 'tivoli', aar: 'vinter',
   soft: ['snemand', 'tonde', 'snemand'], hard: ['kasser', 'tonde'], lessons: LESSONS,
@@ -184,7 +184,7 @@ const tivoli = lav(tivoliF, {
 
 /* ---------------------------------------------------------------- Nordlyset: styrtløb. Næsten lige ned, store hop og høj fart */
 const skovF = forloeb([['lige', 80, .2], ['lige', 90, .46], ['lige', 60, .24], ['top', .6, 84, 0], ['lm', 'gran', 1, 20], ['sving', 22, 200, .28], ['lige', 90, .28], ['top', .6, 84, 0], ['igennem', 'tunnel', 52, .26], ['gaffel', ['Skoven', 'skov'], ['Søen', 'is'], { slope: .26 }], ['lige', 80, .5], ['sving', -26, 200, .26],
-  ['knude', -1, true], ['lige', 40, .26], ['lm', 'gran', -1, 10], ['top', .62, 90, 0], ['lige', 70, .26], ['bump', 3, { slope: .3, L: 38, h: 3 }], ['igennem', 'iscave', 74, .24], ['top', .55, 80, 0], ['maal', 170]]);
+  ['knude', -1, true], ['lige', 40, .26], ['lm', 'gran', -1, 10], ['top', .62, 90, 0], ['lige', 70, .26], ['bump', 3, { slope: .3, L: 52, h: 5 }], ['igennem', 'iscave', 74, .24], ['top', .55, 80, 0], ['maal', 170]]);
 const skov = lav(skovF, {
   id: 'skov', name: 'Nordlyset', tagline: 'Styrtløb med store hop og en kløft i broen', theme: 'skov', aar: 'vinter',
   soft: ['snemand', 'snemand', 'tonde'], hard: ['tonde', 'kasser'], lessons: LESSONS,
@@ -205,7 +205,7 @@ const eng = lav(engF, {
 });
 /* Forår: Åen. Store bugter i roligt vand, og så ud over vandfaldene */
 const aaF = forloeb([['lige', 74, .11], ['sving', 60, 66, .11], ['sving', -120, 62, .11], ['sving', 120, 62, .12], ['sving', -60, 66, .12], ['lm', 'bro', 0, -20], ['top', .8, 46, .06], ['lige', 40, .12], ['gaffel', ['Åkanderne', 'bolger'], ['Strygene', 'lys'], { slope: .12 }], ['knude', 1], ['sving', 62, 64, .12], ['lm', 'molle', 1, 20], ['sving', -124, 60, .11],
-  ['sving', 62, 64, .12], ['top', .85, 50, .06], ['lige', 30, .12], ['sving', -70, 60, .12], ['lm', 'regnbue', 0, 10], ['sving', 120, 62, .11], ['bump', 3, { h: 2, slope: .14 }], ['sving', -50, 64, .12], ['maal', 150]], 9.2);
+  ['sving', 62, 64, .12], ['top', .85, 50, .06], ['lige', 30, .12], ['sving', -70, 60, .12], ['lm', 'regnbue', 0, 10], ['sving', 120, 62, .11], ['bump', 3, { h: 3.6, L: 40, slope: .17 }], ['sving', -50, 64, .12], ['maal', 150]], 9.2);
 const aa = lav(aaF, {
   id: 'aa', name: 'Åen', tagline: 'Rolige bugter og to store vandfald', theme: 'aa', aar: 'foraar', strom: true,
   soft: ['tonde', 'snemand', 'snebunke'], hard: ['tonde'], lessons: [['udenom', 'gaes'], ['udenom', 'stamme', 'port'], ['udenom', 'stamme', 'port']],
@@ -222,8 +222,8 @@ const rutsj = lav(rutsjF, {
   ekstra() {},
 });
 /* Sommer: Stranden. Én lang bugt langs vandet med rækker af klitter, og et dobbelt loop til sidst */
-const strandF = forloeb([['lige', 90, .13], ['sving', 26, 300, .16], ['bump', 5, { turn: 20 }], ['sving', 24, 300, .16], ['lm', 'fyrtaarn', 1, -20], ['igennem', 'sandslot', 38, .15], ['gaffel', ['Molen', 'bolger'], ['Isboderne', 'marked'], { slope: .14 }], ['sving', 26, 300, .17], ['bump', 6, { turn: 22 }], ['lm', 'skib', -1, 0], ['sving', 22, 300, .17], ['hus', 1], ['top', .42, 70],
-  ['sving', 20, 300, .17], ['bump', 4, { turn: 14, h: 3, L: 36 }], ['igennem', 'sandslot', 40, .16], ['loop', 1, 90], ['loop', 1, 90], ['maal', 150]], 11.6);
+const strandF = forloeb([['lige', 90, .13], ['sving', 26, 300, .16], ['bump', 4, { turn: 20 }], ['sving', 24, 300, .16], ['lm', 'fyrtaarn', 1, -20], ['igennem', 'sandslot', 38, .15], ['gaffel', ['Molen', 'bolger'], ['Isboderne', 'marked'], { slope: .14 }], ['sving', 26, 300, .17], ['bump', 4, { turn: 22 }], ['lm', 'skib', -1, 0], ['sving', 22, 300, .17], ['hus', 1], ['top', .42, 70],
+  ['sving', 20, 300, .17], ['bump', 3, { turn: 14, h: 5, L: 50 }], ['igennem', 'sandslot', 40, .16], ['loop', 1, 90], ['loop', 1, 90], ['maal', 150]], 11.6);
 for (const f of strandF.segments) if (f.width > 11 && strandF.forks.length) { let a = 0; for (const g of strandF.segments) { if (g === f && a > strandF.forks[0].s0 - 40 && a < strandF.forks[0].s1 + 1) g.width = 9.5; a += g.len; } }
 const strand = lav(strandF, {
   id: 'strand', name: 'Stranden', tagline: 'Klitter i lange rækker, bølger og dobbelt loop', theme: 'strand', aar: 'sommer', boelger: true,
@@ -243,7 +243,7 @@ const majs = lav(majsF, {
 });
 /* Efterår: Bladskoven. En smal skovsti, der vrider sig hele tiden, med rødder at hoppe over og hvirvelvind */
 const vrid = (n, g, r, d) => Array.from({ length: n }, (_, i) => ['sving', (i === 0 || i === n - 1 ? g / 2 : g) * d * (i % 2 ? -1 : 1), r, .19]);
-const bladF = forloeb([['lige', 70, .15], ...vrid(5, 76, 56, 1), ['bump', 2, { h: 1.9, L: 28 }], ['lige', 50, .42], ...vrid(4, 80, 54, -1), ['igennem', 'lade', 38, .18], ['gaffel', ['Stammerne', 'skov'], ['Bladene', 'kblad'], { slope: .16, len: 186 }], ['bump', 3, { h: 1.9, L: 28 }], ['knude', -1], ['lige', 50, .45], ...vrid(5, 78, 54, 1), ['lm', 'molle', 1, 0], ['hus', -1], ['bump', 4, { h: 1.9, L: 28 }],
+const bladF = forloeb([['lige', 70, .15], ...vrid(5, 76, 56, 1), ['bump', 2, { h: 3.2, L: 36 }], ['lige', 50, .42], ...vrid(4, 80, 54, -1), ['igennem', 'lade', 38, .18], ['gaffel', ['Stammerne', 'skov'], ['Bladene', 'kblad'], { slope: .16, len: 186 }], ['bump', 3, { h: 3.2, L: 36 }], ['knude', -1], ['lige', 50, .45], ...vrid(5, 78, 54, 1), ['lm', 'molle', 1, 0], ['hus', -1], ['bump', 3, { h: 3.2, L: 36 }],
   ...vrid(4, 76, 56, -1), ['igennem', 'graeskar', 26, .18], ['maal', 150]], 9.2);
 const blad = lav(bladF, {
   id: 'blad', name: 'Bladskoven', tagline: 'Smal sti, der vrider sig mellem blade og rødder', theme: 'blad', aar: 'efteraar',

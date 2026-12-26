@@ -219,8 +219,8 @@ function onSim(kind, r, d) {
     case 'loop': if (loc) { audio.sfx('boost', { vol: 0.7 }); if ((R.loopN = (R.loopN || 0) + 1) < 3) ui.message(r.view, 'Hele vejen rundt!', 'godt'); } break;
     case 'loopud': if (loc) B('konfetti'); break;
     case 'kloeft': S('trampolin'); B('sne'); if (loc) ui.message(r.view, 'Over kløften!', 'godt'); break;
-    case 'bakketop': S('trampolin'); B('sne'); break;
-    case 'bump': S('hop'); break;
+    case 'bakketop': S('trampolin'); B('hop'); if (loc) navigator.vibrate?.(18); break;
+    case 'bump': S('trampolin'); B('hop'); if (loc) navigator.vibrate?.(18); break;
     case 'blade': S('hus'); B('blade'); R.ev.hit(d.e.id, 'smash'); break;
     case 'medvind': if (loc) { audio.sfx('boost', { vol: 0.55 }); if (((R.sagt ||= {})[d.slags] = (R.sagt[d.slags] || 0) + 1) < 3) ui.message(r.view, ['', 'Med strømmen!', 'Højt i svinget!', 'Du surfer!'][d.slags], 'godt'); } break;
     case 'trampolin': S('trampolin'); B('stjerner'); break;
@@ -288,7 +288,7 @@ const LK = { B: 14.5, U: 5.8, F: 16, S: 6.5 }, lkUp = new THREE.Vector3();
 const loopGrad = (T, s) => { let m = 0; for (const l of T.loops) m = Math.max(m, Math.min(smooth(clamp((s - l.s0 + 16) / 26, 0, 1)), 1 - smooth(clamp((s - l.s1 - 2) / 24, 0, 1)))); return m; };
 function camera(R, i, dt) {
   const r = R.locals[i], c = R.cams[i], u = c.userData, v = G.views[i].rect, asp = (innerWidth * v.w) / (innerHeight * v.h), tall = clamp((1.1 - asp) / 0.65, 0, 1), wide = clamp((asp - 1.6) / 2, 0, 1);
-  const T = R.track; u.x = damp(u.x, r.dx * (u.f ?? 0.6), 20, dt); { const y = !r.grounded && !r.flying ? r.dy - r.air * 0.85 : r.dy; u.y = damp(u.y, y, y < u.y ? 7 : 5, dt); } u.duk = damp(u.duk || 0, r.duck && r.grounded && !reduced ? 1 : 0, 9, dt); // et hop ses mod vejen, så kameraet bliver nede. Dukker man sig, går det lidt med ned
+  const T = R.track; u.x = damp(u.x, r.dx * (u.f ?? 0.6), 20, dt); { const y = r.grounded ? r.dy : r.flying ? (r.dy + T.bumpAt(r.ds)) * 0.55 : r.dy - r.air * 0.85; u.y = damp(u.y, y, y < u.y ? 7 : 5, dt); } u.duk = damp(u.duk || 0, r.duck && r.grounded && !reduced ? 1 : 0, 9, dt); // et hop ses mod vejen, så kameraet bliver nede. Dukker man sig, går det lidt med ned
   u.boost = damp(u.boost || 0, r.boostT > 0 || r.starT > 0 || r.nitroT > 0 ? 1 : 0, 4, dt); u.nitro = damp(u.nitro || 0, r.nitroT > 0 ? 1 : 0, r.nitroT > 0 ? 7 : 2.5, dt);
   const intro = R.t < 0 ? clamp(-R.t / 3.6, 0, 1) : 0, maal = 1 - (R.tempo ?? 1), back = 14.2 + tall * 2.3 - wide * 0.4 + u.boost * 0.9 - u.nitro * 2.6 + intro * 4 - maal * 4, up = 8.4 + tall * 1.9 - wide * 0.3 + intro * 2 - maal * 2.6 - (u.loft = R.t < 0 ? 0 : damp(u.loft || 0, loft(R, r.ds - back), 4, dt)); // langt nok ude til, at dem lige bag en også er med i billedet
   if (r.finished) { // hjemme: følg slæden ind, og kreds så roligt om bålet, hvor alle samles
@@ -352,7 +352,7 @@ function raceFrame(dt, now) {
   for (const r of sim.racers) {
     const o = R.views.get(r.id), s = o.st, rs = r.ds;
     R.track.place(o.v.group, rs, r.dx, r.dy); if (r.finished) hjem(R, r, o, sd);
-    s.hael = 0; if (r.air > 0.3 && !R.track.loop(rs)) { s.hael = o.v.group.rotation.x *= 0.5; } o.v.group.rotateY(-r.steer * 0.16);
+    { const gx = o.v.group.rotation.x, fl = !r.grounded && r.air > 0.2 && !R.track.loop(rs), k = o.luft = damp(o.luft || 0, fl ? 1 : 0, fl ? 9 : 16, dt); if (fl) o.nx = damp(o.nx ?? gx, r.flying ? Math.atan(r.vy / Math.max(12, r.speed) - R.track.faldAt(rs)) * 0.8 : gx * 0.5, 7, dt); else if (k < 0.02) o.nx = gx; o.v.group.rotation.x = R.track.loop(rs) ? gx : lerp(gx, o.nx ?? gx, k); s.hael = gx - o.v.group.rotation.x; } // næsen følger buen: op ved afsættet, vandret i toppen og ned mod landingen o.v.group.rotateY(-r.steer * 0.16);
     s.speed = r.speed; s.steer = r.steer; s.y = r.y; s.air = r.air; s.vy = r.vy; s.grounded = r.grounded; s.hopper = !r.grounded && !r.flying && r.stunT <= 0; s.duck = r.duck; s.trick = r.trickT > 0 ? 1 - r.trickT / 0.62 : 0; s.stun = clamp(r.stunT / STUN, 0, 1);
     o.kast = Math.max(0, (o.kast || 0) - sd / 0.6); s.kast = o.kast; o.skub = damp(o.skub || 0, 0, 5, sd); s.skub = o.skub; s.frozen = r.frozenT > 0; s.nitro = r.nitroT > 0; s.boost = r.boostT > 0 || s.nitro; s.shield = r.shieldT > 0; s.star = r.starT > 0; s.goose = r.gooseT > 0; s.idle = t < 0; s.happy = r.finished && o.k > 0.7 ? (r.place <= 3 ? 1 : 0) : 0; if (r.finished) { s.speed = r.speed * (1 - (o.k || 0)) ** 2; s.steer = 0; }
     if (o.is && !s.frozen) { const p = tmp.copy(o.v.group.position); p.y += 0.7; R.fx.burst('fri', p); } o.is = s.frozen; // sneen ryger af, når man er fri igen

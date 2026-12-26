@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clamp, smooth } from './defs.js';
 import { stromX, stille } from './courses.js';
+import { bumpH } from './forloeb.js';
 
 const LOOPA = .42; // hvor dråbeformet et loop er: blødt ind og ud, rundest i toppen
 /** Halv vejbredde i et loop med n slæder */
@@ -33,7 +34,7 @@ export class Track {
     this.px = new Float32Array(n); this.py = new Float32Array(n); this.pz = new Float32Array(n); this.th = new Float32Array(n);
     this.phi = new Float32Array(n); this.gx = new Float32Array(n); this.gy = new Float32Array(n); this.gz = new Float32Array(n); // phi: næsen op i et loop, g: jorden under vejen
     // bump: korte bølger oven på faldet. glat er vejens højde uden dem, som kameraet følger
-    this.bumps = course.bump || []; const bh = new Float32Array(n + 1); for (const b of this.bumps) for (let i = Math.max(0, Math.ceil(b.s - b.L / 2)); i <= Math.min(n, b.s + b.L / 2); i++) bh[i] = b.h * Math.sin(Math.PI * (i - b.s + b.L / 2) / b.L) ** 2; this.bh = bh; this.fald = Float32Array.from(sl); for (let i = 0; i < n; i++) sl[i] -= bh[i + 1] - bh[i];
+    this.bumps = course.bump || []; const bh = new Float32Array(n + 1); for (const b of this.bumps) for (let i = Math.max(0, Math.floor(b.s - b.L / 2)); i <= Math.min(n, b.s + b.L * .6); i++) bh[i] = Math.max(bh[i], bumpH(b, i)); this.bh = bh; this.fald = Float32Array.from(sl); for (let i = 0; i < n; i++) sl[i] -= bh[i + 1] - bh[i];
     let x = 0, y = 0, z = 0, th = 0;
     for (let i = 0; i < n; i++) {
       this.px[i] = x; this.py[i] = y; this.pz[i] = z; this.th[i] = th;

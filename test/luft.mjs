@@ -1,0 +1,4 @@
+// Hvor højt og længe flyver man fra hvert hop? node test/luft.mjs [bane]
+import { COURSES } from '../js/courses.js'; import { Track } from '../js/track.js'; import { bue, bumpH } from '../js/forloeb.js';
+for (const c of Object.values(COURSES)) { if (process.argv[2] && c.id !== process.argv[2]) continue; const T = new Track(c); console.log(c.id, 'længde', Math.round(T.finish));
+  for (const [kind, L] of [['top', c.toppe], ['hop', c.bump]]) for (const p of L || []) { const ud = []; for (const f of [16, 22, 27, 34]) { const { v, g } = bue(p, f, c.svaev && kind === 'top'); let y = 0, vy = v, s = p.s, t = 0, m = 0; while (t < 6) { const ps = s; s += f / 60; vy -= g / 60; y += vy / 60 + T.bumpAt(ps) - T.bumpAt(s); t += 1 / 60; m = Math.max(m, y); if (y <= 0 && vy < 0) break; } ud.push(`${f}: ${t.toFixed(1)}s ${m.toFixed(1)}m ${(s - p.s).toFixed(0)}m`); } console.log('  ', kind, Math.round(p.s), p.len || p.L, '|', ud.join(' | ')); } }

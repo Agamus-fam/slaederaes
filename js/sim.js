@@ -1,5 +1,6 @@
 // Spillets regler: fart, hop, dukke, sammenstød, genstande, computermodstandere. Ingen grafik her.
 import { OB, ITEMS, entityX, clamp, lerp, rng } from './defs.js';
+import { bue } from './forloeb.js';
 
 export const DT = 1 / 60;
 const G = 24, JUMP = 8.9, BASE = 22;
@@ -112,8 +113,8 @@ export class Sim {
     }
 
     // op og ned
-    for (const p of tr.toppe) if (ps < p.s && r.s >= p.s && r.grounded && !out && !r.finished) { r.svaev = !!tr.course.svaev; this.launch(r, r.svaev ? 6.4 + clamp(r.speed, 12, 32) * 0.16 : 12 + clamp(r.speed, 12, 34) * 0.16, 'bakketop'); }
-    for (const p of tr.bumps) if (ps < p.s && r.s >= p.s && r.grounded && !out && !r.finished) { this.launch(r, Math.min(13, G * 0.3 * p.L / clamp(r.speed, 16, 40)), 'bump'); break; } // vejen falder væk under slæden, og den letter
+    for (const p of tr.toppe) if (ps < p.s && r.s >= p.s && r.grounded && !out && !r.finished) { r.svaev = !!tr.course.svaev; const q = bue(p, r.speed, r.svaev); this.launch(r, q.v, 'bakketop', q.g); }
+    for (const p of tr.bumps) if (ps < p.s && r.s >= p.s && r.grounded && !out && !r.finished) { const q = bue(p, r.speed); this.launch(r, q.v, 'bump', q.g); break; } // rampen kaster slæden op, og vejen falder væk under den
     // kløften i broen: man bliver altid sendt over, og farten slipper ikke op undervejs
     for (const p of tr.spring) { if (ps < p.s && r.s >= p.s && r.s < p.s + 6 && !r.finished) { r.speed = Math.max(r.speed, 23); r.grounded = true; r.y = Math.max(0, r.y); this.launch(r, Math.max(9.6, G * (p.s1 - p.s + 7) / r.speed / 2), 'kloeft'); } else if (r.s >= p.s && r.s < p.s1 + 1 && !r.finished) { r.speed = Math.max(r.speed, 23); if (r.y < 0.3) { r.y = 0.3; r.vy = Math.max(r.vy, 0); r.grounded = false; } } }
     // en snebold lige ved en: et tryk griber den i stedet for at hoppe, medmindre der også er noget at hoppe over
@@ -127,10 +128,10 @@ export class Sim {
       r.trickT = TRICK; r.tricks++; r.jumpBuf = 0; this.fyld(r, 0.2); this.emit('trick', r);
     }
     if (!r.grounded) {
-      r.vy -= G * (r.svaev && r.flying ? (r.vy < 0 ? 0.42 : 0.62) : 1) * dt; r.y += r.vy * dt;
+      const dal = r.flying ? tr.bumpAt(ps) - tr.bumpAt(r.s) : 0; r.vy -= (r.flying ? r.tyngde || G : G) * dt; r.y += r.vy * dt + dal; // i luften tegner man en ren bue hen over ramperne, uanset hvad vejen gør nedenunder
       const g2 = tr.groundY(r.s, r.x, r.y - r.vy * dt);
       if (r.y <= g2 && r.vy <= 0) {
-        r.y = g2; r.grounded = true; const hard = r.vy < -9; r.vy = 0; this.emit('land', r, { hard });
+        r.y = g2; r.grounded = true; const hard = r.vy + dal / dt < -11; r.vy = 0; this.emit('land', r, { hard });
         if (r.tricks > 0) { r.boostT = Math.max(r.boostT, 0.55 + 0.35 * r.tricks); this.emit('boost', r); }
         r.tricks = 0; r.flying = r.svaev = false; r.trickT = 0;
       }
@@ -190,7 +191,7 @@ export class Sim {
       }
     }
   }
-  launch(r, v, kind) { r.vy = v; r.grounded = false; r.flying = true; r.tricks = 0; r.duckT = 0; this.emit(kind, r); }
+  launch(r, v, kind, g = 0) { r.vy = v; r.tyngde = g; r.grounded = false; r.flying = true; r.tricks = 0; r.duckT = 0; this.emit(kind, r); }
   crash(r, kind, e) {
     if (r.invulnT > 0 || r.starT > 0) return;
     if (r.shieldT > 0) { r.shieldT = 0; r.invulnT = 1; this.emit('skjoldvaek', r, { e }); return; }

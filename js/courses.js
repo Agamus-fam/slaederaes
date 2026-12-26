@@ -1,7 +1,7 @@
 // Banerne. Alt ligger i banekoordinater (s, x, y). Samme seed og niveau => præcis samme bane på alle telefoner.
 // Vejen deles i vejgafler; mellem dem lægges scenerne automatisk ud med god luft (GAP meter pr. niveau).
 import { rng, smooth, OB } from './defs.js';
-import { forloeb } from './forloeb.js';
+import { forloeb, bueH, bueL } from './forloeb.js';
 
 const seg = (rows) => rows.map(([len, turn, slope, width = 9.5]) => ({ len, turn, slope, width }));
 /** Halv vejbredde for et løb med n slæder i alt, som faktor af de 9,5 m banerne er tegnet med. Få slæder: smal og hyggelig. Mange: god plads. */
@@ -12,7 +12,7 @@ const KANT = new Set(['stamme', 'boder', 'plov', 'bold', 'gaes', 'blade', 'vaeg'
 export const GAP = [78, 58, 38];
 /** Åens strøm: midten af det hurtige bånd ved s, og steder hvor vejen selv har noget for */
 export const stromX = (s, W) => Math.sin(s / 21) * W * .5 + Math.sin(s / 47 + 1) * W * .12;
-export const stille = (c, s, m = 0) => c.forks.some((f) => s > f.s0 - 34 - m && s < f.s1 + 16 + m) || s < 60 || luft(c).some(([a, b]) => s > a + 4 - m && s < b - 4 + m) || (c.huse || []).some((h) => s > h.s0 - 30 - m && s < h.s1 + 10 + m) || (c.toppe || []).some((p) => s > p.s - 24 - m && s < p.s + 66 + m) || (c.bump || []).some((p) => s > p.s - p.L / 2 - 8 - m && s < p.s + p.L + m);
+export const stille = (c, s, m = 0) => c.forks.some((f) => s > f.s0 - 34 - m && s < f.s1 + 16 + m) || s < 60 || luft(c).some(([a, b]) => s > a + 4 - m && s < b - 4 + m) || (c.huse || []).some((h) => s > h.s0 - 30 - m && s < h.s1 + 10 + m) || (c.toppe || []).some((p) => s > p.s - 24 - m && s < p.s + p.len + 8 + m) || (c.bump || []).some((p) => s > p.s - p.L / 2 - 8 - m && s < p.s + p.L * .75 + m);
 /** Loops og kløfter: her er der kun kager og fart */
 const luft = (c) => [...(c.loops || []).map((l) => [l.s0 - 34, l.s1 + 18]), ...(c.knuder || []).filter((k) => k.spring).map((k) => [k.s0 - 46, k.s0 + 46])];
 const GODT = { kage: 1.5, gave: 2, fartpil: 3.4 }; // pebernødder viger for hinanden, gaver og fartfelter
@@ -103,9 +103,9 @@ function builder(c, seed, level) {
     }
   }
   /** Bakketop: slæden letter af sig selv. I luften ligger to buer af kager og en gave, og man vælger selv side */
-  function top_(p) { const W = base(p.s), f = flip(); if (!c.svaev) { for (const m of [-1, 1]) for (let i = 0; i < 7; i++) { const u = i / 6 * 2 - 1; add('kage', p.s + 20 + u * 15, m * W * .4, 5 * (1 - u * u) + .3); } add('gave', p.s + 20, f * W * .4 + (f > 0 ? -2.4 : 2.4), 4.6); return kager(p.s - 26, 0, 4); } for (const m of [-1, 1]) for (let i = 0; i < 7; i++) { const u = i / 6 * 2 - 1; add('kage', p.s + 20 + u * 14, m * W * .42, 3.5 * (1 - u * u)); } add('gave', p.s + 20, f * W * .42 + (f > 0 ? -2.4 : 2.4), 2.7); kager(p.s - 26, 0, 4); }
+  function top_(p) { const W = base(p.s), f = flip(), D = bueL(p, c.svaev), H = (d) => bueH(p, d, c.svaev) + .3; for (const m of [-1, 1]) for (let i = 0; i < 7; i++) { const d = D * (.14 + i * .115); add('kage', p.s + d, m * W * .4, H(d)); } add('gave', p.s + D * .5, f * W * .4 + (f > 0 ? -2.4 : 2.4), H(D * .5) - .3); kager(p.s - 26, 0, 4); }
   /** Bump: kagerne ligger i små buer lige der, hvor slæden er i luften, skiftevis til hver side */
-  function bumpe(L) { let f = flip(); for (const p of L) { const x = f * base(p.s) * .34; for (let i = 0; i < 4; i++) { const u = i / 3 * 2 - 1; const l = p.L * .3; add('kage', p.s + l + u * l * .75, x, p.L * .055 * (1 - u * u) + .3); } if (p.i === p.n - 1 && p.n > 2) add('gave', p.s + p.L * .3, -x, p.L * .045); f = -f; } }
+  function bumpe(L) { let f = flip(); for (const p of L) { const x = f * base(p.s) * .34, D = bueL(p); for (let i = 0; i < 5; i++) { const d = D * (.16 + i * .16); add('kage', p.s + d, x, bueH(p, d) + .3); } if (p.i === p.n - 1 && p.n > 1) add('gave', p.s + D * .5, -x, bueH(p, D * .5)); f = -f; } }
   /** Loopet: fart på vej ind, og en stribe kager, der snor sig hele vejen rundt */
   function loop(l) { const f = flip(), N = l.s1 - l.s0; for (const x of [-1, 0, 1]) add('fartpil', l.s0 - 15, x * 4.6 * B); for (let i = 0; i < 15; i++) { const u = i / 14; add('kage', l.s0 + 7 + u * (N - 14), f * Math.sin(u * 6.283) * 2.9); } for (const x of [-1, 1]) add('gave', l.s0 + N / 2, x * f * 2.6 + (x > 0 ? -1.2 : 1.2) * 0); }
   /** Kløften i broen: man flyver over sin egen vej. Kagerne ligger i luften */
@@ -116,7 +116,7 @@ function builder(c, seed, level) {
   function spans() {
     const no = c.forks.map((f) => [f.s0 - 38, f.s1 + 18]); // hårdt: intet farligt her
     for (const p of c.platforms) if (!c.forks.some((f) => p.s0 > f.s0 && p.s1 < f.s1)) no.push([p.s0 - (p.rampIn || 0) - 20, p.s1 + 22]);
-    for (const h of c.huse || []) no.push([h.s0 - 36, h.s1 + 16]); for (const p of c.toppe || []) no.push([p.s - (c.svaev ? 26 : 34), p.s + 74]); for (const p of c.bump || []) no.push([p.s - p.L / 2 - 12, p.s + p.L + 6]);
+    for (const h of c.huse || []) no.push([h.s0 - 36, h.s1 + 16]); for (const p of c.toppe || []) no.push([p.s - (c.svaev ? 26 : 34), p.s + p.len + 16]); for (const p of c.bump || []) no.push([p.s - p.L / 2 - 12, p.s + p.L * .75 + 6]);
     no.push(...luft(c));
     no.sort((a, b) => a[0] - b[0]); const res = []; let s = 76; const keep = (x) => Math.max(x, s);
     for (const [a, b] of no) { if (a - s > 2) res.push([s, a]); s = keep(b); }

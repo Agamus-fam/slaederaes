@@ -1,5 +1,18 @@
 // Banernes forløb. Hver bane skrives som en række stykker, og her bliver de til vejens form og til steder (s) for det, der ligger på den.
 // Fald er meter ned pr. meter frem: .15 er almindelig bakke, .3 er stejlt, .5 og op er et styrt.
+const LIP = .42; // så stor en del af et bump er rampe op mod kanten. Resten er landing
+/** Et bumps højde over bakken: en rampe, der bliver stejlere op mod kanten (b.s), og en lang, blød landing */
+export function bumpH(b, s) { const u = (s - b.s) / b.L + LIP; if (u <= 0 || u >= 1) return 0; return u < LIP ? b.h * (u / LIP) ** 2 : b.h * (1 + Math.cos(Math.PI * (u - LIP) / (1 - LIP))) / 2; }
+/** Flyveturen fra et bump eller en bakketop. Buen har samme form, uanset hvor hurtigt man kommer: jo mere fart, jo mere knald på. v er fart opad, g tyngden undervejs */
+export function bue(p, fart, svaev) {
+  const f = Math.max(12, Math.min(40, fart)), top = p.fald !== undefined, h = top ? 0 : p.h, D = bueL(p, svaev), k = top ? p.fald + p.op + (svaev ? .06 : .12) : .56, T = D / f;
+  let v = k * f, g = Math.max(svaev ? 13 : 17, 2 * (v * T + h) / T / T); if (g > 34) { g = 34; const m = T * 1.25; v = Math.min(v, (g * m - 2 * h / m) / 2); }
+  return { v, g };
+}
+/** Hvor langt man flyver */
+export const bueL = (p, svaev) => p.fald !== undefined ? Math.min(svaev ? 60 : 48, p.len * (svaev ? .84 : .74)) : p.L * .5;
+/** Hvor højt over vejen man er d meter efter kanten. Til kager og gaver i luften */
+export function bueH(p, d, svaev) { const f = 26, { v, g } = bue(p, f, svaev), t = d / f; return Math.max(0, (p.fald !== undefined ? 0 : p.h - bumpH(p, p.s + d)) + v * t - g * t * t / 2); }
 export function forloeb(rows, W = 9.5) {
   const segments = [], forks = [], loops = [], knuder = [], huse = [], toppe = [], bump = [], platforms = [], landmarks = [], sted = {}; let s = 0;
   const stejl = (f) => f < .12 ? f : Math.min(1, f < .2 ? f + .04 : f < .3 ? f * 1.3 : f * 1.5); // tallene i banerne er grundformen. Her bliver bakkerne til rigtige styrt
@@ -19,9 +32,9 @@ export function forloeb(rows, W = 9.5) {
     knude(dir = 1, spring) { seg(46, 0, .16); knuder.push({ s0: s, s1: s + 242, dir, ...(spring ? { spring: true } : {}) }); seg(242, 0, .1); seg(44, 0, .14); },
     hus(side) { seg(40, 0, .15); huse.push({ s0: s, s1: s + 38, side }); seg(38, 0, .15); seg(20, 0, .15); },
     /** En bakketop, man flyver ud over, og et styrt ned på den anden side */
-    top(slope = .45, len = 64, op = -.06) { seg(34, 0, op - .12); toppe.push({ s: s + 4 }); seg(len + 6, 0, stejl(slope)); seg(16, 0, .2); },
-    /** En række bump lige efter hinanden. Slæden letter på hver top */
-    bump(n = 3, { h = 4.2, L = 44, slope = .19, turn = 0 } = {}) { seg(12, 0, slope); for (let i = 0; i < n; i++) bump.push({ s: s + L * (i + .5), L, h, i, n }); seg(n * L, turn, slope); seg(16, 0, slope); },
+    top(slope = .45, len = 64, op = -.06) { seg(34, 0, op - .12); toppe.push({ s: s + 4, len: len + 2, fald: stejl(slope), op: .12 - op }); seg(len + 6, 0, stejl(slope)); seg(16, 0, .2); },
+    /** Hop efter hinanden: rampe, kant og landing. h og L er grundmål, og et hop fylder det samme som halvandet gammelt bump */
+    bump(n = 3, { h = 4.2, L = 44, slope = .19, turn = 0 } = {}) { n = Math.max(1, n - 1); L = Math.round(L * 1.7); h *= 1.45; seg(12, 0, slope); for (let i = 0; i < n; i++) bump.push({ s: s + L * (i + LIP), L, h, i, n }); seg(n * L, turn, slope); seg(16, 0, slope); },
     lm: (type, side, off = 0) => { landmarks.push({ type, s: s + off, ...(side ? { side } : {}) }); },
     /** Noget, man kører igennem: tunnel, isgrotte, rør */
     igennem(type, len, slope = .15, turn = 0) { seg(22, 0, slope); landmarks.push({ type, s0: s, s1: s + len }); sted[type] = s; seg(len, turn, slope); seg(16, 0, slope); },

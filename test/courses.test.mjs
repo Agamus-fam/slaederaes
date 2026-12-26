@@ -13,7 +13,7 @@ for (const c of COURSES.filter((q) => !process.argv[2] || q.id === process.argv[
   // --- form ---
   let hmax = 0, rmin = 1e9; for (let s = 0; s < L; s++) { hmax = Math.max(hmax, Math.abs(tr.heading(s))); rmin = Math.min(rmin, 1 / Math.abs(tr.curvature(s) || 1e-9)); }
   if (!c.knuder && hmax > 100 * Math.PI / 180) fail(c.id, 'retning', (hmax * 57.3).toFixed(0)); if (rmin < (c.knuder ? 30 : 54)) fail(c.id, 'for skarpt', rmin.toFixed(0));
-  if (L < 1690 || L > 2560) fail(c.id, 'længde', L);
+  if (L < 1690 || L > 2640) fail(c.id, 'længde', L);
   for (let i = 0; i < L; i += 4) for (let j = i + 120; j < L; j += 4) if (Math.hypot(tr.gx[i] - tr.gx[j], tr.gz[i] - tr.gz[j]) < 45 && !tr.loops.some((l) => i < l.s1 + 30 && j > l.s0 - 30) && !tr.knuder.some((k) => i > k.s0 - 70 && j < k.s1 + 70)) fail(c.id, 'krydser sig selv', i, j);
   for (const k of tr.knuder) if (k.fald < 17) fail(c.id, 'for lavt under broen', k.fald.toFixed(1));
   for (const l of tr.loops) { let top = 0; for (let s = l.s0; s < l.s1; s++) top = Math.max(top, tr.py[s] - tr.gy[s]); if (top < 22) fail(c.id, 'lavt loop', top.toFixed(1)); if (Math.abs(tr.loopVinkel(l.s1 - .01) - 2 * Math.PI) > .05) fail(c.id, 'loopet lukker ikke'); }
